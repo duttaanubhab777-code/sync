@@ -100,13 +100,16 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
         });
     };
 
+    // আপডেট লাগে না (up to date) বা অ্যাপই নেই (web only) এমন ইউজারকে আপডেট মেসেজ পাঠানো যায় না
+    const canSelect = u => u.status === "outdated" || u.status === "appUnknown";
+    const eligible = users.filter(canSelect);
     const pageAllSelected =
-        users.length > 0 && users.every(u => selected.has(String(u._id)));
+        eligible.length > 0 && eligible.every(u => selected.has(String(u._id)));
     const togglePage = () => {
         setAllTarget(null);
         setSelected(prev => {
             const next = new Set(prev);
-            for (const u of users) {
+            for (const u of eligible) {
                 if (pageAllSelected) next.delete(String(u._id));
                 else next.add(String(u._id));
             }
@@ -256,9 +259,10 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
                         <input
                             type="checkbox"
                             checked={pageAllSelected && !allTarget}
+                            disabled={eligible.length === 0}
                             onChange={togglePage}
                         />
-                        <span>Select this page</span>
+                        <span>Select this page (needs update only)</span>
                     </label>
                     {(filter === "outdated" || filter === "appUnknown") &&
                         groupCount > users.length && (
@@ -368,7 +372,8 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
                 <ul className="sync-appver-list">
                     {users.map((u, i) => {
                         const id = String(u._id);
-                        const checked = allTarget ? u.status === allTarget : selected.has(id);
+                        const selectable = canSelect(u);
+                        const checked = selectable && (allTarget ? u.status === allTarget : selected.has(id));
                         return (
                             <li
                                 key={id}
@@ -378,8 +383,9 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
                                 <input
                                     type="checkbox"
                                     checked={checked}
-                                    disabled={Boolean(allTarget)}
+                                    disabled={Boolean(allTarget) || !selectable}
                                     onChange={() => toggle(id)}
+                                    title={selectable ? undefined : "No update needed"}
                                     aria-label={`Select ${u.fullName || u.username}`}
                                 />
                                 <span className="sync-appver-who">
@@ -442,6 +448,7 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
                     title={`Send to ${selectedCount} user${selectedCount === 1 ? "" : "s"}?`}
                     message="The official Sync account will message them now and send a push notification. This can't be unsent."
                     confirmLabel="Send message"
+                    tone="primary"
                     busy={sending}
                     onConfirm={send}
                     onCancel={() => !sending && setConfirmOpen(false)}

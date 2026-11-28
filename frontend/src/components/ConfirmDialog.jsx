@@ -9,6 +9,8 @@ export default function ConfirmDialog({
     message,
     confirmLabel = "Confirm",
     cancelLabel = "Cancel",
+    // "danger" (ডিফল্ট, লাল) শুধু মোছা/সাইন-আউটের মতো ধ্বংসাত্মক কাজে; "primary" (সবুজ) স্বাভাবিক কাজে, যেমন মেসেজ পাঠানো
+    tone = "danger",
     busy = false,
     onConfirm,
     onCancel
@@ -35,7 +37,7 @@ export default function ConfirmDialog({
                 onClick={e => e.stopPropagation()}
             >
                 {Icon && (
-                    <div className="sync-confirm-icon">
+                    <div className={`sync-confirm-icon ${tone === "primary" ? "is-primary" : ""}`}>
                         <Icon size={28} />
                     </div>
                 )}
@@ -52,7 +54,7 @@ export default function ConfirmDialog({
                     </button>
                     <button
                         type="button"
-                        className="sync-btn danger-solid lg"
+                        className={`sync-btn ${tone === "primary" ? "primary" : "danger-solid"} lg`}
                         onClick={onConfirm}
                         disabled={busy}
                         autoFocus

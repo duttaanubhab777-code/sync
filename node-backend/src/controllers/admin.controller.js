@@ -832,6 +832,24 @@ export const notifyUsersToUpdate = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Select at least one user to message");
     }
 
+    // শুধু যাদের সত্যিই আপডেট লাগে: latest-এর চেয়ে পুরনো build, বা অ্যাপ আছে কিন্তু build অজানা।
+    // up-to-date বা web-only ইউজার বাদ যায় (UI আটকালেও সার্ভারে আবার যাচাই, যাতে ভুল ইউজারে মেসেজ না যায়)।
+    const fcmIds = await fcmAppUserIds();
+    const needsUpdate = [{ androidBuild: null, _id: { $in: fcmIds } }];
+    if (latest?.build) needsUpdate.push({ androidBuild: { $lt: latest.build } });
+    const eligibleRows = await User.find(
+        { ...appUserBase, _id: { $in: ids }, $or: needsUpdate },
+        { _id: 1 }
+    ).lean();
+    const requested = ids.length;
+    ids = eligibleRows.map(r => String(r._id));
+    if (ids.length === 0) {
+        throw new ApiError(
+            400,
+            "The selected users are already up to date (or don't use the Android app), so no message was sent"
+        );
+    }
+
     const changes = (latest?.changes || []).slice(0, 3).map(c => `• ${c}`);
     const title =
         String(req.body?.title || "").trim() ||
@@ -855,8 +873,11 @@ export const notifyUsersToUpdate = asyncHandler(async (req, res) => {
     res.status(201).json(
         new ApiResponse(
             201,
-            { ...result, requested: ids.length },
-            `Update message sent to ${result.deliveredCount} user${result.deliveredCount === 1 ? "" : "s"}`
+            { ...result, requested, skipped: requested - ids.length },
+            `Update message sent to ${result.deliveredCount} user${result.deliveredCount === 1 ? "" : "s"}` +
+                (requested > ids.length
+                    ? ` (${requested - ids.length} skipped: no update needed)`
+                    : "")
         )
     );
 });

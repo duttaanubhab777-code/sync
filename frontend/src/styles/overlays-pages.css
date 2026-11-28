@@ -55,6 +55,12 @@
     color: var(--danger);
 }
 
+.sync-confirm-icon.is-primary {
+    background: rgba(46, 184, 120, 0.14);
+    border-color: rgba(46, 184, 120, 0.38);
+    color: var(--mongo);
+}
+
 .sync-modal-card.is-confirm h3 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.03em; }
 .sync-modal-card.is-confirm p { margin: 8px 0 22px; color: var(--text-2); font-size: 0.9rem; line-height: 1.55; }
 .sync-confirm-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
