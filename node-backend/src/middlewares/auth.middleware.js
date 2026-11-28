@@ -4,6 +4,24 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { getAccessSecret } from "../utils/token.js";
 import { isTokenStale } from "../utils/tokenFreshness.js";
 import { User } from "../models/user.model.js";
+import { parseAppBuild } from "../utils/appVersion.js";
+
+// অ্যাপের রিকোয়েস্টে ইউজারের build নম্বর রাখা। বদলালে বা ১ ঘণ্টার বেশি পুরনো হলে তবেই লেখা হয়, তাই প্রতি রিকোয়েস্টে DB write হয় না।
+const APP_SEEN_REFRESH_MS = 60 * 60 * 1000;
+const rememberAppBuild = (user, userAgent) => {
+    const build = parseAppBuild(userAgent);
+    if (build === null) return;
+    const seenAt = user.androidSeenAt ? new Date(user.androidSeenAt).getTime() : 0;
+    if (user.androidBuild === build && Date.now() - seenAt < APP_SEEN_REFRESH_MS) {
+        return;
+    }
+    // রিকোয়েস্ট আটকে না রেখে ব্যাকগ্রাউন্ডে; ব্যর্থ হলেও কিছু আসে যায় না
+    User.updateOne(
+        { _id: user._id },
+        { $set: { androidBuild: build, androidSeenAt: new Date() } },
+        { timestamps: false }
+    ).catch(() => {});
+};
 
 // ---------- সাধারণ REST API-এর জন্য ----------
 export const verifyJWT = asyncHandler(async (req, res, next) => {
@@ -44,6 +62,8 @@ export const verifyJWT = asyncHandler(async (req, res, next) => {
     if (isTokenStale(decoded, user.passwordChangedAt)) {
         throw new ApiError(401, "Password was changed, please sign in again");
     }
+
+    rememberAppBuild(user, req.get("user-agent"));
 
     req.user = user;
     next();

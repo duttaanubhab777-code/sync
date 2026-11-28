@@ -93,6 +93,12 @@ const userSchema = new mongoose.Schema(
             index: true
         },
 
+        // Android অ্যাপের কোন build-এ ইউজার সর্বশেষ দেখা গেছে (User-Agent "SyncApp/1.0.<build>" থেকে)।
+        // null = অ্যাপে কখনো দেখা যায়নি (ওয়েব ইউজার বা পুরনো ডাটা), 0 = build নম্বরহীন খুব পুরনো APK।
+        // শুধু অ্যাপের রিকোয়েস্টে বদলায়, তাই একই ইউজার ওয়েবে ঢুকলেও এটা মুছে যায় না।
+        androidBuild: { type: Number, default: null, index: true },
+        androidSeenAt: { type: Date, default: null },
+
         // ইউজারের বেছে নেওয়া chat wallpaper (Wallpaper-এর _id)।
         // null মানে কিছু বাছেনি, তাই admin-এর default wallpaper-ই দেখবে (default বদলালে সাথে সাথে বদলাবে)।
         wallpaperChoice: {

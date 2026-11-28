@@ -19,6 +19,8 @@ import {
 } from "../services/conversation.service.js";
 import { cleanupInBackground } from "../services/cloudinaryCleanup.service.js";
 import { permanentlyDeleteUserData } from "../services/userDeletion.service.js";
+import { getLatestRelease } from "./appUpdate.controller.js";
+import { buildsBehind } from "../utils/appVersion.js";
 import {
     onboardNewUser,
     refreshSyncGroupAdmins,
@@ -648,6 +650,188 @@ export const broadcastFromSync = asyncHandler(async (req, res) => {
             201,
             { ...result, groupPosted },
             `Official Sync broadcast sent to ${result.deliveredCount} users`
+        )
+    );
+});
+
+// ---------- Android অ্যাপ ভার্সন: কে কোন build-এ, latest থেকে কত পিছনে, আর টার্গেটেড আপডেট মেসেজ ----------
+
+const APP_VERSION_NOTIFY_MAX = 5000;
+
+// GitHub-এ পৌঁছানো না গেলেও (ক্যাশ ফাঁকা) panel যেন ভেঙে না যায়
+const safeLatestRelease = async () => {
+    try {
+        return await getLatestRelease();
+    } catch {
+        return null;
+    }
+};
+
+const appUserBase = { isOfficial: { $ne: true }, isBlocked: { $ne: true } };
+
+// latest build অনুযায়ী ফিল্টার: outdated | current | unknown | all
+const appVersionFilter = (filter, latestBuild) => {
+    if (filter === "unknown") return { androidBuild: null };
+    if (!latestBuild) return filter === "all" ? {} : { _id: { $in: [] } };
+    if (filter === "outdated") return { androidBuild: { $lt: latestBuild } };
+    if (filter === "current") return { androidBuild: { $gte: latestBuild } };
+    return {};
+};
+
+// GET /api/v1/admin/app-versions?filter=outdated|current|unknown|all&search=&page=1&limit=20
+export const listAppVersions = asyncHandler(async (req, res) => {
+    const filter = ["outdated", "current", "unknown", "all"].includes(
+        String(req.query.filter)
+    )
+        ? String(req.query.filter)
+        : "outdated";
+    const search = String(req.query.search ?? "").trim().slice(0, 50);
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 50);
+
+    const latest = await safeLatestRelease();
+    const latestBuild = latest?.build || 0;
+
+    const query = { ...appUserBase, ...appVersionFilter(filter, latestBuild) };
+    if (search) {
+        const rx = new RegExp(escapeRegex(search), "i");
+        query.$or = [{ username: rx }, { fullName: rx }];
+    }
+
+    const sort =
+        filter === "outdated"
+            ? { androidBuild: 1, androidSeenAt: -1 }
+            : { androidSeenAt: -1, createdAt: -1 };
+
+    const [users, total, totalUsers, unknown, outdated, current, spread] =
+        await Promise.all([
+            User.find(query)
+                .select("username fullName avatar androidBuild androidSeenAt lastSeen")
+                .sort(sort)
+                .skip((page - 1) * limit)
+                .limit(limit)
+                .lean(),
+            User.countDocuments(query),
+            User.countDocuments(appUserBase),
+            User.countDocuments({ ...appUserBase, androidBuild: null }),
+            latestBuild
+                ? User.countDocuments({ ...appUserBase, androidBuild: { $lt: latestBuild } })
+                : 0,
+            latestBuild
+                ? User.countDocuments({ ...appUserBase, androidBuild: { $gte: latestBuild } })
+                : 0,
+            User.aggregate([
+                { $match: { ...appUserBase, androidBuild: { $ne: null } } },
+                { $group: { _id: "$androidBuild", count: { $sum: 1 } } },
+                { $sort: { _id: -1 } },
+                { $limit: 15 }
+            ])
+        ]);
+
+    res.status(200).json(
+        new ApiResponse(200, {
+            latest: latest
+                ? {
+                      build: latest.build,
+                      version: latest.version,
+                      publishedAt: latest.publishedAt || null,
+                      downloadUrl: latest.downloadUrl || ""
+                  }
+                : null,
+            summary: {
+                totalUsers,
+                onApp: totalUsers - unknown,
+                current,
+                outdated,
+                unknown
+            },
+            spread: spread.map(r => ({
+                build: r._id,
+                version: r._id ? `1.0.${r._id}` : "1.0 (old)",
+                count: r.count,
+                behind: buildsBehind(r._id, latestBuild)
+            })),
+            users: users.map(u => {
+                const known = u.androidBuild !== null && u.androidBuild !== undefined;
+                const behind = buildsBehind(u.androidBuild, latestBuild);
+                return {
+                    _id: u._id,
+                    username: u.username,
+                    fullName: u.fullName,
+                    avatar: u.avatar,
+                    online: isUserOnline(u._id),
+                    lastSeen: u.lastSeen || null,
+                    build: known ? u.androidBuild : null,
+                    version: known
+                        ? u.androidBuild
+                            ? `1.0.${u.androidBuild}`
+                            : "1.0 (old)"
+                        : null,
+                    behind,
+                    status: !known ? "unknown" : behind > 0 ? "outdated" : "current",
+                    appSeenAt: u.androidSeenAt || null
+                };
+            }),
+            total,
+            page,
+            pages: Math.max(Math.ceil(total / limit), 1)
+        })
+    );
+});
+
+// POST /api/v1/admin/app-versions/notify
+// body: { userIds?: string[], target?: "outdated", title?, body? }
+// অফিশিয়াল "Sync" অ্যাকাউন্ট থেকে শুধু বাছাই করা ইউজারদের personal chat-এ (গ্রুপে নয়) আপডেট মেসেজ + push।
+export const notifyUsersToUpdate = asyncHandler(async (req, res) => {
+    const latest = await safeLatestRelease();
+
+    let ids = [];
+    if (Array.isArray(req.body?.userIds) && req.body.userIds.length > 0) {
+        ids = [...new Set(req.body.userIds.map(String))];
+        if (ids.length > APP_VERSION_NOTIFY_MAX || !ids.every(isObjectId)) {
+            throw new ApiError(400, "Invalid user list");
+        }
+    } else if (req.body?.target === "outdated") {
+        if (!latest?.build) {
+            throw new ApiError(502, "Could not find the latest version right now");
+        }
+        const rows = await User.find(
+            { ...appUserBase, androidBuild: { $lt: latest.build } },
+            { _id: 1 }
+        )
+            .limit(APP_VERSION_NOTIFY_MAX)
+            .lean();
+        ids = rows.map(r => String(r._id));
+    }
+    if (ids.length === 0) {
+        throw new ApiError(400, "Select at least one user to message");
+    }
+
+    const changes = (latest?.changes || []).slice(0, 3).map(c => `• ${c}`);
+    const title =
+        String(req.body?.title || "").trim() ||
+        (latest ? `Sync ${latest.version} is available` : "A new Sync update is available");
+    const body =
+        String(req.body?.body || "").trim() ||
+        [
+            "A newer version of the Sync Android app is ready. Updating gives you the latest fixes and features.",
+            changes.length ? `\nWhat's new:\n${changes.join("\n")}` : "",
+            latest?.downloadUrl ? `\nDownload: ${latest.downloadUrl}` : "",
+            "\nIt installs over your current app, so you won't lose anything."
+        ]
+            .filter(Boolean)
+            .join("\n");
+
+    const result = await sendOfficialBroadcast(
+        { title, body, tag: "Update", userIds: ids },
+        req.app.get("io")
+    );
+
+    res.status(201).json(
+        new ApiResponse(
+            201,
+            { ...result, requested: ids.length },
+            `Update message sent to ${result.deliveredCount} user${result.deliveredCount === 1 ? "" : "s"}`
         )
     );
 });

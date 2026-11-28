@@ -10,6 +10,7 @@ name: Build Android APK
 #   3. a commit in the push contains [build apk]  -> build
 #   4. changed files include mobile/** (excluding *.md / docs) or this workflow file -> build
 #   5. otherwise                                  -> no build
+# Separately, [skip announce] in a commit message still builds and releases but skips the update-notify step.
 on:
     workflow_dispatch:
     push:
@@ -31,6 +32,7 @@ jobs:
         outputs:
             build: ${{ steps.decide.outputs.build }}
             reason: ${{ steps.decide.outputs.reason }}
+            announce: ${{ steps.decide.outputs.announce }}
         steps:
             - name: Checkout
               uses: actions/checkout@v4
@@ -47,14 +49,18 @@ jobs:
               run: |
                   set -euo pipefail
 
+                  ANNOUNCE=true # [skip announce] in a commit message sets this to false (APK still builds and is released)
+
                   finish() { # $1 = true|false, $2 = reason
                       echo "build=$1" >> "$GITHUB_OUTPUT"
                       echo "reason=$2" >> "$GITHUB_OUTPUT"
+                      echo "announce=$ANNOUNCE" >> "$GITHUB_OUTPUT"
                       echo "Decision: build=$1 ($2)"
                       {
                           echo "### APK build check"
                           echo "- **Build:** \`$1\`"
                           echo "- **Why:** $2"
+                          echo "- **Announce (notify users):** \`$ANNOUNCE\`"
                           echo "- **Range:** ${RANGE_DESC:-n/a}"
                       } >> "$GITHUB_STEP_SUMMARY"
                       exit 0
@@ -87,6 +93,10 @@ jobs:
                   echo "--- commit messages ---"; echo "$MSGS"
                   echo "--- changed files ---"; echo "$FILES"
                   echo "-----------------------"
+
+                  if grep -qiF '[skip announce]' <<< "$MSGS"; then
+                      ANNOUNCE=false
+                  fi
 
                   if grep -qiF '[skip apk]' <<< "$MSGS"; then
                       finish false "commit message contains [skip apk]"
@@ -310,7 +320,10 @@ jobs:
             # নতুন APK release হলে Android অ্যাপের ব্যবহারকারীদের "Update Now" বাটনসহ নোটিফিকেশন পাঠাতে সার্ভারকে জানায়।
             # GitHub repo → Settings → Secrets-এ APP_UPDATE_NOTIFY_SECRET দিলে এটা কাজ করে (সার্ভারের .env-এর মানের সাথে এক)।
             # না দিলে বাদ যায়; তখনও সার্ভার নিজে প্রতি ৫ মিনিটে নতুন release খুঁজে নোটিফিকেশন পাঠায়।
+            # Skipped when a commit message in the push contains [skip announce]. The release is still published; the server
+            # also polls GitHub every 5 minutes, so users may still get the notification a little later from there.
             - name: Notify Android users about the update
+              if: needs.check.outputs.announce == 'true'
               continue-on-error: true
               env:
                   SYNC_API_URL: ${{ secrets.SYNC_API_URL }}

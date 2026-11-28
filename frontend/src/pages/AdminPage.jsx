@@ -39,7 +39,8 @@ import {
     Lightbulb,
     AtSign,
     Mail,
-    Phone
+    Phone,
+    Smartphone
 } from "lucide-react";
 import Avatar from "../components/Avatar.jsx";
 import SyncLogo from "../components/SyncLogo.jsx";
@@ -48,6 +49,7 @@ import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import WallpaperAdmin from "../components/WallpaperAdmin.jsx";
 import SyncDateTimePicker from "../components/ui/SyncDateTimePicker.jsx";
 import LoginHistoryAdmin from "../components/LoginHistoryAdmin.jsx";
+import AppVersionsAdmin from "../components/AppVersionsAdmin.jsx";
 import {
     formatCountdownHMS,
     formatNoticeDeadlineLine
@@ -1000,6 +1002,11 @@ export default function AdminPage() {
                             id: "logins",
                             label: "Login History",
                             icon: History
+                        },
+                        {
+                            id: "appversions",
+                            label: "App Versions",
+                            icon: Smartphone
                         }
                     ].map(t => {
                         const Icon = t.icon;
@@ -2481,6 +2488,14 @@ export default function AdminPage() {
                    ========================================================= */}
                 {activeTab === "logins" && (
                     <LoginHistoryAdmin flashError={flashError} />
+                )}
+
+                {/* TAB 8: APP VERSIONS (কে কোন Android build-এ + টার্গেটেড আপডেট মেসেজ) */}
+                {activeTab === "appversions" && (
+                    <AppVersionsAdmin
+                        flashError={flashError}
+                        flashSuccess={flashSuccess}
+                    />
                 )}
 
                 {/* =========================================================

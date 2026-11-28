@@ -351,3 +351,56 @@ body,
 @media (prefers-reduced-motion: reduce) {
     .sync-pass-bars i { transition: none; }
 }
+
+/* --------------------------------------------------------------------------
+   Admin → App Versions (কে কোন Android build-এ, latest থেকে কত পিছনে)
+   -------------------------------------------------------------------------- */
+.sync-appver-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.sync-appver-stat { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg-1); }
+.sync-appver-stat small { color: var(--text-3); font-size: 0.76rem; }
+.sync-appver-stat strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.sync-appver-stat.is-latest strong { color: var(--mongo); }
+.sync-appver-stat.is-warn strong { color: #e5a13a; }
+.sync-appver-spread { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg-1); }
+.sync-appver-spread-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 34px; align-items: center; gap: 10px; font-size: 0.8rem; }
+.sync-appver-spread-ver { font-variant-numeric: tabular-nums; color: var(--text-2); }
+.sync-appver-spread-bar { height: 8px; border-radius: 999px; background: rgba(127, 127, 127, 0.16); overflow: hidden; }
+.sync-appver-spread-bar i { display: block; height: 100%; border-radius: inherit; background: var(--mongo); }
+.sync-appver-spread-bar i.is-old { background: #e5a13a; }
+.sync-appver-spread-n { text-align: right; font-variant-numeric: tabular-nums; }
+.sync-appver-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.sync-appver-search { display: flex; align-items: center; gap: 8px; flex: 1 1 200px; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-1); }
+.sync-appver-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
+.sync-appver-selectbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.sync-appver-send { margin-left: auto; }
+.sync-appver-compose { margin-bottom: 14px; }
+.sync-appver-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sync-appver-row {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1.4fr);
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--bg-1);
+    animation: sync-rise 0.4s var(--ease) calc(var(--i, 0) * 28ms) both;
+}
+.sync-appver-row.is-outdated { border-left: 3px solid #e5a13a; }
+.sync-appver-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sync-appver-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.sync-appver-meta small { flex-basis: 100%; }
+.sync-appver-chip { padding: 3px 10px; border-radius: 999px; background: var(--grad-soft); color: var(--mongo); font-size: 0.78rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sync-appver-badge { padding: 3px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; background: rgba(127, 127, 127, 0.16); color: var(--text-2); }
+.sync-appver-badge.is-outdated { background: rgba(229, 161, 58, 0.18); color: #e5a13a; }
+.sync-appver-badge.is-current { background: rgba(46, 184, 120, 0.16); color: #2eb878; }
+.sync-appver-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
+@media (max-width: 640px) {
+    .sync-appver-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sync-appver-row { grid-template-columns: 22px minmax(0, 1fr); padding: 12px; }
+    .sync-appver-meta { grid-column: 1 / -1; padding-left: 34px; }
+    .sync-appver-send { margin-left: 0; flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sync-appver-row { animation: none; }
+}

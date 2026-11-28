@@ -17,7 +17,9 @@ import {
     deleteGroupByAdmin,
     listLoginHistory,
     broadcastFromSync,
-    createUserByAdmin
+    createUserByAdmin,
+    listAppVersions,
+    notifyUsersToUpdate
 } from "../controllers/admin.controller.js";
 import { createNotice, listNotices, deleteNotice } from "../controllers/notice.controller.js";
 import {
@@ -61,6 +63,10 @@ router.get("/notices", listNotices);
 router.post("/notices", createNotice);
 router.delete("/notices/:id", deleteNotice);
 router.post("/broadcast", broadcastFromSync);
+
+// Android অ্যাপের কোন ইউজার কোন ভার্সনে + আপডেট না করা ইউজারদের Sync থেকে মেসেজ (Admin ও Super Admin)
+router.get("/app-versions", listAppVersions);
+router.post("/app-versions/notify", notifyUsersToUpdate);
 
 // চ্যাট wallpaper: Admin ও Super Admin দুজনেই যোগ/default/মোছা করতে পারবে
 // "/wallpapers/default" অবশ্যই "/wallpapers/:id"-এর আগে থাকতে হবে

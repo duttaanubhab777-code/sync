@@ -367,7 +367,7 @@ export const sendWelcomeMessage = async (user, io) => {
 // অ্যাডমিন প্যানেল থেকে অফিশিয়াল Sync অ্যাকাউন্ট দিয়ে সব ইউজারকে পার্সোনাল ব্রডকাস্ট কার্ড পাঠানো
 // broadcastKey দিলে (যেমন commit SHA) একই key দিয়ে দুবার পাঠালেও প্রতি ইউজার একটাই কার্ড পায় (idempotent)
 export const sendOfficialBroadcast = async (
-    { title, body, tag = "Announcement", broadcastKey = "" },
+    { title, body, tag = "Announcement", broadcastKey = "", userIds = null },
     io
 ) => {
     const sync = await getSyncUser();
@@ -378,10 +378,10 @@ export const sendOfficialBroadcast = async (
         ? `broadcast:${broadcastKey}`
         : `broadcast:${Date.now()}:${randomBytes(4).toString("hex")}`;
 
-    const users = await User.find(
-        { isOfficial: { $ne: true }, isBlocked: { $ne: true } },
-        { _id: 1 }
-    ).lean();
+    // userIds দিলে শুধু ওই ইউজারদের কাছে (targeted DM), না দিলে সবাইকে
+    const recipientQuery = { isOfficial: { $ne: true }, isBlocked: { $ne: true } };
+    if (Array.isArray(userIds)) recipientQuery._id = { $in: userIds };
+    const users = await User.find(recipientQuery, { _id: 1 }).lean();
 
     const preview = `${cleanTitle} — ${cleanBody}`.slice(0, 140);
     let delivered = 0;
