@@ -669,22 +669,27 @@ const safeLatestRelease = async () => {
 
 const appUserBase = { isOfficial: { $ne: true }, isBlocked: { $ne: true } };
 
-// latest build অনুযায়ী ফিল্টার: outdated | current | unknown | all
-const appVersionFilter = (filter, latestBuild) => {
-    if (filter === "unknown") return { androidBuild: null };
+// যাদের ফোনে Android অ্যাপ আছে (FCM push token রেজিস্টার্ড) কিন্তু এখনো build নম্বর রেকর্ড হয়নি, তারা সম্ভবত পুরনো ভার্সনে
+// (আপডেটের পর অ্যাপ খুললেই নম্বর রেকর্ড হবে)। ওয়েব-অনলি ইউজারের FCM token নেই।
+const fcmAppUserIds = () => PushSubscription.distinct("user", { provider: "fcm" });
+
+// latest build অনুযায়ী ফিল্টার: outdated | current | appUnknown | webOnly | all
+const appVersionFilter = (filter, latestBuild, fcmIds) => {
+    if (filter === "appUnknown") return { androidBuild: null, _id: { $in: fcmIds } };
+    if (filter === "webOnly") return { androidBuild: null, _id: { $nin: fcmIds } };
     if (!latestBuild) return filter === "all" ? {} : { _id: { $in: [] } };
     if (filter === "outdated") return { androidBuild: { $lt: latestBuild } };
     if (filter === "current") return { androidBuild: { $gte: latestBuild } };
     return {};
 };
 
-// GET /api/v1/admin/app-versions?filter=outdated|current|unknown|all&search=&page=1&limit=20
+// GET /api/v1/admin/app-versions?filter=outdated|current|appUnknown|webOnly|all&search=&page=1&limit=20
 export const listAppVersions = asyncHandler(async (req, res) => {
-    const filter = ["outdated", "current", "unknown", "all"].includes(
+    const filter = ["outdated", "current", "appUnknown", "webOnly", "all"].includes(
         String(req.query.filter)
     )
         ? String(req.query.filter)
-        : "outdated";
+        : "all";
     const search = String(req.query.search ?? "").trim().slice(0, 50);
     const page = Math.max(Number(req.query.page) || 1, 1);
     const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 50);
@@ -692,7 +697,8 @@ export const listAppVersions = asyncHandler(async (req, res) => {
     const latest = await safeLatestRelease();
     const latestBuild = latest?.build || 0;
 
-    const query = { ...appUserBase, ...appVersionFilter(filter, latestBuild) };
+    const fcmIds = await fcmAppUserIds();
+    const query = { ...appUserBase, ...appVersionFilter(filter, latestBuild, fcmIds) };
     if (search) {
         const rx = new RegExp(escapeRegex(search), "i");
         query.$or = [{ username: rx }, { fullName: rx }];
@@ -701,9 +707,9 @@ export const listAppVersions = asyncHandler(async (req, res) => {
     const sort =
         filter === "outdated"
             ? { androidBuild: 1, androidSeenAt: -1 }
-            : { androidSeenAt: -1, createdAt: -1 };
+            : { androidSeenAt: -1, createdAt: -1 }; // রেকর্ড হওয়া ইউজাররা আগে (null সবার শেষে), সদ্য অ্যাপ খোলা আগে
 
-    const [users, total, totalUsers, unknown, outdated, current, spread] =
+    const [users, total, totalUsers, unknown, appUnknown, outdated, current, spread] =
         await Promise.all([
             User.find(query)
                 .select("username fullName avatar androidBuild androidSeenAt lastSeen")
@@ -714,6 +720,7 @@ export const listAppVersions = asyncHandler(async (req, res) => {
             User.countDocuments(query),
             User.countDocuments(appUserBase),
             User.countDocuments({ ...appUserBase, androidBuild: null }),
+            User.countDocuments({ ...appUserBase, androidBuild: null, _id: { $in: fcmIds } }),
             latestBuild
                 ? User.countDocuments({ ...appUserBase, androidBuild: { $lt: latestBuild } })
                 : 0,
@@ -728,6 +735,7 @@ export const listAppVersions = asyncHandler(async (req, res) => {
             ])
         ]);
 
+    const fcmSet = new Set(fcmIds.map(String));
     res.status(200).json(
         new ApiResponse(200, {
             latest: latest
@@ -743,7 +751,8 @@ export const listAppVersions = asyncHandler(async (req, res) => {
                 onApp: totalUsers - unknown,
                 current,
                 outdated,
-                unknown
+                appUnknown,
+                webOnly: unknown - appUnknown
             },
             spread: spread.map(r => ({
                 build: r._id,
@@ -754,6 +763,7 @@ export const listAppVersions = asyncHandler(async (req, res) => {
             users: users.map(u => {
                 const known = u.androidBuild !== null && u.androidBuild !== undefined;
                 const behind = buildsBehind(u.androidBuild, latestBuild);
+                const hasApp = fcmSet.has(String(u._id));
                 return {
                     _id: u._id,
                     username: u.username,
@@ -768,7 +778,13 @@ export const listAppVersions = asyncHandler(async (req, res) => {
                             : "1.0 (old)"
                         : null,
                     behind,
-                    status: !known ? "unknown" : behind > 0 ? "outdated" : "current",
+                    status: !known
+                        ? hasApp
+                            ? "appUnknown"
+                            : "webOnly"
+                        : behind > 0
+                          ? "outdated"
+                          : "current",
                     appSeenAt: u.androidSeenAt || null
                 };
             }),
@@ -780,7 +796,7 @@ export const listAppVersions = asyncHandler(async (req, res) => {
 });
 
 // POST /api/v1/admin/app-versions/notify
-// body: { userIds?: string[], target?: "outdated", title?, body? }
+// body: { userIds?: string[], target?: "outdated" | "appUnknown", title?, body? }
 // অফিশিয়াল "Sync" অ্যাকাউন্ট থেকে শুধু বাছাই করা ইউজারদের personal chat-এ (গ্রুপে নয়) আপডেট মেসেজ + push।
 export const notifyUsersToUpdate = asyncHandler(async (req, res) => {
     const latest = await safeLatestRelease();
@@ -791,6 +807,15 @@ export const notifyUsersToUpdate = asyncHandler(async (req, res) => {
         if (ids.length > APP_VERSION_NOTIFY_MAX || !ids.every(isObjectId)) {
             throw new ApiError(400, "Invalid user list");
         }
+    } else if (req.body?.target === "appUnknown") {
+        const fcmIds = await fcmAppUserIds();
+        const rows = await User.find(
+            { ...appUserBase, androidBuild: null, _id: { $in: fcmIds } },
+            { _id: 1 }
+        )
+            .limit(APP_VERSION_NOTIFY_MAX)
+            .lean();
+        ids = rows.map(r => String(r._id));
     } else if (req.body?.target === "outdated") {
         if (!latest?.build) {
             throw new ApiError(502, "Could not find the latest version right now");

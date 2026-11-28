@@ -14,29 +14,31 @@ import { api, extractErrorMessage } from "../services/api.js";
 import { formatIST } from "./LoginHistoryAdmin.jsx";
 
 const FILTERS = [
+    { id: "all", label: "All" },
     { id: "outdated", label: "Outdated" },
     { id: "current", label: "Up to date" },
-    { id: "unknown", label: "Not seen on app" },
-    { id: "all", label: "All" }
+    { id: "appUnknown", label: "App · version unknown" },
+    { id: "webOnly", label: "Web only" }
 ];
 
 const statusText = u => {
-    if (u.status === "unknown") return "Not seen on the app";
+    if (u.status === "appUnknown") return "Has the app · version not recorded yet";
+    if (u.status === "webOnly") return "No Android app";
     if (u.status === "current") return "Up to date";
     return `${u.behind} version${u.behind === 1 ? "" : "s"} behind`;
 };
 
 // Admin / Super Admin: কে কোন Android build-এ, latest থেকে কত পিছনে, আর আপডেট মেসেজ পাঠানো (অফিশিয়াল Sync থেকে, গ্রুপে নয়)
 export default function AppVersionsAdmin({ flashError, flashSuccess }) {
-    const [filter, setFilter] = useState("outdated");
+    const [filter, setFilter] = useState("all");
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
     const [page, setPage] = useState(1);
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [selected, setSelected] = useState(() => new Set());
-    // true = পেজ নির্বিশেষে "সব outdated ইউজার" (সার্ভার নিজে তালিকা বানায়)
-    const [allOutdated, setAllOutdated] = useState(false);
+    // null | "outdated" | "appUnknown" = পেজ নির্বিশেষে ওই গ্রুপের সবাই (সার্ভার নিজে তালিকা বানায়)
+    const [allTarget, setAllTarget] = useState(null);
     const [composeOpen, setComposeOpen] = useState(false);
     const [title, setTitle] = useState("");
     const [body, setBody] = useState("");
@@ -74,11 +76,12 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
     const latest = data?.latest || null;
     const summary = data?.summary;
     const users = useMemo(() => data?.users || [], [data]);
-    const selectedCount = allOutdated ? summary?.outdated || 0 : selected.size;
+    const groupCount = filter === "outdated" ? summary?.outdated : filter === "appUnknown" ? summary?.appUnknown : 0;
+    const selectedCount = allTarget ? groupCount || 0 : selected.size;
 
     const clearSelection = () => {
         setSelected(new Set());
-        setAllOutdated(false);
+        setAllTarget(null);
     };
 
     const changeFilter = id => {
@@ -88,7 +91,7 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
     };
 
     const toggle = id => {
-        setAllOutdated(false);
+        setAllTarget(null);
         setSelected(prev => {
             const next = new Set(prev);
             if (next.has(id)) next.delete(id);
@@ -100,7 +103,7 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
     const pageAllSelected =
         users.length > 0 && users.every(u => selected.has(String(u._id)));
     const togglePage = () => {
-        setAllOutdated(false);
+        setAllTarget(null);
         setSelected(prev => {
             const next = new Set(prev);
             for (const u of users) {
@@ -131,8 +134,8 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
             const payload = {
                 title: title.trim(),
                 body: body.trim(),
-                ...(allOutdated
-                    ? { target: "outdated" }
+                ...(allTarget
+                    ? { target: allTarget }
                     : { userIds: [...selected] })
             };
             const res = await api.post("/api/v1/admin/app-versions/notify", payload);
@@ -162,8 +165,10 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
                         Which Android build each user is on, and how far behind the
                         latest release they are. Message selected users from the
                         official <strong>Sync</strong> account (personal chat, not the
-                        group). Versions are recorded when a user opens the app, so an
-                        installed app appears here after its next launch.
+                        group). Every Android build, old ones too, reports its version when the
+                        app is opened, so people move from &quot;version unknown&quot; to a real
+                        version after their next launch. Users with the app installed but not
+                        opened since this feature went live show as &quot;App · version unknown&quot;.
                     </p>
                 </div>
                 <button
@@ -194,9 +199,13 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
                     <small>Outdated</small>
                     <strong>{summary?.outdated ?? "–"}</strong>
                 </div>
+                <div className="sync-appver-stat is-warn">
+                    <small>App · version unknown</small>
+                    <strong>{summary?.appUnknown ?? "–"}</strong>
+                </div>
                 <div className="sync-appver-stat">
-                    <small>Not seen on app</small>
-                    <strong>{summary?.unknown ?? "–"}</strong>
+                    <small>Web only</small>
+                    <strong>{summary?.webOnly ?? "–"}</strong>
                 </div>
             </div>
 
@@ -246,28 +255,29 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
                     <label className="sync-checkbox-row">
                         <input
                             type="checkbox"
-                            checked={pageAllSelected && !allOutdated}
+                            checked={pageAllSelected && !allTarget}
                             onChange={togglePage}
                         />
                         <span>Select this page</span>
                     </label>
-                    {filter === "outdated" && summary?.outdated > users.length && (
-                        <button
-                            type="button"
-                            className={`sync-btn ghost sm ${allOutdated ? "is-open" : ""}`}
-                            onClick={() => {
-                                setSelected(new Set());
-                                setAllOutdated(v => !v);
-                            }}
-                        >
-                            <Check size={14} />
-                            <span>
-                                {allOutdated
-                                    ? `All ${summary.outdated} outdated selected`
-                                    : `Select all ${summary.outdated} outdated`}
-                            </span>
-                        </button>
-                    )}
+                    {(filter === "outdated" || filter === "appUnknown") &&
+                        groupCount > users.length && (
+                            <button
+                                type="button"
+                                className={`sync-btn ghost sm ${allTarget ? "is-open" : ""}`}
+                                onClick={() => {
+                                    setSelected(new Set());
+                                    setAllTarget(v => (v ? null : filter));
+                                }}
+                            >
+                                <Check size={14} />
+                                <span>
+                                    {allTarget
+                                        ? `All ${groupCount} selected`
+                                        : `Select all ${groupCount}`}
+                                </span>
+                            </button>
+                        )}
                     {selectedCount > 0 && (
                         <button
                             type="button"
@@ -358,7 +368,7 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
                 <ul className="sync-appver-list">
                     {users.map((u, i) => {
                         const id = String(u._id);
-                        const checked = allOutdated ? u.status === "outdated" : selected.has(id);
+                        const checked = allTarget ? u.status === allTarget : selected.has(id);
                         return (
                             <li
                                 key={id}
@@ -368,7 +378,7 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
                                 <input
                                     type="checkbox"
                                     checked={checked}
-                                    disabled={allOutdated}
+                                    disabled={Boolean(allTarget)}
                                     onChange={() => toggle(id)}
                                     aria-label={`Select ${u.fullName || u.username}`}
                                 />
@@ -393,7 +403,7 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
                                     <small className="sync-muted">
                                         {u.appSeenAt
                                             ? `Opened app ${formatIST(u.appSeenAt)}`
-                                            : "Never opened the app since tracking began"}
+                                            : "Version not recorded yet (opens the app → appears here)"}
                                     </small>
                                 </span>
                             </li>

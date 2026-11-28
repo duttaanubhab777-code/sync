@@ -86,9 +86,11 @@ export const verifySocketToken = async (socket, next) => {
         const userId = String(decoded.id || decoded._id);
 
         const user = await User.findById(userId)
-            .select("username fullName isBlocked passwordChangedAt")
+            .select("username fullName isBlocked passwordChangedAt androidBuild androidSeenAt")
             .lean();
         if (!user || user.isBlocked) return next(new Error("UNAUTHORIZED"));
+        // অ্যাপ socket দিয়ে কানেক্ট হলেও build নম্বর রেকর্ড হয়, তাই API না ডেকে শুধু চ্যাটে থাকা ইউজারও ধরা পড়ে
+        rememberAppBuild(user, socket.handshake.headers?.["user-agent"]);
         if (isTokenStale(decoded, user.passwordChangedAt)) {
             return next(new Error("UNAUTHORIZED"));
         }

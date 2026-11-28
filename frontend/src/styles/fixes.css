@@ -355,7 +355,7 @@ body,
 /* --------------------------------------------------------------------------
    Admin → App Versions (কে কোন Android build-এ, latest থেকে কত পিছনে)
    -------------------------------------------------------------------------- */
-.sync-appver-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.sync-appver-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .sync-appver-stat { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg-1); }
 .sync-appver-stat small { color: var(--text-3); font-size: 0.76rem; }
 .sync-appver-stat strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
@@ -393,10 +393,10 @@ body,
 .sync-appver-chip { padding: 3px 10px; border-radius: 999px; background: var(--grad-soft); color: var(--mongo); font-size: 0.78rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .sync-appver-badge { padding: 3px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; background: rgba(127, 127, 127, 0.16); color: var(--text-2); }
 .sync-appver-badge.is-outdated { background: rgba(229, 161, 58, 0.18); color: #e5a13a; }
+.sync-appver-badge.is-appUnknown { background: rgba(229, 161, 58, 0.12); color: #e5a13a; }
 .sync-appver-badge.is-current { background: rgba(46, 184, 120, 0.16); color: #2eb878; }
 .sync-appver-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
 @media (max-width: 640px) {
-    .sync-appver-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .sync-appver-row { grid-template-columns: 22px minmax(0, 1fr); padding: 12px; }
     .sync-appver-meta { grid-column: 1 / -1; padding-left: 34px; }
     .sync-appver-send { margin-left: 0; flex: 1 1 100%; }
