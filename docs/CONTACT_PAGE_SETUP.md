@@ -30,7 +30,7 @@ The browser sends the request directly to the Email Sender API. The Sync server'
 The Node application adds the configured Email Sender origin automatically. The default service URL is:
 
 ~~~text
-https://email-sender-wy5o.onrender.com
+https://email-sender-vercel-receiver-ia14.vercel.app
 ~~~
 
 If the Email Sender service moves:
