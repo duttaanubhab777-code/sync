@@ -1,48 +1,58 @@
-# Sync — Android app (Capacitor)
+# Sync for Android (Capacitor)
 
-এই ফোল্ডারটা Sync-এর Android অ্যাপ বানায়। অ্যাপটা আলাদা কোনো সার্ভার চায় না: ভেতরে শুধু একটা native র‍্যাপার থাকে, আর সব কিছু লাইভ সাইট (`https://sync-5lfm.onrender.com`) থেকে লোড হয়।
+The `mobile/` directory contains the native Android wrapper for Sync. The Android app does not run a separate application server. Instead, the native shell loads the live web application from [https://sync-5lfm.onrender.com](https://sync-5lfm.onrender.com).
 
-## WhatsApp-এর মতো Push Notification (Firebase Cloud Messaging)
+## Push Notifications with Firebase Cloud Messaging
 
-অ্যাপ বন্ধ (killed) বা ব্যাকগ্রাউন্ডে থাকলেও WhatsApp-এর মতো তাৎক্ষণিক নোটিফিকেশন আসে:
-- **গোল প্রোফাইল ছবি (Circular Avatar)**: প্রেরকের প্রোফাইল ছবি গোল করে দেখায়; প্রোফাইল ছবি না থাকলে প্রেরকের নামের আদ্যক্ষর (Initials) দিয়ে গোল ব্যাজ তৈরি হয়।
-- **মেসেজ স্ট্যাকিং (`MessagingStyle`)**: একই চ্যাটে পরপর একাধিক মেসেজ এলে আলাদা আলাদা কার্ড না বানিয়ে একটি কার্ডের ভেতর পরপর সাজিয়ে দেখায় (`3 new messages`)।
-- **গ্রুপ চ্যাট ও ছবির প্রিভিউ**: গ্রুপ চ্যাটে গ্রুপের নাম ও কে কোন মেসেজ পাঠিয়েছে তা আলাদাভাবে দেখায়; ছবির মেসেজ বা Admin Notice-এ বড় ছবির প্রিভিউ (`BigPictureStyle`) দেখায়।
-- **ট্যাপ করলে সরাসরি চ্যাটে**: নোটিফিকেশনে ট্যাপ করলে অ্যাপ খুলে সরাসরি ওই নির্দিষ্ট চ্যাটে (`/chats/<id>`) চলে যায় এবং ওই চ্যাটের না-দেখা নোটিফিকেশন স্ট্যাক মুছে যায়।
+Sync supports rich Android push notifications, including when the app is in the background or has been removed from the recent-apps screen.
 
-### Render-এ Firebase Secret কীভাবে বসাবে
+- **Circular avatars:** Notifications display the sender's profile photo in a circular frame. If no photo is available, Sync displays a circular badge containing the sender's initials.
+- **Message grouping (`MessagingStyle`):** Consecutive messages from the same conversation are grouped into a single notification instead of appearing as separate cards. The notification can show a summary such as `3 new messages`.
+- **Group conversations and image previews:** Group notifications display the group name and identify the sender of each message. Image messages and Admin Notices can display expanded image previews using Android's `BigPictureStyle`.
+- **Direct navigation:** Selecting a notification opens the relevant conversation (for example, `/chats/<id>`) and clears the notification stack associated with that conversation.
 
-Firebase Console → **Project settings** → **Service accounts** → **Generate new private key** থেকে যে `.json` ফাইলটা ডাউনলোড করেছ, সেটার মান Render Dashboard → তোমার `sync` সার্ভিস → **Environment** ট্যাবে নিচের যেকোনো একটা উপায়ে বসাও:
+## Configure Firebase Credentials on Render
 
-**উপায় ১ (সবচেয়ে সহজ — মাত্র ১টি ভ্যারিয়েবল):**
-- `FIREBASE_SERVICE_ACCOUNT_JSON` = ডাউনলোড করা `.json` ফাইলটা টেক্সট এডিটরে খুলে পুরো `{ ... }` লেখাটা হুবহু কপি করে এক লাইনে বা যেভাবে আছে সেভাবেই পেস্ট করে দাও।
+1. Open the Firebase Console and select **Project settings → Service accounts**.
+2. Select **Generate new private key** and download the service-account JSON file.
+3. Open the Render Dashboard, select the `sync` service, and go to **Environment**.
+4. Configure Firebase credentials using either of the following approaches.
 
-**উপায় ২ (অথবা ৩টি আলাদা ভ্যারিয়েবল):**
-ওই ডাউনলোড করা JSON ফাইলের ভেতর থেকে এই ৩টি ফিল্ড কপি করে Render-এ বসাও:
-- `FIREBASE_PROJECT_ID` = `sync-34886`
-- `FIREBASE_CLIENT_EMAIL` = JSON-এর `"client_email"` এর মান (যেমন `firebase-adminsdk-xxxxx@sync-34886.iam.gserviceaccount.com`)
-- `FIREBASE_PRIVATE_KEY` = JSON-এর `"private_key"` এর মান (`-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n`)
+### Option 1: Use One Environment Variable (Recommended)
 
-## আপডেট কীভাবে যায়
+Set `FIREBASE_SERVICE_ACCOUNT_JSON` to the complete contents of the downloaded JSON file. Copy the JSON exactly as provided. You may paste it as a single line or preserve its original formatting if the Render environment editor supports it.
 
-| কী বদলালে | কী করতে হবে |
-|---|---|
-| UI, চ্যাট, বাগফিক্স (`frontend/`) | কিছুই না। GitHub-এ push করলে Render ডিপ্লয় করে, অ্যাপ পরের বার খুললেই নতুন ভার্সন পায় |
-| ব্যাকএন্ড (`node-backend/`) | কিছুই না। Render ডিপ্লয় করে |
-| `mobile/` ফোল্ডার (permission, আইকন, নতুন native প্লাগইন, `google-services.json`) | push করলে GitHub Actions নতুন APK বানায় |
+### Option 2: Use Three Separate Environment Variables
 
-## APK পাওয়ার উপায়
+Copy the corresponding values from the downloaded JSON file and add them to Render:
 
-1. এই ফোল্ডারটা repo তে push করো।
-2. GitHub → **Actions** → **Build Android APK** চলে (প্রথমবার ~৫-১০ মিনিট)। হাতে চালাতে চাইলে **Run workflow** চাপো।
-3. শেষ হলে repo-এর **Releases** পেজে **Sync Android (latest)** থেকে `Sync.apk` ডাউনলোড করে ইনস্টল করো। (Chrome "unknown source" অনুমতি চাইতে পারে।)
+- `FIREBASE_PROJECT_ID` — the Firebase project ID (currently `sync-34886`).
+- `FIREBASE_CLIENT_EMAIL` — the value of the JSON file's `client_email` field, for example `firebase-adminsdk-xxxxx@sync-34886.iam.gserviceaccount.com`.
+- `FIREBASE_PRIVATE_KEY` — the complete value of the JSON file's `private_key` field, including the `-----BEGIN PRIVATE KEY-----` and `-----END PRIVATE KEY-----` lines. Preserve the newline characters.
 
-প্রতিবার একই signing key ব্যবহার হয় (`debug.keystore`), তাই নতুন APK আগেরটার ওপর আপডেট হিসেবে বসে, আনইনস্টল করতে হয় না।
+**Security:** Never commit the service-account JSON file or expose its private key in frontend code, public documentation, screenshots, or logs.
 
-## ফাইলগুলো
+## How Updates Are Delivered
 
-- `capacitor.config.json` — অ্যাপের নাম, লাইভ URL, স্ট্যাটাস বার, পুশ ও splash সেটিং
-- `google-services.json` — Firebase Android কনফিগারেশন (`com.sync.chat`, প্রজেক্ট `sync-34886`)
-- `www/offline.html` — ইন্টারনেট না থাকলে "No internet" স্ক্রিন, আর Render সার্ভার ঘুমিয়ে থাকলে সার্ভার-বুট লগ দেখায়
-- `scripts/customize-android.sh` — permission, আইকন, splash, `google-services.json`, এবং WhatsApp-style `SyncMessagingService.java` ও `MainActivity.java` সেট করে
-- `debug.keystore` — signing key (শুধু সরাসরি APK শেয়ারের জন্য)
+| Changed area | Required action |
+| --- | --- |
+| Frontend UI, chat features, or bug fixes (`frontend/`) | Push the changes to GitHub. Render deploys the updated web application, and the Android wrapper loads the latest version the next time it opens or refreshes. |
+| Node.js backend (`node-backend/`) | Push the changes to GitHub. Render deploys the backend. |
+| Native Android configuration (`mobile/`), including permissions, icons, native plugins, or `google-services.json` | Push the changes to GitHub. GitHub Actions builds a new APK. |
+
+## Build and Download the APK
+
+1. Commit and push your changes to the repository.
+2. Open **GitHub → Actions** and select **Build Android APK**. The first build usually takes approximately 5–10 minutes. To start a build manually, select **Run workflow**.
+3. When the workflow finishes, open the repository's **Releases** page.
+4. Under **Sync Android (latest)**, download `Sync.apk` and install it on your Android device. Android may ask you to allow Chrome or the relevant installer to install apps from unknown sources.
+
+The workflow uses the configured signing key (`debug.keystore`) so that a compatible new APK can be installed as an update to the existing app rather than requiring an uninstall first. Keep the signing key consistent across builds.
+
+## Important Files
+
+- `capacitor.config.json` — Defines the app name, live application URL, status bar, push notification, and splash-screen settings.
+- `google-services.json` — Firebase Android configuration for package `com.sync.chat` and project `sync-34886`. Treat this file according to your Firebase configuration and repository security requirements.
+- `www/offline.html` — Displays the offline screen when there is no internet connection and server-startup information while the Render service is waking up.
+- `scripts/customize-android.sh` — Configures Android permissions, app icons, splash screen assets, `google-services.json`, and the WhatsApp-style `SyncMessagingService.java` and `MainActivity.java` integration.
+- `debug.keystore` — Signing key used for directly distributed APK builds. Do not replace it between builds if users need to install updates over an existing installation.
