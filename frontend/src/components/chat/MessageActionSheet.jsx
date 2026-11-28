@@ -20,6 +20,7 @@ import Avatar from "../Avatar.jsx";
 import PollIcon from "./PollIcon.jsx";
 import { PollVotersList } from "./PollVoters.jsx";
 import { QUICK_REACTIONS, EMOJI_CATEGORIES } from "./emojiData.js";
+import ReactionIcon from "../story/ReactionIcon.jsx";
 import { buildMemberMap, resolvePerson } from "./people.js";
 import { api, extractErrorMessage } from "../../services/api.js";
 import { pushBackHandler } from "../../services/backNavigation.js";
@@ -283,7 +284,7 @@ export default function MessageActionSheet({
                                         }`}
                                         onClick={() => react(emoji)}
                                     >
-                                        {emoji}
+                                        <ReactionIcon emoji={emoji} />
                                     </button>
                                 ))}
                                 <button
@@ -468,7 +469,7 @@ export default function MessageActionSheet({
                                     }`}
                                     onClick={() => setCatId(c.id)}
                                 >
-                                    {c.icon}
+                                    <ReactionIcon emoji={c.icon} />
                                 </button>
                             ))}
                         </div>
@@ -483,7 +484,7 @@ export default function MessageActionSheet({
                                     }`}
                                     onClick={() => react(emoji)}
                                 >
-                                    {emoji}
+                                    <ReactionIcon emoji={emoji} />
                                 </button>
                             ))}
                         </div>
@@ -516,7 +517,8 @@ export default function MessageActionSheet({
                                     }`}
                                     onClick={() => setRxTab(emoji)}
                                 >
-                                    {emoji} {rows.length}
+                                    <ReactionIcon emoji={emoji} />
+                                    <span>{rows.length}</span>
                                 </button>
                             ))}
                         </div>
@@ -554,7 +556,7 @@ export default function MessageActionSheet({
                                             </small>
                                         </span>
                                         <span className="sync-rx-person-emoji">
-                                            {r.emoji}
+                                            <ReactionIcon emoji={r.emoji} />
                                         </span>
                                     </button>
                                 );

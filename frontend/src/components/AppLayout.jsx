@@ -23,6 +23,7 @@ import { forceLogout } from "../store/authSlice.js";
 import { fetchConversations, resetChatState } from "../store/chatSlice.js";
 import { fetchStories } from "../store/storySlice.js";
 import { connectSocket, disconnectSocket } from "../services/socket.js";
+import { ReactionDefs } from "./story/ReactionIcon.jsx";
 import { startOutbox, resetOutbox } from "../services/outbox.js";
 import { isPlatformAdmin } from "../App.jsx";
 import { loadWallpapers } from "../services/wallpaper.js";
@@ -113,6 +114,7 @@ export default function AppLayout() {
 
     return (
         <div className={`sync-app-shell ${inChat ? "in-chat" : ""}`}>
+            <ReactionDefs />
             {serverWaking && (
                 <div className="sync-top-banner waking">
                     <Loader2 size={16} className="spin" />

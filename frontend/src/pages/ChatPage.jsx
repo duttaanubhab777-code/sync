@@ -87,6 +87,7 @@ import {
 import { LocalImg } from "../components/LocalImg.jsx";
 import ChatComposer from "../components/chat/ChatComposer.jsx";
 import VideoTrimmer from "../components/VideoTrimmer.jsx";
+import ReactionIcon from "../components/story/ReactionIcon.jsx";
 import { canTrimVideo, CHAT_VIDEO_MAX_SECONDS } from "../utils/video.js";
 import { detectMessageTypeFromFile } from "../services/media.js";
 
@@ -566,10 +567,12 @@ const MessageRow = React.memo(function MessageRow({
                                                     onOpenReactions(msg);
                                                 }}
                                             >
-                                                <span>
-                                                    {
-                                                        emoji
-                                                    }
+                                                <span className="sync-pill-emoji">
+                                                    <ReactionIcon
+                                                        emoji={
+                                                            emoji
+                                                        }
+                                                    />
                                                 </span>
                                                 {info.count >
                                                     1 && (

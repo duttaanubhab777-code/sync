@@ -51,7 +51,6 @@ import {
 } from "../utils/format.js";
 import StoryMedia from "../components/story/StoryMedia.jsx";
 import ReactionIcon, {
-    ReactionDefs,
     REACTION_ICON_GROUPS
 } from "../components/story/ReactionIcon.jsx";
 import StoryProgress from "../components/story/StoryProgress.jsx";
@@ -604,7 +603,6 @@ export default function StoriesPage() {
 
     return (
         <div className={`sync-stories-layout ${viewerState !== null ? "has-active-story" : ""}`}>
-            <ReactionDefs />
             <div className="sync-stories-sidebar">
                 <div className="sync-pane-header">
                     <SyncBrandBar className="sync-pane-brand" />
