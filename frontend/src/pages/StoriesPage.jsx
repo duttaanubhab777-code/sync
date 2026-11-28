@@ -50,6 +50,10 @@ import {
     formatTime
 } from "../utils/format.js";
 import StoryMedia from "../components/story/StoryMedia.jsx";
+import ReactionIcon, {
+    ReactionDefs,
+    REACTION_ICON_GROUPS
+} from "../components/story/ReactionIcon.jsx";
 import StoryProgress from "../components/story/StoryProgress.jsx";
 
 const STORY_COLORS = [
@@ -65,27 +69,8 @@ const STORY_COLORS = [
 // নিচের বারে সরাসরি দেখানো react
 const QUICK_REACTIONS = ["❤️", "😂", "😮", "😢", "🔥", "👏", "🙏"];
 
-// "+" চাপলে পুরো তালিকা
-const REACTION_GROUPS = [
-    {
-        label: "Faces",
-        items: [
-            "😀", "😁", "😂", "🤣", "😊", "😍", "🥰", "😘", "😎", "🤩",
-            "🥳", "😜", "🤔", "😮", "😲", "🥺", "😢", "😭", "😡", "🤯"
-        ]
-    },
-    {
-        label: "Hands",
-        items: ["👍", "👎", "👏", "🙌", "🙏", "💪", "👌", "✌️", "🤝", "🤞", "👀", "🫶"]
-    },
-    {
-        label: "Love & vibes",
-        items: [
-            "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "💔", "💯", "🔥",
-            "✨", "🎉", "🎊", "⭐", "💥", "🌹", "🎂", "🏆"
-        ]
-    }
-];
+// "+" চাপলে পুরো তালিকা (সব SVG আইকন; সার্ভারে emoji অক্ষরই সেভ হয়)
+const REACTION_GROUPS = REACTION_ICON_GROUPS;
 
 export default function StoriesPage() {
     const { hasUpdate = false, onSignOut } = useOutletContext() || {};
@@ -619,6 +604,7 @@ export default function StoriesPage() {
 
     return (
         <div className={`sync-stories-layout ${viewerState !== null ? "has-active-story" : ""}`}>
+            <ReactionDefs />
             <div className="sync-stories-sidebar">
                 <div className="sync-pane-header">
                     <SyncBrandBar className="sync-pane-brand" />
@@ -999,7 +985,9 @@ export default function StoriesPage() {
                                                                     )
                                                                 }
                                                             >
-                                                                {emoji}
+                                                                <ReactionIcon
+                                                                    emoji={emoji}
+                                                                />
                                                             </button>
                                                         )
                                                     )}
@@ -1023,7 +1011,11 @@ export default function StoriesPage() {
                                                     )
                                                 }
                                             >
-                                                {activeStory.myReaction}
+                                                <ReactionIcon
+                                                    emoji={
+                                                        activeStory.myReaction
+                                                    }
+                                                />
                                             </button>
                                         )}
                                     {QUICK_REACTIONS.map((emoji, i) => (
@@ -1041,7 +1033,7 @@ export default function StoriesPage() {
                                             onClick={() => handleReact(emoji)}
                                             aria-label={`React ${emoji}`}
                                         >
-                                            {emoji}
+                                            <ReactionIcon emoji={emoji} />
                                         </button>
                                     ))}
                                     <button
@@ -1112,7 +1104,9 @@ export default function StoriesPage() {
                             {bursts.map(b => (
                                 <div key={b.id} className="sync-burst">
                                     <div className="sync-burst-main">
-                                        <span>{b.emoji}</span>
+                                        <span>
+                                            <ReactionIcon emoji={b.emoji} />
+                                        </span>
                                         {b.label && <em>{b.label}</em>}
                                     </div>
                                     {b.particles.map(p => (
@@ -1127,7 +1121,7 @@ export default function StoriesPage() {
                                                 animationDuration: `${p.dur}ms`
                                             }}
                                         >
-                                            {b.emoji}
+                                            <ReactionIcon emoji={b.emoji} />
                                         </span>
                                     ))}
                                 </div>
@@ -1170,7 +1164,11 @@ export default function StoriesPage() {
                                                 key={emoji}
                                                 className="sync-react-chip"
                                             >
-                                                <span>{emoji}</span>
+                                                <span>
+                                                    <ReactionIcon
+                                                        emoji={emoji}
+                                                    />
+                                                </span>
                                                 <b>{count}</b>
                                             </span>
                                         ))}
@@ -1214,7 +1212,11 @@ export default function StoriesPage() {
                                                     </div>
                                                     {v.reaction && (
                                                         <span className="sync-viewer-reaction">
-                                                            {v.reaction}
+                                                            <ReactionIcon
+                                                                emoji={
+                                                                    v.reaction
+                                                                }
+                                                            />
                                                         </span>
                                                     )}
                                                 </div>
