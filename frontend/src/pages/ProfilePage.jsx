@@ -21,6 +21,7 @@ import SyncLogo from "../components/SyncLogo.jsx";
 import ChangePasswordCard from "../components/ChangePasswordCard.jsx";
 import SavedMediaCard from "../components/SavedMediaCard.jsx";
 import EnableNotifications from "../components/notifications/EnableNotifications.jsx";
+import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import useSignOut from "../hooks/useSignOut.js";
 import {
     fetchBlockedUsers,
@@ -45,6 +46,8 @@ export default function ProfilePage() {
     );
     const [saving, setSaving] = useState(false);
     const [uploadingAvatar, setUploadingAvatar] = useState(false);
+    const [confirmLogout, setConfirmLogout] = useState(false);
+    const [loggingOut, setLoggingOut] = useState(false);
     const [message, setMessage] = useState("");
     // register-এর সময় ছবি আপলোড না হলে এখানে এসে আবার দিতে বলা হয়
     const [error, setError] = useState(
@@ -68,6 +71,12 @@ export default function ProfilePage() {
     useEffect(() => {
         dispatch(fetchBlockedUsers());
     }, [dispatch]);
+
+    const handleConfirmLogout = async () => {
+        if (loggingOut) return;
+        setLoggingOut(true);
+        await signOut();
+    };
 
     const handleSaveProfile = async e => {
         e.preventDefault();
@@ -321,13 +330,25 @@ export default function ProfilePage() {
                         <button
                             type="button"
                             className="sync-btn danger sm"
-                            onClick={() => signOut()}
+                            onClick={() => setConfirmLogout(true)}
                         >
                             <Power size={15} />
                             <span>Sign Out</span>
                         </button>
                     </div>
                 </div>
+
+                {confirmLogout && (
+                    <ConfirmDialog
+                        icon={Power}
+                        title="Sign out of Sync?"
+                        message="You will need to sign in again to read your chats and stories."
+                        confirmLabel="Sign out"
+                        busy={loggingOut}
+                        onConfirm={handleConfirmLogout}
+                        onCancel={() => setConfirmLogout(false)}
+                    />
+                )}
 
                 <div className="sync-profile-card">
                     <h3>
