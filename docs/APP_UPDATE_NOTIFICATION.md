@@ -1,19 +1,20 @@
-# Android অ্যাপ আপডেট নোটিফিকেশন ("Update Now")
+# Android App Update Notifications
 
-নতুন APK release হলে শুধু **Android অ্যাপের** ব্যবহারকারীদের ফোনে নোটিফিকেশন যায়।
-নোটিফিকেশনে **Update Now** ও **Later** বাটন থাকে। (Notice সিস্টেম আগের মতোই আলাদা, কোনো বদল নেই।)
+When a new APK release is published, Sync sends an update notification to Android app users only. The notification provides **Update Now** and **Later** actions. This feature is separate from the existing Admin Notice system, which remains unchanged.
 
-## কীভাবে কাজ করে
-1. GitHub Actions নতুন APK বানিয়ে Release দেয় (`android-v1.0.<build>`)।
-2. সার্ভার নতুন build ধরে (নিচের দুই উপায়ে) ও শুধু Android (FCM) ডিভাইসে `type = app_update` push পাঠায়।
-   - **GitHub Actions ping**: workflow শেষে `POST /api/v1/updates/notify` (secret সহ) → সাথে সাথে যায়।
-   - **সার্ভারের নিজস্ব খোঁজা**: প্রতি ৫ মিনিটে GitHub Releases দেখে (secret না দিলেও কাজ করে)।
-3. একই build একবারই যায় (`AppUpdateState` collection-এ মনে রাখা হয়)। সার্ভার প্রথমবার চালু হলে পুরনো release-এর জন্য পাঠায় না।
-4. ফোনে "Update Now" চাপলে APK ডাউনলোড হয় (progress নোটিফিকেশন সহ)। শেষে **Update ready to install** নোটিফিকেশন আসে (অ্যাপ খোলা থাকলে সরাসরি ইনস্টলার খোলে)।
-5. প্রথমবার ফোন একবার "Install unknown apps → Sync" অনুমতি চাইবে। শেষে সিস্টেমের **Install** বাটন চাপতে হয় (Android-এর নিয়মে এটা বাদ দেওয়া যায় না)।
+## How It Works
 
-## সেটআপ
-- Render (backend) এ: `FIREBASE_*` আগের মতোই থাকতে হবে। চাইলে `APP_UPDATE_NOTIFY_SECRET` দাও।
-- GitHub repo → Settings → Secrets → Actions: `APP_UPDATE_NOTIFY_SECRET` (Render-এর মানের সাথে এক)। চাইলে `SYNC_API_URL` (ডিফল্ট `https://sync-5lfm.onrender.com`)।
-- এই ফিচারসহ **নতুন APK একবার হাতে ইনস্টল** করতে হবে। এর পর থেকে সব আপডেট নোটিফিকেশন থেকেই হবে।
-- পুরনো APK-তে (এই ফিচার ছাড়া) নোটিফিকেশন সাধারণ মেসেজের মতো দেখায়, চাপলে অ্যাপের Updates পেজ খোলে।
+1. GitHub Actions builds a new APK and publishes a release named `android-v1.0.<build>`.
+2. The server detects the new build and sends a push notification with `type = app_update` to Android devices registered through Firebase Cloud Messaging (FCM). There are two detection methods:
+   - **GitHub Actions trigger:** At the end of the workflow, GitHub Actions sends `POST /api/v1/updates/notify` with the configured secret. The notification is triggered immediately.
+   - **Scheduled release check:** The server checks GitHub Releases every five minutes. This fallback works even when the GitHub Actions secret is not configured.
+3. Each build is announced only once. The server records processed builds in the `AppUpdateState` collection. On its first startup, it records the latest existing release without notifying users about older releases.
+4. When a user selects **Update Now**, the APK downloads and a progress notification is displayed. After the download completes, Android displays an **Update ready to install** notification. If Sync is open, the installer can be launched directly.
+5. The first installation requires the user to grant the **Install unknown apps → Sync** permission. Android also requires the user to confirm the installation using the system **Install** button.
+
+## Configuration
+
+- **Render (Node backend):** Keep the existing `FIREBASE_*` environment variables configured. Optionally, set `APP_UPDATE_NOTIFY_SECRET`.
+- **GitHub Actions:** Open the repository's **Settings → Secrets and variables → Actions** and add `APP_UPDATE_NOTIFY_SECRET`. Its value must match the value configured on Render. You may also set `SYNC_API_URL`; the default is `https://sync-5lfm.onrender.com`.
+- **Initial installation:** Install an APK that includes this feature once. Subsequent app updates can then be delivered through update notifications.
+- **Older APK versions:** Versions that do not include this feature display the update notification like a regular message. Selecting it opens the app's Updates page.
