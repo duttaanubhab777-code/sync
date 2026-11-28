@@ -303,7 +303,7 @@ export default function StoriesPage() {
             id: i,
             x: Math.round((Math.random() - 0.5) * 260),
             delay: Math.round(Math.random() * 380),
-            size: 22 + Math.round(Math.random() * 24),
+            size: 32 + Math.round(Math.random() * 30),
             dur: 1500 + Math.round(Math.random() * 900),
             rot: Math.round((Math.random() - 0.5) * 60)
         }));

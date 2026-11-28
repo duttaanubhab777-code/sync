@@ -35,7 +35,7 @@
 }
 .sync-rx-btn {
     flex: 1 1 0;
-    max-width: 46px;
+    max-width: 50px;
     aspect-ratio: 1;
     display: grid;
     place-items: center;
@@ -44,7 +44,7 @@
     border-radius: 50%;
     background: transparent;
     color: var(--text);
-    font-size: 1.5rem;
+    font-size: 2.1rem;
     line-height: 1;
     cursor: pointer;
     transition: transform 0.16s ease, background-color 0.16s ease;
@@ -132,17 +132,17 @@
 .sync-emoji-cats::-webkit-scrollbar { display: none; }
 .sync-emoji-cat {
     flex: 1 0 auto;
-    min-width: 44px;
-    height: 42px;
+    min-width: 50px;
+    height: 48px;
     border: 1px solid transparent;
     border-radius: 13px;
     background: rgba(255, 255, 255, 0.05);
-    font-size: 1.25rem;
+    font-size: 1.7rem;
     cursor: pointer;
 }
 .sync-emoji-cat.active { background: rgba(0, 237, 100, 0.18); border-color: rgba(0, 237, 100, 0.5); }
 .sync-emoji-label { flex: 0 0 auto; padding: 2px 4px; color: #86a99a; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
-.sync-emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; align-content: start; }
+.sync-emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 4px; align-content: start; }
 .sync-emoji-cell {
     aspect-ratio: 1;
     display: grid;
@@ -150,7 +150,7 @@
     border: 0;
     border-radius: 12px;
     background: transparent;
-    font-size: 1.65rem;
+    font-size: 2.3rem;
     line-height: 1;
     cursor: pointer;
     transition: background-color 0.12s ease, transform 0.12s ease;
@@ -191,7 +191,7 @@
 .sync-rx-person-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sync-rx-person-meta strong { font-size: 0.95rem; font-weight: 700; }
 .sync-rx-person-meta small { color: #86a99a; font-size: 0.75rem; }
-.sync-rx-person-emoji { font-size: 1.45rem; }
+.sync-rx-person-emoji { font-size: 2.1rem; }
 
 /* poll voters */
 .sync-voters { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
@@ -309,7 +309,7 @@
 }
 
 /* ---------- Chat reactions: SVG আইকনের সাইজ ---------- */
-.sync-reaction-pill .sync-pill-emoji { display: inline-flex; font-size: 1.12rem; line-height: 1; }
+.sync-reaction-pill .sync-pill-emoji { display: inline-flex; font-size: 1.55rem; line-height: 1; }
 .sync-rx-tab { display: inline-flex; align-items: center; gap: 5px; }
-.sync-rx-tab .sync-rx { font-size: 1.15rem; }
+.sync-rx-tab .sync-rx { font-size: 1.6rem; }
 .sync-rx-person-emoji { display: inline-flex; }
