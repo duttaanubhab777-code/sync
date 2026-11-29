@@ -11,6 +11,7 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
 import ChatPage from "./pages/ChatPage.jsx";
 import StoriesPage from "./pages/StoriesPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
+import BusinessPage from "./pages/BusinessPage.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 import ContactPage from "./pages/ContactPage.jsx";
 import UpdatesPage from "./pages/UpdatesPage.jsx";
@@ -25,6 +26,13 @@ export const isPlatformAdmin = user =>
             (user.isSuperAdmin ||
                 user.role === "superAdmin" ||
                 user.role === "admin")
+    );
+
+export const isApprovedBusiness = user =>
+    Boolean(
+        user &&
+            user.accountType === "business" &&
+            user.businessStatus === "approved"
     );
 
 function ProtectedRoute({ children }) {
@@ -117,6 +125,7 @@ export default function App() {
                 <Route path="chats/:chatId" element={<ChatPage />} />
                 <Route path="u/:username" element={<UserLinkPage />} />
                 <Route path="stories" element={<StoriesPage />} />
+                <Route path="business" element={<BusinessPage />} />
                 <Route path="profile" element={<ProfilePage />} />
                 <Route path="updates" element={<UpdatesPage />} />
                 <Route

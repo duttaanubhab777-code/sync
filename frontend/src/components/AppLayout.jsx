@@ -5,6 +5,9 @@ import {
     MessageCircle,
     Aperture,
     UserRound,
+    Building2,
+    BadgeCheck,
+    Clock,
     ShieldCheck,
     Crown,
     Power,
@@ -25,7 +28,7 @@ import { fetchStories } from "../store/storySlice.js";
 import { connectSocket, disconnectSocket } from "../services/socket.js";
 import { ReactionDefs } from "./story/ReactionIcon.jsx";
 import { startOutbox, resetOutbox } from "../services/outbox.js";
-import { isPlatformAdmin } from "../App.jsx";
+import { isPlatformAdmin, isApprovedBusiness } from "../App.jsx";
 import { loadWallpapers } from "../services/wallpaper.js";
 import { clearAppBadge } from "../services/appBadge.js";
 import { useAppUpdates, isAndroidApp } from "../services/appUpdate.js";
@@ -65,6 +68,8 @@ export default function AppLayout() {
     const isSuperAdmin = Boolean(
         user?.isSuperAdmin || user?.role === "superAdmin"
     );
+    const isBusiness = isApprovedBusiness(user);
+    const isBusinessPending = user?.businessStatus === "pending";
 
     const totalUnread = conversations.reduce(
         (acc, c) => acc + Number(c.unread || 0),
@@ -113,7 +118,11 @@ export default function AppLayout() {
         `sync-nav-item ${isActive ? "active" : ""}`;
 
     return (
-        <div className={`sync-app-shell ${inChat ? "in-chat" : ""}`}>
+        <div
+            className={`sync-app-shell ${inChat ? "in-chat" : ""} ${
+                isBusiness ? "is-business" : ""
+            }`.trim()}
+        >
             <ReactionDefs />
             {serverWaking && (
                 <div className="sync-top-banner waking">
@@ -132,6 +141,31 @@ export default function AppLayout() {
                 <header className="sync-global-topbar" aria-label="Quick actions">
                     <div className="sync-global-topbar-spacer" />
                     <div className="sync-global-topbar-actions">
+                        {(isBusiness || isBusinessPending) && (
+                            <button
+                                type="button"
+                                className={`sync-biz-shell-pill${
+                                    isBusinessPending ? " is-pending" : ""
+                                }`}
+                                onClick={() => navigate("/business")}
+                                title={
+                                    isBusiness
+                                        ? `${user?.businessName || "Business"} workspace`
+                                        : "Business request in review"
+                                }
+                            >
+                                {isBusiness ? (
+                                    <BadgeCheck size={14} />
+                                ) : (
+                                    <Clock size={14} />
+                                )}
+                                <span>
+                                    {isBusiness
+                                        ? user?.businessName || "Business"
+                                        : "Business · In review"}
+                                </span>
+                            </button>
+                        )}
                         <MoreMenu
                             hasUpdate={hasUpdate}
                             onSignOut={() => setConfirmLogout(true)}
@@ -198,6 +232,24 @@ export default function AppLayout() {
                         </NavLink>
 
                         <NavLink
+                            to="/business"
+                            className={navClass}
+                            title={
+                                isBusiness
+                                    ? `${user?.businessName || "Business"} Dashboard`
+                                    : "Sync for Business"
+                            }
+                        >
+                            <div className="sync-nav-icon-wrap">
+                                <Building2 size={23} />
+                                {(isBusiness || isBusinessPending) && (
+                                    <span className="sync-nav-dot biz-dot" />
+                                )}
+                            </div>
+                            <span className="sync-nav-label">Business</span>
+                        </NavLink>
+
+                        <NavLink
                             to="/profile"
                             className={navClass}
                             title="Profile"
@@ -207,8 +259,6 @@ export default function AppLayout() {
                             </div>
                             <span className="sync-nav-label">Profile</span>
                         </NavLink>
-
-
                     </nav>
 
                     <div className="sync-nav-footer">
@@ -226,12 +276,20 @@ export default function AppLayout() {
                             type="button"
                             className="sync-nav-user-btn"
                             onClick={() => navigate("/profile")}
-                            title={user?.fullName || "My profile"}
+                            title={
+                                isBusiness
+                                    ? `${user?.businessName || user?.fullName} (Business)`
+                                    : user?.fullName || "My profile"
+                            }
                             aria-label="My profile"
                         >
                             <Avatar
                                 src={user?.avatar}
-                                name={user?.fullName || user?.username}
+                                name={
+                                    isBusiness
+                                        ? user?.businessName || user?.fullName
+                                        : user?.fullName || user?.username
+                                }
                                 size={38}
                                 showOnline
                                 online={socketConnected}

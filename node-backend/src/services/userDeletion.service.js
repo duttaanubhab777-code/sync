@@ -2,6 +2,7 @@ import { Conversation } from "../models/conversation.model.js";
 import { Message } from "../models/message.model.js";
 import { Notification } from "../models/notification.model.js";
 import { PasswordReset } from "../models/password-reset.model.js";
+import { BusinessRequest } from "../models/business-request.model.js";
 import { PushSubscription } from "../models/push-subscription.model.js";
 import { Story } from "../models/story.model.js";
 import { User } from "../models/user.model.js";
@@ -243,6 +244,7 @@ export const permanentlyDeleteUserData = async (user, replacementAdminId) => {
         }),
         NoticeAck.deleteMany({ user: user._id }),
         PasswordReset.deleteMany({ userId: user._id }),
+        BusinessRequest.deleteMany({ user: user._id }),
         Notice.updateMany(
             { createdBy: user._id },
             { $set: { createdBy: replacementAdminId } }
@@ -650,6 +652,7 @@ export const sweepOrphanedUserData = async () => {
             }),
             NoticeAck.deleteMany({ user: { $in: orphanIds } }),
             PasswordReset.deleteMany({ userId: { $in: orphanIds } }),
+            BusinessRequest.deleteMany({ user: { $in: orphanIds } }),
             ...(replacementAdmin
                 ? [
                       Notice.updateMany(

@@ -65,6 +65,38 @@ const connectDB = async () => {
 mongoose.connection.on("disconnected", () => console.warn("[DB] disconnected"));
 mongoose.connection.on("reconnected", () => console.log("[DB] reconnected"));
 
+// phoneNumber-এ পুরনো সাধারণ unique index সরিয়ে partial unique index বসানো (idempotent)।
+// ফলে একাধিক Business অ্যাকাউন্টে ফোন না থাকলেও (ফিল্ড না থাকলে) duplicate error আসে না।
+export const migratePhoneIndex = async () => {
+    if (mongoose.connection.readyState !== 1) return;
+    try {
+        const col = mongoose.connection.collection("users");
+        // পুরনো কোনো ডকুমেন্টে phoneNumber: "" বা null থাকলে ফিল্ড সরিয়ে ফেলা
+        await col.updateMany(
+            { $or: [{ phoneNumber: "" }, { phoneNumber: null }] },
+            { $unset: { phoneNumber: "" } }
+        );
+        const indexes = await col.indexes().catch(() => []);
+        const old = indexes.find(
+            i => i.name === "phoneNumber_1" && !i.partialFilterExpression
+        );
+        if (old) {
+            await col.dropIndex("phoneNumber_1");
+            console.log("[DB] Dropped legacy phoneNumber_1 unique index");
+        }
+        await col.createIndex(
+            { phoneNumber: 1 },
+            {
+                unique: true,
+                name: "phoneNumber_1",
+                partialFilterExpression: { phoneNumber: { $type: "string" } }
+            }
+        );
+    } catch (error) {
+        console.error("[DB] migratePhoneIndex failed:", error.message);
+    }
+};
+
 // Creates indexes in parallel for every registered model without blocking startup.
 export const prepareDatabase = async () => {
     if (mongoose.connection.readyState !== 1) return;

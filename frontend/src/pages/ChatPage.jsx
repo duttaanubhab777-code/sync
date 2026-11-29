@@ -843,6 +843,7 @@ export default function ChatPage() {
                 isGroup: true,
                 isOfficialGroup,
                 isOfficialAccount: false,
+                isBusinessAccount: false,
                 online: false,
                 subtitle: isOfficialGroup
                     ? `Official Group · ${(conv.members || []).length} members`
@@ -851,6 +852,10 @@ export default function ChatPage() {
         }
         const p = conv.partner || {};
         const isOfficialAccount = Boolean(p.isOfficial);
+        const isBusinessAccount =
+            !isOfficialAccount &&
+            p.accountType === "business" &&
+            p.businessStatus === "approved";
         const pId = String(p._id || "");
         const isOnline = isOfficialAccount
             ? false
@@ -862,6 +867,7 @@ export default function ChatPage() {
             isGroup: false,
             isOfficialGroup: false,
             isOfficialAccount,
+            isBusinessAccount,
             online: isOnline,
             subtitle: isOfficialAccount
                 ? "Official Sync account"
@@ -1378,6 +1384,12 @@ export default function ChatPage() {
                                                     size={15}
                                                 />
                                             )}
+                                            {info.isBusinessAccount && (
+                                                <VerifiedBadge
+                                                    variant="business"
+                                                    size={15}
+                                                />
+                                            )}
                                         </span>
                                         <span
                                             className={`sync-conv-time ${
@@ -1530,6 +1542,12 @@ export default function ChatPage() {
                                         {activeDisplay.isOfficialAccount && (
                                             <VerifiedBadge
                                                 variant="official"
+                                                size={17}
+                                            />
+                                        )}
+                                        {activeDisplay.isBusinessAccount && (
+                                            <VerifiedBadge
+                                                variant="business"
                                                 size={17}
                                             />
                                         )}

@@ -14,9 +14,14 @@ import {
     ShieldCheck,
     Crown,
     Power,
-    Download
+    Download,
+    Building2,
+    BadgeCheck,
+    Clock,
+    ArrowRight
 } from "lucide-react";
 import Avatar from "../components/Avatar.jsx";
+import VerifiedBadge from "../components/VerifiedBadge.jsx";
 import SyncLogo from "../components/SyncLogo.jsx";
 import ChangePasswordCard from "../components/ChangePasswordCard.jsx";
 import SavedMediaCard from "../components/SavedMediaCard.jsx";
@@ -29,7 +34,7 @@ import {
     updateMyProfile
 } from "../store/authSlice.js";
 import { uploadMediaToCloudinary } from "../services/media.js";
-import { isPlatformAdmin } from "../App.jsx";
+import { isPlatformAdmin, isApprovedBusiness } from "../App.jsx";
 import { useAppUpdates, isAndroidApp } from "../services/appUpdate.js";
 
 export default function ProfilePage() {
@@ -60,6 +65,11 @@ export default function ProfilePage() {
     const isSuperAdmin = Boolean(
         user?.isSuperAdmin || user?.role === "superAdmin"
     );
+    const isBusiness = isApprovedBusiness(user);
+    const bizStatus = user?.businessStatus || "none";
+    const mustKeepLogo =
+        user?.accountType === "business" &&
+        (bizStatus === "pending" || bizStatus === "approved");
 
     useEffect(() => {
         if (user) {
@@ -143,7 +153,7 @@ export default function ProfilePage() {
         <div className="sync-profile-page">
             <div className="sync-profile-container">
                 <div className="sync-profile-card sync-profile-main">
-                    <div className="sync-profile-cover">
+                    <div className={`sync-profile-cover${isBusiness ? " is-business" : ""}`}>
                         <SyncLogo size="cover" />
                     </div>
                     <div className="sync-profile-body">
@@ -173,7 +183,7 @@ export default function ProfilePage() {
                                         disabled={uploadingAvatar}
                                     />
                                 </label>
-                                {user?.avatar && (
+                                {user?.avatar && !mustKeepLogo && (
                                     <button
                                         type="button"
                                         className="sync-btn ghost sm"
@@ -223,10 +233,18 @@ export default function ProfilePage() {
                         {error && <div className="sync-alert error">{error}</div>}
 
                         <div className="sync-profile-identity">
-                            <h2>My Profile</h2>
+                            <h2>{isBusiness ? "Business Profile" : "My Profile"}</h2>
+                            {isBusiness && user?.businessName && (
+                                <div className="sync-profile-bizline">
+                                    <Building2 size={16} />
+                                    <strong>{user.businessName}</strong>
+                                    <VerifiedBadge variant="business" size={18} />
+                                </div>
+                            )}
                             <p className="sync-muted">
-                                Manage your Sync profile information, push
-                                notifications, avatar, and blocked contacts
+                                {isBusiness
+                                    ? "Manage your verified Sync Business profile, logo, notifications, and blocked contacts"
+                                    : "Manage your Sync profile information, push notifications, avatar, and blocked contacts"}
                             </p>
                         </div>
 
@@ -275,7 +293,7 @@ export default function ProfilePage() {
                                     <Phone size={15} />
                                     <div>
                                         <span>Phone</span>
-                                        <strong>{user?.phoneNumber}</strong>
+                                        <strong>{user?.phoneNumber || "Not added"}</strong>
                                     </div>
                                 </div>
                                 <div className="sync-readonly-item">
@@ -311,6 +329,64 @@ export default function ProfilePage() {
                             </button>
                         </form>
                     </div>
+                </div>
+
+                <div
+                    className={`sync-profile-card sync-profile-biz${
+                        isBusiness ? " is-business" : ""
+                    }`}
+                >
+                    <span className="sync-profile-biz-icon">
+                        {isBusiness ? (
+                            <BadgeCheck size={22} />
+                        ) : bizStatus === "pending" ? (
+                            <Clock size={22} />
+                        ) : (
+                            <Building2 size={22} />
+                        )}
+                    </span>
+                    <div className="sync-profile-biz-text">
+                        <h3>
+                            {isBusiness
+                                ? user?.businessName || "Approved Business"
+                                : bizStatus === "pending"
+                                  ? "Business request in review"
+                                  : bizStatus === "suspended"
+                                    ? "Business account paused"
+                                    : bizStatus === "rejected"
+                                      ? "Business request not approved"
+                                      : "Switch to a Business account"}
+                        </h3>
+                        <p className="sync-muted">
+                            {isBusiness
+                                ? "Your gold Business badge and workspace are active."
+                                : bizStatus === "pending"
+                                  ? "An admin is reviewing your Business request. Tap to check status."
+                                  : bizStatus === "suspended"
+                                    ? "Business features are paused by an admin. Tap to see details."
+                                    : bizStatus === "rejected"
+                                      ? "Review the admin's note and submit a fresh request."
+                                      : "Upgrade your account to represent your brand on Sync."}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        className={`sync-btn ${isBusiness ? "biz-gold" : "secondary"} sm`}
+                        onClick={() => navigate("/business")}
+                    >
+                        <span>
+                            {isBusiness
+                                ? "Business Hub"
+                                : bizStatus === "pending"
+                                  ? "View status"
+                                  : bizStatus === "suspended"
+                                    ? "Details"
+                                    : bizStatus === "rejected"
+                                      ? "Reapply"
+                                      : "Upgrade"}
+                        </span>
+                        <ArrowRight size={15} />
+                    </button>
                 </div>
 
                 <ChangePasswordCard email={user?.email || ""} />

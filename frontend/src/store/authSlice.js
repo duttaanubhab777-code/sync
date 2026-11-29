@@ -314,6 +314,15 @@ const authSlice = createSlice({
             state.pendingSignup = null;
             state.error = null;
         },
+        setCurrentUser(state, action) {
+            if (!action.payload) return;
+            state.user = action.payload;
+            try {
+                localStorage.setItem(USER_KEY, JSON.stringify(state.user));
+            } catch {
+                // ignore
+            }
+        },
         updateUserRole(state, action) {
             if (!state.user) return;
             const { role, isSuperAdmin } = action.payload || {};
@@ -447,6 +456,7 @@ export const {
     setServerWaking,
     clearAuthError,
     clearPendingSignup,
+    setCurrentUser,
     updateUserRole,
     forceLogout
 } = authSlice.actions;

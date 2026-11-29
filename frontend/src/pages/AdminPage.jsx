@@ -40,7 +40,9 @@ import {
     AtSign,
     Mail,
     Phone,
-    Smartphone
+    Smartphone,
+    Building2,
+    BadgeCheck
 } from "lucide-react";
 import Avatar from "../components/Avatar.jsx";
 import SyncLogo from "../components/SyncLogo.jsx";
@@ -50,6 +52,7 @@ import WallpaperAdmin from "../components/WallpaperAdmin.jsx";
 import SyncDateTimePicker from "../components/ui/SyncDateTimePicker.jsx";
 import LoginHistoryAdmin from "../components/LoginHistoryAdmin.jsx";
 import AppVersionsAdmin from "../components/AppVersionsAdmin.jsx";
+import BusinessRequestsAdmin from "../components/BusinessRequestsAdmin.jsx";
 import {
     formatCountdownHMS,
     formatNoticeDeadlineLine
@@ -305,6 +308,7 @@ export default function AdminPage() {
     // ---------- 1. Stats ----------
     const [stats, setStats] = useState(null);
     const [loadingStats, setLoadingStats] = useState(false);
+    const [pendingBizCount, setPendingBizCount] = useState(0);
 
     // ---------- 2. Users & Admins ----------
     const [users, setUsers] = useState([]);
@@ -391,7 +395,11 @@ export default function AdminPage() {
         setLoadingStats(true);
         try {
             const res = await api.get("/api/v1/admin/stats");
-            setStats(res.data?.data || null);
+            const nextStats = res.data?.data || null;
+            setStats(nextStats);
+            if (typeof nextStats?.business?.pending === "number") {
+                setPendingBizCount(nextStats.business.pending);
+            }
         } catch (err) {
             flashError(err);
         } finally {
@@ -979,6 +987,12 @@ export default function AdminPage() {
                             icon: Users
                         },
                         {
+                            id: "business",
+                            label: "Business",
+                            icon: Building2,
+                            badge: pendingBizCount
+                        },
+                        {
                             id: "media",
                             label: "Images & Videos",
                             icon: ImageIcon
@@ -1024,6 +1038,11 @@ export default function AdminPage() {
                             >
                                 <Icon size={16} />
                                 <span>{t.label}</span>
+                                {t.badge > 0 && (
+                                    <span className="sync-admin-tab-badge">
+                                        {t.badge > 99 ? "99+" : t.badge}
+                                    </span>
+                                )}
                             </button>
                         );
                     })}
@@ -1247,6 +1266,18 @@ export default function AdminPage() {
                 {/* =========================================================
                     TAB 2: USERS & ADMINS
                    ========================================================= */}
+                {activeTab === "business" && (
+                    <BusinessRequestsAdmin
+                        flashSuccess={flashSuccess}
+                        flashError={flashError}
+                        onCountsChange={counts => {
+                            if (typeof counts?.pending === "number") {
+                                setPendingBizCount(counts.pending);
+                            }
+                        }}
+                    />
+                )}
+
                 {activeTab === "users" && (
                     <section className="sync-admin-section">
                         <div className="sync-admin-section-head">
@@ -1498,6 +1529,7 @@ export default function AdminPage() {
                                         id: "admins",
                                         label: "Admins & Super Admins"
                                     },
+                                    { id: "business", label: "Business" },
                                     { id: "blocked", label: "Blocked" }
                                 ].map(f => (
                                     <button
@@ -1563,6 +1595,22 @@ export default function AdminPage() {
                                                     {isMe && (
                                                         <span className="sync-role-pill me">
                                                             You
+                                                        </span>
+                                                    )}
+                                                    {u.businessStatus === "approved" && (
+                                                        <span className="sync-role-pill biz">
+                                                            <BadgeCheck size={12} />{" "}
+                                                            {u.businessName || "Business"}
+                                                        </span>
+                                                    )}
+                                                    {u.businessStatus === "pending" && (
+                                                        <span className="sync-role-pill biz is-pending">
+                                                            <Clock size={12} /> Business Pending
+                                                        </span>
+                                                    )}
+                                                    {u.businessStatus === "suspended" && (
+                                                        <span className="sync-role-pill biz is-suspended">
+                                                            <Ban size={12} /> Business Paused
                                                         </span>
                                                     )}
                                                     {uIsSuper ? (

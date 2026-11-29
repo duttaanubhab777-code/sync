@@ -13,7 +13,19 @@ const pendingSignupSchema = new mongoose.Schema(
         },
         username: { type: String, required: true, lowercase: true, trim: true },
         fullName: { type: String, required: true, trim: true },
-        phoneNumber: { type: String, required: true, trim: true },
+        // Business রেজিস্ট্রেশনে ফোন ঐচ্ছিক, তাই required সরানো হয়েছে
+        phoneNumber: { type: String, trim: true, default: "" },
+        accountType: {
+            type: String,
+            enum: ["user", "business"],
+            default: "user"
+        },
+        businessName: {
+            type: String,
+            trim: true,
+            maxlength: 60,
+            default: ""
+        },
         passwordHash: { type: String, required: true },
         avatar: { type: String, default: "" },
 

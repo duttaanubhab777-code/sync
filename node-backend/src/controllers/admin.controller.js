@@ -4,6 +4,7 @@ import { Conversation } from "../models/conversation.model.js";
 import { Message } from "../models/message.model.js";
 import { Story } from "../models/story.model.js";
 import { Notice } from "../models/notice.model.js";
+import { BusinessRequest } from "../models/business-request.model.js";
 import { PushSubscription } from "../models/push-subscription.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
@@ -38,7 +39,7 @@ import {
  */
 
 const ADMIN_USER_FIELDS =
-    "username fullName email phoneNumber avatar role isSuperAdmin isBlocked isOfficial lastSeen createdAt";
+    "username fullName email phoneNumber avatar role isSuperAdmin isBlocked isOfficial accountType businessStatus businessName businessApprovedAt lastSeen createdAt";
 
 const withOnline = u => ({ ...u, online: isUserOnline(u._id) });
 
@@ -76,7 +77,10 @@ export const getStats = asyncHandler(async (req, res) => {
         videos,
         activeStories,
         activeNotices,
-        pushDevices
+        pushDevices,
+        approvedBusinesses,
+        pendingBusinessRequests,
+        suspendedBusinesses
     ] = await Promise.all([
         User.countDocuments({ isOfficial: { $ne: true } }),
         User.countDocuments({ isOfficial: { $ne: true }, isBlocked: true }),
@@ -90,7 +94,10 @@ export const getStats = asyncHandler(async (req, res) => {
         Message.countDocuments({ type: "video", deletedForEveryone: false }),
         Story.countDocuments({ expiresAt: { $gt: now } }),
         Notice.countDocuments({ expiresAt: { $gt: now } }),
-        PushSubscription.estimatedDocumentCount()
+        PushSubscription.estimatedDocumentCount(),
+        User.countDocuments({ accountType: "business", businessStatus: "approved" }),
+        BusinessRequest.countDocuments({ status: "pending" }),
+        User.countDocuments({ businessStatus: "suspended" })
     ]);
 
     // অ্যাপ খোলার সাথে সাথে HTTP রিকোয়েস্ট Socket-এর আগে পৌঁছাতে পারে,
@@ -110,7 +117,12 @@ export const getStats = asyncHandler(async (req, res) => {
             },
             chats: { groups, direct: directChats, messages: totalMessages },
             media: { images, videos, activeStories },
-            notices: { active: activeNotices, pushDevices }
+            notices: { active: activeNotices, pushDevices },
+            business: {
+                approved: approvedBusinesses,
+                pending: pendingBusinessRequests,
+                suspended: suspendedBusinesses
+            }
         })
     );
 });
@@ -122,17 +134,30 @@ export const listUsers = asyncHandler(async (req, res) => {
     const page = Math.max(Number(req.query.page) || 1, 1);
     const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 50);
 
-    const query = { isOfficial: { $ne: true } };
+    const query = { isOfficial: { $ne: true }, accountType: { $ne: "sender" } };
     if (filter === "admins") query.role = { $in: ["admin", "superAdmin"] };
     if (filter === "blocked") query.isBlocked = true;
+    if (filter === "business") {
+        query.$or = [
+            { accountType: "business" },
+            { businessStatus: { $in: ["pending", "approved", "suspended"] } }
+        ];
+    }
     if (search) {
         const rx = new RegExp(escapeRegex(search), "i");
-        query.$or = [
+        const searchOr = [
             { username: rx },
             { fullName: rx },
+            { businessName: rx },
             { email: rx },
             { phoneNumber: rx }
         ];
+        if (query.$or) {
+            query.$and = [{ $or: query.$or }, { $or: searchOr }];
+            delete query.$or;
+        } else {
+            query.$or = searchOr;
+        }
     }
 
     const [users, total] = await Promise.all([

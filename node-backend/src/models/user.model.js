@@ -33,12 +33,11 @@ const userSchema = new mongoose.Schema(
             trim: true
         },
 
+        // সাধারণ ইউজারের ফোন বাধ্যতামূলক; Business ও sender-এর ঐচ্ছিক (partial unique index db.js-এ)
         phoneNumber: {
-            type: String, // phone number  string beacuse +91 etc
-            required: true,
-            unique: true,
+            type: String,
             trim: true,
-            index: true
+            default: undefined
         },
         password: {
             type: String,
@@ -93,6 +92,39 @@ const userSchema = new mongoose.Schema(
             index: true
         },
 
+        // Business অ্যাকাউন্ট ফিল্ডসমূহ ("user" = সাধারণ, "business" = Business মালিক, "sender" = official DM পরিচয়)
+        accountType: {
+            type: String,
+            enum: ["user", "business", "sender"],
+            default: "user",
+            index: true
+        },
+        businessStatus: {
+            type: String,
+            enum: ["none", "pending", "approved", "rejected", "suspended"],
+            default: "none",
+            index: true
+        },
+        businessName: {
+            type: String,
+            trim: true,
+            maxlength: 60,
+            default: ""
+        },
+        businessApprovedAt: {
+            type: Date,
+            default: null
+        },
+        senderLimit: {
+            type: Number,
+            default: 5
+        },
+        ownerBusiness: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null
+        },
+
         // Android অ্যাপের কোন build-এ ইউজার সর্বশেষ দেখা গেছে (User-Agent "SyncApp/1.0.<build>" থেকে)।
         // null = অ্যাপে কখনো দেখা যায়নি (ওয়েব ইউজার বা পুরনো ডাটা), 0 = build নম্বরহীন খুব পুরনো APK।
         // শুধু অ্যাপের রিকোয়েস্টে বদলায়, তাই একই ইউজার ওয়েবে ঢুকলেও এটা মুছে যায় না।
@@ -128,7 +160,7 @@ const userSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
-// validate এর আগেই role ঠিক করা হয়, যাতে role/isSuperAdmin কখনো অসঙ্গত না হয়
+// validate এর আগেই role ও phone নিয়ম ঠিক করা হয়
 userSchema.pre("validate", function () {
     // SUPER_ADMIN_EMAILS (.env) তালিকার ইমেইলে register বা save করলেই Super Admin
     if (isSuperAdminEmail(this.email)) {
@@ -139,6 +171,20 @@ userSchema.pre("validate", function () {
     if (this.isSuperAdmin) {
         this.role = "superAdmin";
         this.isBlocked = false;
+    }
+
+    // কখনো খালি স্ট্রিং "" সংরক্ষণ নয় (নইলে partial unique index-এ duplicate হবে)
+    if (this.phoneNumber === "" || this.phoneNumber === null) {
+        this.phoneNumber = undefined;
+    }
+
+    // সাধারণ ইউজার ও admin-এর ফোন লাগবেই; Business, sender ও official Sync-এর ঐচ্ছিক
+    const phoneOptional =
+        this.accountType === "business" ||
+        this.accountType === "sender" ||
+        this.isOfficial;
+    if (!phoneOptional && !this.phoneNumber) {
+        this.invalidate("phoneNumber", "Phone number is required");
     }
 });
 

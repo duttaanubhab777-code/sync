@@ -2,7 +2,7 @@ import { io } from "socket.io-client";
 import { getStoredToken, refreshAccessToken } from "./api.js";
 import { store } from "../store/index.js";
 import { playSound } from "./sounds.js";
-import { updateUserRole } from "../store/authSlice.js";
+import { setCurrentUser, updateUserRole } from "../store/authSlice.js";
 import {
     addOptimisticMessage,
     applyConversationRead,
@@ -358,6 +358,12 @@ export const connectSocket = () => {
     socket.on("user:role_updated", payload => {
         if (!payload) return;
         store.dispatch(updateUserRole(payload));
+    });
+
+        socket.on("user:businessUpdated", payload => {
+        if (payload?.user) {
+            store.dispatch(setCurrentUser(payload.user));
+        }
     });
 
     socket.on("user:blocked", () => {

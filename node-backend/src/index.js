@@ -1,11 +1,12 @@
 import "dotenv/config";
 import http from "node:http";
 import mongoose from "mongoose";
-import connectDB, { prepareDatabase } from "./db/db.js";
+import connectDB, { migratePhoneIndex, prepareDatabase } from "./db/db.js";
 import { app } from "./app.js";
 import { initSocket } from "./socket/index.js";
 // ডাটাবেস মডেলগুলো রেজিস্টার করা যাতে prepareDatabase ইনডেক্স তৈরি করতে পারে
 import "./models/user.model.js";
+import "./models/business-request.model.js";
 import "./models/conversation.model.js";
 import "./models/message.model.js";
 import "./models/story.model.js";
@@ -47,6 +48,7 @@ server.listen(port, "0.0.0.0", () => {
 (async () => {
     await connectDB();
     await migrateTtlIndexes();
+    await migratePhoneIndex();
     await prepareDatabase();
     try {
         await sweepOrphanedUserData();

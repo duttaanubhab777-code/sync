@@ -659,6 +659,11 @@ export function ChatInfoDrawer({ conversation, onClose }) {
     const partner = partnerProfile || conversation.partner || {};
     const isOfficialGroup = isGroup && Boolean(conversation.isOfficial);
     const isOfficialAccount = !isGroup && Boolean(partner.isOfficial);
+    const isBusinessAccount =
+        !isGroup &&
+        !isOfficialAccount &&
+        partner.accountType === "business" &&
+        partner.businessStatus === "approved";
     const partnerOnline = isOfficialAccount
         ? false
         : Boolean(onlineUsers[String(partner._id)] ?? partner.online);
@@ -713,6 +718,9 @@ export function ChatInfoDrawer({ conversation, onClose }) {
                         )}
                         {isOfficialAccount && (
                             <VerifiedBadge variant="official" size={18} />
+                        )}
+                        {isBusinessAccount && (
+                            <VerifiedBadge variant="business" size={18} />
                         )}
                     </h3>
                     <p className="sync-drawer-subtitle">

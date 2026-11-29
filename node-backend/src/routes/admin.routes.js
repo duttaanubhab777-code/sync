@@ -2,6 +2,7 @@ import { Router } from "express";
 import { verifyJWT, verifyAdmin, verifySuperAdmin } from "../middlewares/auth.middleware.js";
 import { validate } from "../middlewares/validator.middleware.js";
 import { createAdminSchema } from "../validators/auth.validator.js";
+import { rejectBusinessSchema } from "../validators/business.validator.js";
 import {
     getStats,
     listUsers,
@@ -21,6 +22,13 @@ import {
     listAppVersions,
     notifyUsersToUpdate
 } from "../controllers/admin.controller.js";
+import {
+    listBusinessRequests,
+    approveBusinessRequest,
+    rejectBusinessRequest,
+    suspendBusiness,
+    restoreBusiness
+} from "../controllers/businessAdmin.controller.js";
 import { createNotice, listNotices, deleteNotice } from "../controllers/notice.controller.js";
 import {
     adminListWallpapers,
@@ -51,6 +59,17 @@ router.delete("/users/:id", deleteUserByAdmin);
 router.post("/admins", verifySuperAdmin, validate(createAdminSchema), createAdmin);
 router.post("/users", verifySuperAdmin, validate(createAdminSchema), createUserByAdmin);
 router.patch("/users/:id/role", verifySuperAdmin, setUserRole);
+
+// Business অ্যাকাউন্ট অনুরোধ ও পরিচালনা (Admin ও Super Admin)
+router.get("/business-requests", listBusinessRequests);
+router.post("/business-requests/:id/approve", approveBusinessRequest);
+router.post(
+    "/business-requests/:id/reject",
+    validate(rejectBusinessSchema),
+    rejectBusinessRequest
+);
+router.post("/business/:userId/suspend", suspendBusiness);
+router.post("/business/:userId/restore", restoreBusiness);
 
 router.get("/media", listMedia);
 router.delete("/media/chat/:id", removeChatMedia);

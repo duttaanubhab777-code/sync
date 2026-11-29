@@ -4,6 +4,7 @@ import React from "react";
  * ভেরিফায়েড SVG ব্যাজ (কোনো কীবোর্ড টিক বা ইমোজি নয়):
  *  - variant="group"    -> সবুজ ভেরিফায়েড টিক (অফিশিয়াল Sync গ্রুপের জন্য)
  *  - variant="official" -> নীল ভেরিফায়েড টিক (অফিশিয়াল Sync পার্সোনাল অ্যাকাউন্টের জন্য)
+ *  - variant="business" -> সোনালি ভেরিফায়েড টিক (Admin-অনুমোদিত Business অ্যাকাউন্টের জন্য)
  */
 export default function VerifiedBadge({
     variant = "group",
@@ -11,18 +12,24 @@ export default function VerifiedBadge({
     title,
     className = ""
 }) {
-    const isOfficialAccount = variant === "official";
+    const mode =
+        variant === "official"
+            ? "official"
+            : variant === "business"
+              ? "business"
+              : "group";
+
     const label =
         title ||
-        (isOfficialAccount
+        (mode === "official"
             ? "Verified Official Sync Account"
-            : "Verified Official Sync Group");
+            : mode === "business"
+              ? "Verified Sync Business"
+              : "Verified Official Sync Group");
 
     return (
         <span
-            className={`sync-verified-badge sync-verified-badge--${
-                isOfficialAccount ? "official" : "group"
-            } ${className}`.trim()}
+            className={`sync-verified-badge sync-verified-badge--${mode} ${className}`.trim()}
             title={label}
             role="img"
             aria-label={label}

@@ -16,6 +16,6 @@ export const idOf = v => String(v?._id ?? v);
 // ২৪ ঘণ্টা (মিলিসেকেন্ডে)
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
-// user populate-এ যেসব ফিল্ড দেখানো হবে
+// user populate-এ যেসব ফিল্ড দেখানো হবে (Business ব্যাজের জন্য accountType, businessStatus, businessName সহ)
 export const PUBLIC_USER_FIELDS =
-    "username fullName avatar about lastSeen isOfficial";
+    "username fullName avatar about lastSeen isOfficial accountType businessStatus businessName";

@@ -44,6 +44,7 @@ export const searchUsers = asyncHandler(async (req, res) => {
         _id: { $nin: exclude },
         isBlocked: false,
         isOfficial: { $ne: true },
+        accountType: { $ne: "sender" },
         $or: or
     })
         .select(PUBLIC_USER_FIELDS)
@@ -93,6 +94,7 @@ export const matchContacts = asyncHandler(async (req, res) => {
         _id: { $nin: exclude },
         isBlocked: false,
         isOfficial: { $ne: true },
+        accountType: { $ne: "sender" },
         phoneNumber: { $in: phones }
     })
         .select(`${PUBLIC_USER_FIELDS} phoneNumber`)
@@ -197,6 +199,16 @@ export const updateMyProfile = asyncHandler(async (req, res) => {
     if (avatar !== undefined) {
         if (avatar && !isValidCloudinaryUrl(avatar)) {
             throw new ApiError(400, "Avatar must be an uploaded image");
+        }
+        if (
+            !avatar &&
+            req.user.accountType === "business" &&
+            ["pending", "approved"].includes(req.user.businessStatus)
+        ) {
+            throw new ApiError(
+                400,
+                "Business accounts must keep a profile picture or logo"
+            );
         }
         update.avatar = avatar;
     }

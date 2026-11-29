@@ -16,7 +16,8 @@ import {
     RefreshCw,
     CheckCircle2,
     XCircle,
-    Sparkles
+    Sparkles,
+    Building2
 } from "lucide-react";
 import AuthShell from "../components/AuthShell.jsx";
 import AvatarPicker from "../components/AvatarPicker.jsx";
@@ -65,12 +66,15 @@ export default function RegisterPage() {
     } = useSelector(state => state.auth);
 
     const [form, setForm] = useState({
+        accountType: "user",
+        businessName: "",
         username: "",
         fullName: "",
         email: "",
         phoneNumber: "",
         password: ""
     });
+    const isBusiness = form.accountType === "business";
     const [showPass, setShowPass] = useState(false);
     const [localError, setLocalError] = useState("");
 
@@ -264,6 +268,17 @@ export default function RegisterPage() {
             setLocalError("This username is already taken. Please choose another one.");
             return;
         }
+        const cleanBusinessName = form.businessName.replace(/\s+/g, " ").trim();
+        if (isBusiness) {
+            if (!avatarFile) {
+                setLocalError("Please add a business logo or profile photo to continue");
+                return;
+            }
+            if (cleanBusinessName.length < 2 || cleanBusinessName.length > 60) {
+                setLocalError("Business name must be 2–60 characters");
+                return;
+            }
+        }
         if (form.fullName.trim().length < 3) {
             setLocalError("Full name must be at least 3 characters");
             return;
@@ -273,8 +288,15 @@ export default function RegisterPage() {
             setLocalError("Enter a valid email address");
             return;
         }
-        const normalizedPhone = normalizeIndianPhone(form.phoneNumber);
-        if (!/^[6-9]\d{9}$/.test(normalizedPhone)) {
+        const rawPhone = form.phoneNumber.trim();
+        const normalizedPhone = rawPhone ? normalizeIndianPhone(rawPhone) : "";
+        if (isBusiness) {
+            // Business অ্যাকাউন্টে ফোন ঐচ্ছিক; দিলে তবেই ফরম্যাট যাচাই
+            if (normalizedPhone && !/^[6-9]\d{9}$/.test(normalizedPhone)) {
+                setLocalError("Enter a valid 10-digit Indian mobile number");
+                return;
+            }
+        } else if (!/^[6-9]\d{9}$/.test(normalizedPhone)) {
             setLocalError("Enter a valid 10-digit Indian mobile number");
             return;
         }
@@ -283,15 +305,17 @@ export default function RegisterPage() {
             return;
         }
 
-        const res = await dispatch(
-            sendSignupOtp({
-                username: cleanUsername,
-                fullName: form.fullName.trim(),
-                email: cleanEmail,
-                phoneNumber: normalizedPhone,
-                password: form.password
-            })
-        );
+        const payload = {
+            accountType: isBusiness ? "business" : "user",
+            username: cleanUsername,
+            fullName: form.fullName.trim(),
+            email: cleanEmail,
+            password: form.password
+        };
+        if (isBusiness) payload.businessName = cleanBusinessName;
+        if (normalizedPhone) payload.phoneNumber = normalizedPhone;
+
+        const res = await dispatch(sendSignupOtp(payload));
 
         if (sendSignupOtp.fulfilled.match(res)) {
             const payload = res.payload || {};
@@ -445,6 +469,14 @@ export default function RegisterPage() {
         }
 
         finishingRef.current = false;
+        if (isBusiness || createdUser?.accountType === "business") {
+            // Business সাইনআপ শেষে সরাসরি Business পেজে পাঠানো (অ্যাডমিন রিভিউ অবস্থা দেখতে)
+            navigate("/business", {
+                replace: true,
+                state: { justRegistered: true, avatarUploadFailed: avatarFailed }
+            });
+            return;
+        }
         if (avatarFailed) {
             // অ্যাকাউন্ট তৈরি হয়ে গেছে; শুধু ছবিটা যায়নি, তাই প্রোফাইলে নিয়ে গিয়ে আবার দিতে বলা
             navigate("/profile", { replace: true, state: { avatarUploadFailed: true } });
@@ -494,11 +526,50 @@ export default function RegisterPage() {
             {step === "form" ? (
                 <>
                     <div className="sync-auth-head">
-                        <h1>Create your account</h1>
+                        <h1>
+                            {isBusiness
+                                ? "Create a Business account"
+                                : "Create your account"}
+                        </h1>
                         <p>
-                            Chat with friends and groups in real time. We will
-                            send a 6-digit code to verify your email.
+                            {isBusiness
+                                ? "Set up your brand identity on Sync. An admin will review and approve your Business badge."
+                                : "Chat with friends and groups in real time. We will send a 6-digit code to verify your email."}
                         </p>
+                    </div>
+
+                    <div
+                        className={`sync-acct-switch${isBusiness ? " is-business" : ""}`}
+                        role="tablist"
+                        aria-label="Account type"
+                    >
+                        <span className="sync-acct-switch-pill" aria-hidden="true" />
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={!isBusiness}
+                            className={!isBusiness ? "is-active" : ""}
+                            onClick={() => {
+                                setForm(prev => ({ ...prev, accountType: "user" }));
+                                setLocalError("");
+                            }}
+                        >
+                            <UserRound size={16} />
+                            <span>Personal</span>
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={isBusiness}
+                            className={isBusiness ? "is-active" : ""}
+                            onClick={() => {
+                                setForm(prev => ({ ...prev, accountType: "business" }));
+                                setLocalError("");
+                            }}
+                        >
+                            <Building2 size={16} />
+                            <span>Business</span>
+                        </button>
                     </div>
 
                     {(localError || error) && (
@@ -513,7 +584,30 @@ export default function RegisterPage() {
                             onChange={setAvatarFile}
                             onError={setLocalError}
                             disabled={loading}
+                            required={isBusiness}
                         />
+
+                        {isBusiness && (
+                            <div className="sync-field sync-biz-field">
+                                <label htmlFor="reg-biz-name">Business name</label>
+                                <div className="sync-input-icon">
+                                    <Building2 size={18} />
+                                    <input
+                                        id="reg-biz-name"
+                                        type="text"
+                                        name="businessName"
+                                        placeholder="Acme Stores"
+                                        value={form.businessName}
+                                        onChange={handleChange}
+                                        maxLength={60}
+                                        required
+                                    />
+                                </div>
+                                <p className="sync-biz-field-hint">
+                                    Shown on your Business profile and reviewed by an admin before approval.
+                                </p>
+                            </div>
+                        )}
 
                         <div className="sync-field">
                             <label htmlFor="reg-name">Full name</label>
@@ -635,6 +729,9 @@ export default function RegisterPage() {
                         <div className="sync-field">
                             <label htmlFor="reg-phone">
                                 Indian mobile number (10 digits)
+                                {isBusiness && (
+                                    <span className="sync-optional-tag">Optional</span>
+                                )}
                             </label>
                             <div className="sync-input-icon">
                                 <Phone size={18} />
@@ -642,11 +739,15 @@ export default function RegisterPage() {
                                     id="reg-phone"
                                     type="tel"
                                     name="phoneNumber"
-                                    placeholder="9876543210 or +91 9876543210"
+                                    placeholder={
+                                        isBusiness
+                                            ? "Optional — 9876543210"
+                                            : "9876543210 or +91 9876543210"
+                                    }
                                     value={form.phoneNumber}
                                     onChange={handleChange}
                                     autoComplete="tel"
-                                    required
+                                    required={!isBusiness}
                                 />
                             </div>
                         </div>
@@ -690,8 +791,13 @@ export default function RegisterPage() {
 
                         <button
                             type="submit"
-                            className="sync-btn primary full lg"
-                            disabled={loading}
+                            className={`sync-btn ${isBusiness ? "biz-gold" : "primary"} full lg`}
+                            disabled={loading || (isBusiness && !avatarFile)}
+                            title={
+                                isBusiness && !avatarFile
+                                    ? "Add a business logo to continue"
+                                    : ""
+                            }
                         >
                             {loading ? (
                                 <>
@@ -718,13 +824,26 @@ export default function RegisterPage() {
                         <div className="sync-otp-summary">
                             <Avatar
                                 src={avatarPreview}
-                                name={form.fullName || form.username}
+                                name={
+                                    isBusiness
+                                        ? form.businessName || form.fullName
+                                        : form.fullName || form.username
+                                }
                                 size={44}
                             />
                             <div>
-                                <strong>{form.fullName.trim() || form.username}</strong>
+                                <strong>
+                                    {isBusiness
+                                        ? form.businessName.trim() || form.fullName.trim()
+                                        : form.fullName.trim() || form.username}
+                                </strong>
                                 <span>@{form.username}</span>
                             </div>
+                            {isBusiness && (
+                                <span className="sync-biz-chip">
+                                    <Building2 size={12} /> Business
+                                </span>
+                            )}
                         </div>
                         <div className="sync-otp-email-bar">
                             <span className="sync-otp-email-badge">

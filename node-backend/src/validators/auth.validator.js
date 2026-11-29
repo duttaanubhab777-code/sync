@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeBusinessName } from "../utils/businessName.js";
 
 export const normalizePhone = value => {
     let v = value.replace(/[\s\-()]/g, "");
@@ -8,7 +9,9 @@ export const normalizePhone = value => {
     return v;
 };
 
-export const registerSchema = z.object({
+const INDIAN_PHONE_RE = /^[6-9]\d{9}$/;
+
+const baseUserFields = {
     username: z
         .string()
         .trim()
@@ -28,25 +31,71 @@ export const registerSchema = z.object({
 
     email: z.string().trim().toLowerCase().email("Enter a valid email address"),
 
+    password: z
+        .string()
+        .min(8, "Password must be at least 8 characters")
+        .max(64, "Password must be at most 64 characters")
+};
+
+export const registerSchema = z
+    .object({
+        ...baseUserFields,
+        accountType: z.enum(["user", "business"]).default("user"),
+        businessName: z
+            .string()
+            .optional()
+            .transform(v => (v ? normalizeBusinessName(v) : "")),
+        phoneNumber: z
+            .string()
+            .trim()
+            .optional()
+            .transform(v => (v ? normalizePhone(v) : undefined)),
+        avatar: z.string().url("Avatar must be a valid URL").optional()
+    })
+    .superRefine((v, ctx) => {
+        if (v.accountType === "business") {
+            if (!v.businessName || v.businessName.length < 2) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["businessName"],
+                    message: "Business name must be at least 2 characters"
+                });
+            } else if (v.businessName.length > 60) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["businessName"],
+                    message: "Business name must be at most 60 characters"
+                });
+            }
+            // Business অ্যাকাউন্টে ফোন ঐচ্ছিক; দিলে তবেই ফরম্যাট যাচাই
+            if (v.phoneNumber && !INDIAN_PHONE_RE.test(v.phoneNumber)) {
+                ctx.addIssue({
+                    code: "custom",
+                    path: ["phoneNumber"],
+                    message: "Enter a valid 10-digit Indian mobile number"
+                });
+            }
+        } else if (!v.phoneNumber || !INDIAN_PHONE_RE.test(v.phoneNumber)) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["phoneNumber"],
+                message: "Enter a valid 10-digit Indian mobile number"
+            });
+        }
+    });
+
+// Super Admin নতুন Admin বা সাধারণ User বানানোর সময় ফোন বাধ্যতামূলক, avatar লাগে না
+export const createAdminSchema = z.object({
+    ...baseUserFields,
     phoneNumber: z
         .string()
         .trim()
         .transform(normalizePhone)
         .refine(
-            v => /^[6-9]\d{9}$/.test(v),
+            v => INDIAN_PHONE_RE.test(v),
             "Enter a valid 10-digit Indian mobile number"
-        ),
-
-    password: z
-        .string()
-        .min(8, "Password must be at least 8 characters")
-        .max(64, "Password must be at most 64 characters"),
-
-    avatar: z.string().url("Avatar must be a valid URL").optional()
+        )
 });
-
-// Super Admin নতুন Admin বানানোর সময়: register-এর মতোই, শুধু avatar লাগে না
-export const createAdminSchema = registerSchema.omit({ avatar: true });
 
 export const loginSchema = z.object({
     identifier: z

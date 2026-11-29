@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Camera, Loader2, X, UserRound } from "lucide-react";
+import { Camera, Loader2, X, UserRound, Building2 } from "lucide-react";
 import { makeAvatarFile } from "../utils/image.js";
 
 // Register পেজের গোল প্রোফাইল-ছবি বাছাই। ছবি এখানেই বর্গাকার করে ছোট করা হয়;
@@ -9,6 +9,7 @@ export default function AvatarPicker({
     onChange,
     onError,
     disabled = false,
+    required = false,
     size = 112
 }) {
     const inputRef = useRef(null);
@@ -41,9 +42,9 @@ export default function AvatarPicker({
     };
 
     return (
-        <div className="sync-avatar-picker">
+        <div className={`sync-avatar-picker${required ? " is-business" : ""}`}>
             <div
-                className={`sync-avatar-picker-ring${file ? " has-file" : ""}`}
+                className={`sync-avatar-picker-ring${file ? " has-file" : ""}${required && !file ? " is-required" : ""}`}
                 style={{ width: size, height: size }}
             >
                 <button
@@ -51,10 +52,27 @@ export default function AvatarPicker({
                     className="sync-avatar-picker-btn"
                     onClick={() => inputRef.current?.click()}
                     disabled={disabled || busy}
-                    aria-label={file ? "Change profile photo" : "Add profile photo"}
+                    aria-label={
+                        file
+                            ? required
+                                ? "Change business logo"
+                                : "Change profile photo"
+                            : required
+                              ? "Add business logo (required)"
+                              : "Add profile photo"
+                    }
                 >
                     {preview ? (
-                        <img src={preview} alt="Your profile photo preview" />
+                        <img
+                            src={preview}
+                            alt={
+                                required
+                                    ? "Your business logo preview"
+                                    : "Your profile photo preview"
+                            }
+                        />
+                    ) : required ? (
+                        <Building2 size={Math.round(size * 0.4)} />
                     ) : (
                         <UserRound size={Math.round(size * 0.42)} />
                     )}
@@ -82,8 +100,16 @@ export default function AvatarPicker({
                 )}
             </div>
 
-            <p className="sync-avatar-picker-hint">
-                {file ? "Looks great! Tap to change" : "Add a profile photo (optional)"}
+            <p
+                className={`sync-avatar-picker-hint${required && !file ? " is-required" : ""}`}
+            >
+                {file
+                    ? required
+                        ? "Business logo ready! Tap to change"
+                        : "Looks great! Tap to change"
+                    : required
+                      ? "Add your business logo or photo (required)"
+                      : "Add a profile photo (optional)"}
             </p>
 
             <input

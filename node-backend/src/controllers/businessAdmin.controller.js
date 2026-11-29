@@ -1,0 +1,308 @@
+import { BusinessRequest } from "../models/business-request.model.js";
+import { User } from "../models/user.model.js";
+import { ApiError } from "../utils/ApiError.js";
+import { ApiResponse } from "../utils/ApiResponse.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { assertObjectId } from "../utils/helpers.js";
+import {
+    assertBusinessNameAllowed,
+    needsBusinessNameReview
+} from "../utils/businessName.js";
+import { sendOfficialBroadcast } from "../services/official.service.js";
+import { publicUser } from "./auth.controller.js";
+
+const VALID_STATUSES = new Set(["pending", "approved", "rejected"]);
+
+const emitBusinessUpdate = (req, user) => {
+    const io = req.app.get("io");
+    if (io && user?._id) {
+        io.to(`user:${user._id}`).emit("user:businessUpdated", {
+            user: publicUser(user)
+        });
+    }
+};
+
+// GET /api/v1/admin/business-requests?status=pending|approved|rejected&page=1&limit=20
+export const listBusinessRequests = asyncHandler(async (req, res) => {
+    const rawStatus = String(req.query.status || "pending").toLowerCase();
+    const status = VALID_STATUSES.has(rawStatus) ? rawStatus : "pending";
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 50);
+
+    const [rows, total, pending, approved, rejected] = await Promise.all([
+        BusinessRequest.find({ status })
+            .populate(
+                "user",
+                "username fullName email phoneNumber avatar accountType businessStatus businessName businessApprovedAt"
+            )
+            .populate("reviewedBy", "username fullName")
+            .sort({ createdAt: status === "pending" ? 1 : -1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .lean(),
+        BusinessRequest.countDocuments({ status }),
+        BusinessRequest.countDocuments({ status: "pending" }),
+        BusinessRequest.countDocuments({ status: "approved" }),
+        BusinessRequest.countDocuments({ status: "rejected" })
+    ]);
+
+    const requests = rows.map(row => ({
+        id: String(row._id),
+        businessName: row.businessName,
+        website: row.website || "",
+        description: row.description || "",
+        source: row.source || "upgrade",
+        status: row.status,
+        note: row.note || "",
+        createdAt: row.createdAt,
+        reviewedAt: row.reviewedAt || null,
+        reviewedBy: row.reviewedBy?.username || null,
+        userStatus: row.user?.businessStatus || "none",
+        user: row.user
+            ? {
+                  _id: String(row.user._id),
+                  username: row.user.username,
+                  fullName: row.user.fullName,
+                  email: row.user.email,
+                  phoneNumber: row.user.phoneNumber || "",
+                  avatar: row.user.avatar || "",
+                  businessStatus: row.user.businessStatus || "none"
+              }
+            : null,
+        flags: {
+            noLogo: !row.user?.avatar,
+            nameReview: needsBusinessNameReview(row.businessName)
+        }
+    }));
+
+    res.status(200).json(
+        new ApiResponse(200, {
+            requests,
+            counts: { pending, approved, rejected },
+            total,
+            page,
+            pages: Math.max(Math.ceil(total / limit), 1)
+        })
+    );
+});
+
+// POST /api/v1/admin/business-requests/:id/approve
+export const approveBusinessRequest = asyncHandler(async (req, res) => {
+    const id = assertObjectId(req.params.id, "business request id");
+    const now = new Date();
+
+    // Atomic: একই অনুরোধ দুবার approve হওয়া আটকানো
+    const reqDoc = await BusinessRequest.findOneAndUpdate(
+        { _id: id, status: "pending" },
+        {
+            $set: {
+                status: "approved",
+                reviewedBy: req.user._id,
+                reviewedAt: now,
+                note: ""
+            }
+        },
+        { returnDocument: "after" }
+    );
+    if (!reqDoc) {
+        throw new ApiError(404, "Business request not found or already reviewed");
+    }
+
+    const revert = () =>
+        BusinessRequest.updateOne(
+            { _id: reqDoc._id },
+            { $set: { status: "pending", reviewedBy: null, reviewedAt: null } }
+        ).catch(() => {});
+
+    const biz = await User.findById(reqDoc.user);
+    if (!biz) {
+        await revert();
+        throw new ApiError(404, "Business owner account no longer exists");
+    }
+    if (!biz.avatar) {
+        await revert();
+        throw new ApiError(400, "This business has no profile picture yet");
+    }
+
+    let cleanName;
+    try {
+        cleanName = assertBusinessNameAllowed(reqDoc.businessName);
+    } catch (err) {
+        await revert();
+        throw err;
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+        biz._id,
+        {
+            $set: {
+                accountType: "business",
+                businessStatus: "approved",
+                businessName: cleanName,
+                businessApprovedAt: now
+            }
+        },
+        { new: true }
+    );
+
+    emitBusinessUpdate(req, updatedUser);
+
+    // Sync অফিশিয়াল DM-এ অনুমোদনের খবর পাঠানো (ব্যর্থ হলেও approve থাকবে)
+    sendOfficialBroadcast(
+        {
+            title: "Your Business account is approved",
+            body: `Congratulations! "${cleanName}" is now an approved Business account on Sync. Your gold badge and Business workspace are now active.`,
+            tag: "Business",
+            userIds: [biz._id]
+        },
+        req.app.get("io")
+    ).catch(err =>
+        console.error("[Business Approve DM]", err?.message || err)
+    );
+
+    res.status(200).json(
+        new ApiResponse(
+            200,
+            { id: String(reqDoc._id), status: "approved", user: publicUser(updatedUser) },
+            "Business request approved"
+        )
+    );
+});
+
+// POST /api/v1/admin/business-requests/:id/reject
+export const rejectBusinessRequest = asyncHandler(async (req, res) => {
+    const id = assertObjectId(req.params.id, "business request id");
+    const note = String(req.body?.note || "").trim().slice(0, 300);
+    const now = new Date();
+
+    const reqDoc = await BusinessRequest.findOneAndUpdate(
+        { _id: id, status: "pending" },
+        {
+            $set: {
+                status: "rejected",
+                reviewedBy: req.user._id,
+                reviewedAt: now,
+                note
+            }
+        },
+        { returnDocument: "after" }
+    );
+    if (!reqDoc) {
+        throw new ApiError(404, "Business request not found or already reviewed");
+    }
+
+    // Reject হলে accountType আবার "user" (যাতে সাধারণ ইউজার হিসেবে স্বাভাবিকভাবে চলে),
+    // businessStatus "rejected" যাতে Business পেজে কারণ ও পুনরায় আবেদনের অপশন দেখা যায়
+    const updatedUser = await User.findByIdAndUpdate(
+        reqDoc.user,
+        {
+            $set: {
+                accountType: "user",
+                businessStatus: "rejected"
+            }
+        },
+        { new: true }
+    );
+
+    if (updatedUser) {
+        emitBusinessUpdate(req, updatedUser);
+        const body = note
+            ? `Your Business request for "${reqDoc.businessName}" was not approved. Reason: ${note}\n\nYou can update your details and apply again after 24 hours.`
+            : `Your Business request for "${reqDoc.businessName}" was not approved. You can update your details and apply again after 24 hours.`;
+        sendOfficialBroadcast(
+            {
+                title: "Business request not approved",
+                body,
+                tag: "Business",
+                userIds: [updatedUser._id]
+            },
+            req.app.get("io")
+        ).catch(err =>
+            console.error("[Business Reject DM]", err?.message || err)
+        );
+    }
+
+    res.status(200).json(
+        new ApiResponse(
+            200,
+            { id: String(reqDoc._id), status: "rejected", note },
+            "Business request rejected"
+        )
+    );
+});
+
+// POST /api/v1/admin/business/:userId/suspend
+export const suspendBusiness = asyncHandler(async (req, res) => {
+    const userId = assertObjectId(req.params.userId, "user id");
+    const target = await User.findById(userId);
+    if (!target) throw new ApiError(404, "User not found");
+    if (target.businessStatus !== "approved") {
+        throw new ApiError(400, "Only an approved Business account can be suspended");
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+        userId,
+        { $set: { businessStatus: "suspended" } },
+        { new: true }
+    );
+
+    emitBusinessUpdate(req, updatedUser);
+
+    sendOfficialBroadcast(
+        {
+            title: "Your Business account is paused",
+            body: `An admin has paused Business features for "${target.businessName || target.fullName}". Your normal Sync chats and stories continue to work as usual.`,
+            tag: "Business",
+            userIds: [target._id]
+        },
+        req.app.get("io")
+    ).catch(err =>
+        console.error("[Business Suspend DM]", err?.message || err)
+    );
+
+    res.status(200).json(
+        new ApiResponse(
+            200,
+            { user: publicUser(updatedUser) },
+            "Business account suspended"
+        )
+    );
+});
+
+// POST /api/v1/admin/business/:userId/restore
+export const restoreBusiness = asyncHandler(async (req, res) => {
+    const userId = assertObjectId(req.params.userId, "user id");
+    const target = await User.findById(userId);
+    if (!target) throw new ApiError(404, "User not found");
+    if (target.businessStatus !== "suspended") {
+        throw new ApiError(400, "This Business account is not suspended");
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+        userId,
+        { $set: { accountType: "business", businessStatus: "approved" } },
+        { new: true }
+    );
+
+    emitBusinessUpdate(req, updatedUser);
+
+    sendOfficialBroadcast(
+        {
+            title: "Your Business account is restored",
+            body: `Good news! Business features for "${target.businessName || target.fullName}" are active again.`,
+            tag: "Business",
+            userIds: [target._id]
+        },
+        req.app.get("io")
+    ).catch(err =>
+        console.error("[Business Restore DM]", err?.message || err)
+    );
+
+    res.status(200).json(
+        new ApiResponse(
+            200,
+            { user: publicUser(updatedUser) },
+            "Business account restored"
+        )
+    );
+});

@@ -2,6 +2,8 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import { User } from "../models/user.model.js";
 import { PendingSignup } from "../models/pending-signup.model.js";
+import { BusinessRequest } from "../models/business-request.model.js";
+import { assertBusinessNameAllowed } from "../utils/businessName.js";
 import { PasswordReset } from "../models/password-reset.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
@@ -70,9 +72,10 @@ const secondsLeft = ms => Math.max(1, Math.ceil(ms / 1000));
 
 // ইমেইল / ইউজারনেম / ফোন আগেই নেওয়া থাকলে 409
 const assertNotRegistered = async ({ email, username, phoneNumber }) => {
-    const existing = await User.findOne({
-        $or: [{ email }, { username }, { phoneNumber }]
-    })
+    const or = [{ email }, { username }];
+    // ফোন না থাকলে (Business ঐচ্ছিক) শর্তে যোগ নয়, নইলে { phoneNumber: undefined } সবাইকে মেলাতে পারে
+    if (phoneNumber) or.push({ phoneNumber });
+    const existing = await User.findOne({ $or: or })
         .select("email username phoneNumber")
         .lean();
     if (!existing) return;
@@ -190,12 +193,23 @@ const otpSentResponse = (res, pending) =>
 
 // POST /api/v1/auth/register/send-otp   (পুরনো POST /api/v1/auth/register-ও এখানেই আসে, OTP ছাড়া account বানানোর রাস্তা নেই)
 export const register = asyncHandler(async (req, res) => {
-    const { username, fullName, email, phoneNumber, password, avatar } =
-        req.body;
+    const {
+        username,
+        fullName,
+        email,
+        phoneNumber,
+        password,
+        avatar,
+        accountType = "user",
+        businessName = ""
+    } = req.body;
 
     if (avatar && !isValidCloudinaryUrl(avatar)) {
         throw new ApiError(400, "Avatar must be an uploaded image");
     }
+    const isBiz = accountType === "business";
+    const cleanBusinessName = isBiz ? assertBusinessNameAllowed(businessName) : "";
+
     await assertNotRegistered({ email, username, phoneNumber });
 
     const otp = generateOtp();
@@ -204,7 +218,9 @@ export const register = asyncHandler(async (req, res) => {
         {
             username,
             fullName,
-            phoneNumber,
+            phoneNumber: phoneNumber || "",
+            accountType: isBiz ? "business" : "user",
+            businessName: cleanBusinessName,
             avatar: avatar || "",
             passwordHash: await bcrypt.hash(password, 10)
         },
@@ -297,7 +313,7 @@ export const resendOtp = asyncHandler(async (req, res) => {
     const { email } = req.body;
 
     const existing = await PendingSignup.findOne({ email })
-        .select("username fullName phoneNumber avatar passwordHash")
+        .select("username fullName phoneNumber accountType businessName avatar passwordHash")
         .lean();
     if (!existing) {
         throw new ApiError(
@@ -318,7 +334,9 @@ export const resendOtp = asyncHandler(async (req, res) => {
         {
             username: existing.username,
             fullName: existing.fullName,
-            phoneNumber: existing.phoneNumber,
+            phoneNumber: existing.phoneNumber || "",
+            accountType: existing.accountType || "user",
+            businessName: existing.businessName || "",
             avatar: existing.avatar,
             passwordHash: existing.passwordHash
         },
@@ -393,15 +411,25 @@ export const verifyOtp = asyncHandler(async (req, res) => {
         phoneNumber: consumed.phoneNumber
     });
 
+    const isBiz = consumed.accountType === "business";
+    const autoApprove =
+        isBiz &&
+        String(process.env.BUSINESS_AUTO_APPROVE_AT_SIGNUP || "").toLowerCase() === "true" &&
+        Boolean(consumed.avatar);
+
     let user;
     try {
         user = new User({
             username: consumed.username,
             fullName: consumed.fullName,
             email: consumed.email,
-            phoneNumber: consumed.phoneNumber,
+            ...(consumed.phoneNumber ? { phoneNumber: consumed.phoneNumber } : {}),
             password: consumed.passwordHash, // আগেই bcrypt hash করা
             avatar: consumed.avatar || "",
+            accountType: isBiz ? "business" : "user",
+            businessStatus: isBiz ? (autoApprove ? "approved" : "pending") : "none",
+            businessName: isBiz ? consumed.businessName || "" : "",
+            businessApprovedAt: autoApprove ? new Date() : null,
             ipAddress: getClientIp(req),
             loginHistory: [{ ipAddress: getClientIp(req) }]
         });
@@ -412,6 +440,17 @@ export const verifyOtp = asyncHandler(async (req, res) => {
             throw new ApiError(409, "Account already exists with these details");
         }
         throw err;
+    }
+
+    // Business হিসেবে রেজিস্টার করলে স্বয়ংক্রিয়ভাবে Admin রিভিউ অনুরোধ তৈরি
+    if (isBiz) {
+        await BusinessRequest.create({
+            user: user._id,
+            businessName: consumed.businessName || user.fullName,
+            source: "signup",
+            status: autoApprove ? "approved" : "pending",
+            reviewedAt: autoApprove ? new Date() : null
+        }).catch(err => console.error("[Business Signup Request]", err?.message || err));
     }
 
     // নতুন ইউজারকে অফিশিয়াল Sync গ্রুপে যোগ ও Sync থেকে personal welcome মেসেজ পাঠানো
@@ -440,7 +479,7 @@ export const login = asyncHandler(async (req, res) => {
         ]
     });
     // কোনটা ভুল সেটা বলা হয় না (user আছে কিনা জানতে না পারে; অফিশিয়াল সিস্টেম অ্যাকাউন্টেও লগইন বন্ধ)
-    if (!user || user.isOfficial || !(await user.isPasswordCorrect(password))) {
+    if (!user || user.isOfficial || user.accountType === "sender" || !(await user.isPasswordCorrect(password))) {
         throw new ApiError(401, "Invalid credentials");
     }
     if (user.isBlocked) {
@@ -499,9 +538,9 @@ export const forgotPasswordSendOtp = asyncHandler(async (req, res) => {
         );
 
     const user = await User.findOne({ email })
-        .select("fullName email isBlocked isOfficial")
+        .select("fullName email isBlocked isOfficial accountType")
         .lean();
-    if (!user || user.isBlocked || user.isOfficial) return reply();
+    if (!user || user.isBlocked || user.isOfficial || user.accountType === "sender") return reply();
 
     const now = new Date();
     const otp = generateOtp();
