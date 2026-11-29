@@ -46,11 +46,11 @@ const conversationSchema = new Schema(
         oneWay: { type: Boolean, default: false },
         mutedBy: [{ type: Schema.Types.ObjectId, ref: "User" }],
         lastMessage: {
-            messageId: Schema.Types.ObjectId,
-            text: String,
-            type: String,
-            sender: Schema.Types.ObjectId,
-            createdAt: Date
+            messageId: { type: Schema.Types.ObjectId, ref: "Message" },
+            text: { type: String, default: "" },
+            type: { type: String, default: "text" },
+            sender: { type: Schema.Types.ObjectId, ref: "User" },
+            createdAt: { type: Date }
         },
         unread: { type: Map, of: Number, default: {} }
     },
