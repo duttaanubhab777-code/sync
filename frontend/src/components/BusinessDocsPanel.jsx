@@ -3,7 +3,6 @@ import {
     Check,
     Code2,
     Copy,
-    Globe,
     KeyRound,
     Send,
     Server,
@@ -11,8 +10,10 @@ import {
     Terminal
 } from "lucide-react";
 
-const STORAGE_KEY = "sync_biz_api_base_url";
-const DEFAULT_BASE = "https://YOUR-SYNC-API.vercel.app";
+const API_BASE_URL = (
+    import.meta.env.VITE_BUSINESS_API_URL ||
+    "https://sync-vercel-api.vercel.app"
+).replace(/\/+$/, "");
 
 const LANGS = [
     { id: "node", label: "Node.js" },
@@ -42,7 +43,7 @@ const ACTIONS = [
 ];
 
 const buildSnippet = (lang, action, baseUrl) => {
-    const base = (baseUrl || DEFAULT_BASE).replace(/\/+$/, "");
+    const base = (baseUrl || API_BASE_URL).replace(/\/+$/, "");
 
     if (action === "check") {
         const url = `${base}/api/v1/check-recipient`;
@@ -227,31 +228,14 @@ resp, err := http.DefaultClient.Do(req)
 export default function BusinessDocsPanel() {
     const [lang, setLang] = useState("node");
     const [action, setAction] = useState("otp");
-    const [baseUrl, setBaseUrl] = useState(() => {
-        try {
-            return localStorage.getItem(STORAGE_KEY) || DEFAULT_BASE;
-        } catch {
-            return DEFAULT_BASE;
-        }
-    });
     const [copied, setCopied] = useState(false);
 
     const activeAction = ACTIONS.find(a => a.id === action) || ACTIONS[0];
 
     const code = useMemo(
-        () => buildSnippet(lang, action, baseUrl),
-        [lang, action, baseUrl]
+        () => buildSnippet(lang, action, API_BASE_URL),
+        [lang, action]
     );
-
-    const handleBaseChange = e => {
-        const next = e.target.value;
-        setBaseUrl(next);
-        try {
-            localStorage.setItem(STORAGE_KEY, next);
-        } catch {
-            // ignore
-        }
-    };
 
     const copyCode = async () => {
         try {
@@ -322,20 +306,6 @@ export default function BusinessDocsPanel() {
             </ol>
 
             <div className="sync-docs-controls">
-                <div className="sync-field">
-                    <label htmlFor="sync-biz-api-url">Sync Delivery API URL</label>
-                    <div className="sync-input-icon">
-                        <Globe size={16} />
-                        <input
-                            id="sync-biz-api-url"
-                            type="url"
-                            value={baseUrl}
-                            onChange={handleBaseChange}
-                            placeholder={DEFAULT_BASE}
-                        />
-                    </div>
-                </div>
-
                 <div className="sync-docs-tabs" role="tablist" aria-label="Message action">
                     {ACTIONS.map(a => (
                         <button
