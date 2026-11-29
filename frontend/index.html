@@ -13,7 +13,7 @@
       try {
         if (localStorage.getItem("sync_skin") === "business") {
           document.documentElement.setAttribute("data-skin", "business");
-          document.querySelector('meta[name="theme-color"]').setAttribute("content", "#140f04");
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", "#0c0c0d");
           var pl = document.createElement("link");
           pl.rel = "preload"; pl.as = "image"; pl.type = "image/webp"; pl.href = "/logo-mark-business.webp";
           document.head.appendChild(pl);
@@ -107,17 +107,17 @@
       @keyframes boot-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
       @keyframes boot-fill { to { transform: scaleX(1); } }
       /* Business অ্যাকাউন্ট: হলুদ স্প্লাশ (html[data-skin="business"] index.html-এর স্ক্রিপ্ট বসায়) */
-      html[data-skin="business"], html[data-skin="business"] body { background: #140f04; }
+      html[data-skin="business"], html[data-skin="business"] body { background: #0c0c0d; }
       html[data-skin="business"] #boot {
         background:
           radial-gradient(60% 45% at 50% 40%, rgba(255, 214, 10, 0.18), transparent 70%),
-          #140f04;
+          #0c0c0d;
       }
       html[data-skin="business"] .boot-glow {
         background: radial-gradient(closest-side, rgba(255, 214, 10, 0.35), transparent 72%);
       }
       html[data-skin="business"] .boot-ring {
-        border-color: rgba(255, 239, 130, 0.12);
+        border-color: rgba(255, 255, 255, 0.1);
         border-top-color: #ffd60a; border-right-color: #ffc400;
       }
       html[data-skin="business"] .boot-ring.is-slow {
@@ -129,8 +129,8 @@
         background: linear-gradient(100deg, #fff08a, #ffd60a 40%, #ffc400 75%, #ffa800);
         -webkit-background-clip: text; background-clip: text; color: transparent;
       }
-      html[data-skin="business"] #boot p { color: #b8b49b; }
-      html[data-skin="business"] .boot-bar { background: rgba(255, 239, 130, 0.12); }
+      html[data-skin="business"] #boot p { color: #a9a9a4; }
+      html[data-skin="business"] .boot-bar { background: rgba(255, 255, 255, 0.1); }
       html[data-skin="business"] .boot-bar i { background: linear-gradient(90deg, #fff08a, #ffd60a, #ffa800); }
       @media (prefers-reduced-motion: reduce) {
         #boot img, #boot b, #boot p { animation: none; }

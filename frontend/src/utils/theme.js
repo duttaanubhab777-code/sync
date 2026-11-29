@@ -4,7 +4,7 @@
 const SKIN_KEY = "sync_skin";
 const SKIN_BUSINESS = "business";
 const THEME_COLOR_DEFAULT = "#031512";
-const THEME_COLOR_BUSINESS = "#140f04";
+const THEME_COLOR_BUSINESS = "#0c0c0d";
 
 export const isBusinessAccount = user =>
     Boolean(user && user.accountType === "business");

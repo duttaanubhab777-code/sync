@@ -47,11 +47,18 @@ def map_rgb(r, g, b):
     nh = 62.0 - (hd - 70.0) * 0.12
     nh -= 8.0 * (1.0 - min(l, 0.6) / 0.6)  # গাঢ় হলে আরও উষ্ণ
     nh = max(32.0, min(62.0, nh))
-    ns = s
-    if l < 0.25:
-        ns = s * 0.85  # গাঢ় ব্যাকগ্রাউন্ড: কম স্যাচুরেশন
-    elif s >= 0.45:
-        ns = min(1.0, 0.35 + s * 0.65)  # উজ্জ্বল অ্যাকসেন্ট: খাঁটি হলুদের দিকে (ঘোলা খাকি নয়)
+    # বর্ডার/লাইনের মিন্ট রঙ (130,255,190) সাদা-নিউট্রাল হবে, হলুদ কুয়াশা নয়
+    if (round(r), round(g), round(b)) == (130, 255, 190):
+        return 255, 255, 255
+    if l < 0.3:
+        ns = s * 0.10  # গাঢ় ব্যাকগ্রাউন্ড/প্যানেল: প্রায় নিউট্রাল কালো (চোখে লাগে না)
+        nh = 45.0
+    elif l > 0.85:
+        ns = s * 0.20  # প্রায় সাদা লেখা
+    elif s < 0.45:
+        ns = s * 0.25  # মিউট করা ধূসর লেখা/আইকন
+    else:
+        ns = min(1.0, 0.35 + s * 0.65)  # উজ্জ্বল অ্যাকসেন্ট: খাঁটি হলুদ
     nr, ng, nb = colorsys.hls_to_rgb(nh / 360.0, l, ns)
     return round(nr * 255), round(ng * 255), round(nb * 255)
 
@@ -260,6 +267,46 @@ def read_inputs():
     return ordered
 
 
+# ---------------------------------------------------------------------------
+# স্ট্যাটাস/অর্থবোধক জায়গা: এগুলো আগের সবুজই থাকবে (online, success, done, copied, tick, verified ...)
+# ---------------------------------------------------------------------------
+SEMANTIC_RE = re.compile(
+    r"is-online|\.online\b|presence-dot|\.success\b|is-done|sync-cf-done|sync-cf-tick|trim-done"
+    r"|is-copied|\.copied\b|is-available|notification-enable\.is-enabled|updates-ok|biz-ok-icon"
+    r"|upload-saved|upc-saved|dashboard-live|\.typing\b|\.sync-tick|verified-badge|adm-chip\.seen"
+)
+
+
+def build_restore(rules):
+    """base.css-এর :root থেকে সবুজ-ভিত্তিক ভেরিয়েবলের আসল মান"""
+    orig = {}
+    for r in rules:
+        if r.sel == ":root" and not r.ctx:
+            for k, v in r.decls:
+                if k.startswith("--") and k not in orig:
+                    orig[k[2:]] = v
+    restore = {n: v for n, v in orig.items() if map_value(v) != v or n in ("on-brand", "seen")}
+    changed = True
+    while changed:  # alias (যেমন --accent: var(--mongo))
+        changed = False
+        for n, v in orig.items():
+            m = re.fullmatch(r"var\(--([\w-]+)\)", v.strip())
+            if n not in restore and m and m.group(1) in restore:
+                restore[n] = orig[m.group(1)]
+                changed = True
+    return restore
+
+
+def unvar(val, restore):
+    for _ in range(3):
+        val = re.sub(
+            r"var\(--([\w-]+)\s*(?:,[^)]*)?\)",
+            lambda m: restore.get(m.group(1), m.group(0)),
+            val,
+        )
+    return val
+
+
 TUNING = r"""
 /* ==========================================================================
    TUNING — হাতে ঠিক করা অংশ (জেনারেটর এটা বদলায় না, শুধু নিচে বসায়)
@@ -285,7 +332,19 @@ TUNING = r"""
     --grad-soft: linear-gradient(135deg, rgba(255, 214, 10, 0.16), rgba(255, 168, 0, 0.12));
 
     --on-brand: #2a1e00;
-    --seen: #ffe98a;
+    --seen: #8cf3ff;
+
+    /* নিউট্রাল গাঢ় ব্যাকগ্রাউন্ড (চোখে আরাম) */
+    --bg-0: #0c0c0d;
+    --bg-1: #141415;
+    --bg-2: #1c1c1e;
+    --bg-3: #272729;
+    --bg-chat: #0e0e0f;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-strong: rgba(255, 255, 255, 0.17);
+    --text: #f4f4f2;
+    --text-2: #a9a9a4;
+    --text-3: #75756f;
 
     /* Business পেজের নিজস্ব সোনালি ভেরিয়েবলও একই হলুদে মেলানো (styles/business.css) */
     --biz-gold: #ffd60a;
@@ -295,6 +354,14 @@ TUNING = r"""
     --biz-grad: linear-gradient(135deg, #fff08a 0%, #ffd60a 45%, #ffa800 100%);
     --biz-soft: linear-gradient(135deg, rgba(255, 214, 10, 0.18), rgba(255, 168, 0, 0.1));
     --biz-on: #2a1e00;
+}
+
+/* পেজের ব্যাকগ্রাউন্ডে খুব হালকা হলুদ আভা */
+:where(html[data-skin="business"]) body {
+    background:
+        radial-gradient(900px 620px at 6% -10%, rgba(255, 214, 10, 0.06), transparent 62%),
+        radial-gradient(1000px 720px at 104% 110%, rgba(255, 168, 0, 0.05), transparent 62%),
+        var(--bg-0);
 }
 
 /* স্প্লাশ/লোডিং স্ক্রিন ও সব জায়গার লোগো: হলুদ লোগো */
@@ -343,13 +410,20 @@ def main():
         return v
 
     # ২) প্রতিটি declaration-এর নতুন মান; যেখানে বদলেছে সেটা "dirty"
+    restore = build_restore(all_rules)
     items = []  # (rule_index, prop, orig, new, key)
     dirty_keys = set()
+    sem_rules = 0
     for ri, r in enumerate(all_rules):
+        sem = bool(SEMANTIC_RE.search(r.sel))
+        sem_rules += sem
         for prop, val in r.decls:
-            new = map_value(val)
-            if family(prop) == "animation":
-                new = rename_anim(new)
+            if sem:
+                new = unvar(val, restore)  # সবুজ হার্ডকোড থাকলে তা-ই থাকে; var(--mongo) হলে আসল সবুজ
+            else:
+                new = map_value(val)
+                if family(prop) == "animation":
+                    new = rename_anim(new)
             key = (r.ctx, r.sel, family(prop))
             items.append((ri, prop, val, new, key))
             if new != val:
@@ -413,6 +487,7 @@ def main():
     print("মোট rule        :", len(all_rules))
     print("হলুদ করা rule    :", emitted_rules, "| declaration:", emitted_decls)
     print("হলুদ keyframes   :", len(dirty_frames))
+    print("সবুজ রাখা rule   :", sem_rules)
     print("আউটপুট          : %s (%.1f KB)" % (OUT.relative_to(ROOT), len(out.encode()) / 1024))
     if missing:
         print("সতর্কতা: কভার হয়নি", missing)
