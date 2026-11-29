@@ -1,7 +1,7 @@
 // Contact form -> Email Sender
 // Key বদলাতে চাইলে এখানে অথবা frontend/.env-এ VITE_EMAIL_SENDER_KEY দিলেই হবে।
 // (এই key সব form-service-এর মতোই browser-এ দেখা যায়; এটা শুধু মেইল পাঠানোর অনুমতি, গোপন secret নয়)
-export const EMAIL_SENDER_BASE = "https://email-sender-vercel-receiver-ia14.vercel.app";
+export const EMAIL_SENDER_BASE = "https://email-sender-wy5o.onrender.com";
 export const EMAIL_SENDER_SEND_URL = `${EMAIL_SENDER_BASE}/api/v1/mail/send`;
 export const EMAIL_SENDER_PING_URL = `${EMAIL_SENDER_BASE}/api/v1/mail/ping`;
 
