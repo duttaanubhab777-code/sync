@@ -909,9 +909,9 @@ export default function ChatPage() {
         };
     };
 
-    const isOneWayChat = Boolean(activeConversation?.oneWay);
-    const canSendInActive = !isOneWayChat && ( useMemo(() => {
-        if (!activeConversation) return false);
+    const canSendInActive = useMemo(() => {
+        if (!activeConversation) return false;
+        if (activeConversation.oneWay) return false;
         if (
             activeConversation.type === "direct" &&
             activeConversation.partner?.isOfficial
