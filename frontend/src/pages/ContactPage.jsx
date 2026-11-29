@@ -18,7 +18,7 @@ import {
     Handshake
 } from "lucide-react";
 import {
-    EMAIL_SENDER_BASE,
+    EMAIL_SENDER_WEBSITE_URL,
     EMAIL_SENDER_LOGO,
     EMAIL_SENDER_LOGO_FALLBACK
 } from "../config/contact.js";
@@ -415,7 +415,7 @@ export default function ContactPage() {
 
                     <a
                         className="sync-cf-badge"
-                        href={EMAIL_SENDER_BASE}
+                        href={EMAIL_SENDER_WEBSITE_URL}
                         target="_blank"
                         rel="noopener noreferrer"
                     >
@@ -435,7 +435,7 @@ export default function ContactPage() {
                             A little collaboration, a better connection.
                             {" "}
                             <a
-                                href={EMAIL_SENDER_BASE}
+                                href={EMAIL_SENDER_WEBSITE_URL}
                                 target="_blank"
                                 rel="noopener noreferrer"
                             >
