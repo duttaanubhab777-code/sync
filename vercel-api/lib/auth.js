@@ -79,6 +79,7 @@ export const sendApiError = (res, err) => {
     }
     return res.status(status).json({
         success: false,
-        message: status >= 500 ? "Internal server error" : err.message
+        message: status >= 500 ? "Internal server error" : err.message,
+        ...(status >= 500 ? { detail: String(err?.message || "Unknown error").slice(0, 200) } : {})
     });
 };

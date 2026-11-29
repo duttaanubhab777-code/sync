@@ -5,14 +5,24 @@ const hitWindow = async (key, limit, windowSec) => {
     const bucket = Math.floor(Date.now() / (windowSec * 1000));
     const fullKey = `${key}:${bucket}`;
     const expiresAt = new Date((bucket + 2) * windowSec * 1000);
-    const doc = await RateCounter.findOneAndUpdate(
-        { key: fullKey },
-        {
-            $inc: { count: 1 },
-            $setOnInsert: { expiresAt }
-        },
-        { upsert: true, new: true }
-    );
+    let doc;
+    try {
+        doc = await RateCounter.findOneAndUpdate(
+            { key: fullKey },
+            {
+                $inc: { count: 1 },
+                $setOnInsert: { expiresAt }
+            },
+            { upsert: true, new: true }
+        );
+    } catch (e) {
+        if (e?.code !== 11000) throw e;
+        doc = await RateCounter.findOneAndUpdate(
+            { key: fullKey },
+            { $inc: { count: 1 } },
+            { new: true }
+        );
+    }
     if (doc.count > limit) {
         const retryAfter = Math.max(
             1,

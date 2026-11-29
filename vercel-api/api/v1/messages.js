@@ -102,23 +102,26 @@ export default async function handler(req, res) {
             channel = "email";
         }
 
-        // Vercel-এ waitUntil অবশ্যই res.json()-এর আগে রেজিস্টার করতে হয়, নইলে Push/Email রান হওয়ার আগেই ফাংশন বন্ধ হয়
-        waitUntil(
-            (async () => {
-                if (channel === "sync" && delivery?.message && !delivery.duplicate) {
-                    await pushToSyncUser({
-                        recipient,
-                        sender,
-                        content,
-                        conversationId: delivery.conversation._id
-                    });
-                } else if (channel === "email") {
-                    await sendEmailFallback(sender, String(body.to.email).trim(), content);
-                }
-            })().catch(err =>
-                console.error("[Sync Vercel Background]", err?.message || err)
-            )
+        // Vercel-এ waitUntil অবশ্যই res.json()-এর আগে রেজিস্টার করতে হয়
+        const bgTask = (async () => {
+            if (channel === "sync" && delivery?.message && !delivery.duplicate) {
+                await pushToSyncUser({
+                    recipient,
+                    sender,
+                    content,
+                    conversationId: delivery.conversation._id
+                });
+            } else if (channel === "email") {
+                await sendEmailFallback(sender, String(body.to.email).trim(), content);
+            }
+        })().catch(err =>
+            console.error("[Sync Vercel Background]", err?.message || err)
         );
+        try {
+            waitUntil(bgTask);
+        } catch {
+            // non-Vercel local fallback
+        }
 
         // উত্তরে কখনো channel ফাঁস নয় (user enumeration ঠেকাতে সব ক্ষেত্রেই একই 202 উত্তর)
         return res.status(202).json({

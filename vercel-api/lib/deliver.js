@@ -81,7 +81,12 @@ export const buildMessageContent = (sender, body, recipient) => {
 
 // MongoDB-তে সরাসরি oneWay DM ও Message লেখা (Render ঘুমন্ত থাকলেও সাথে সাথে সেভ হয়)
 export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgId }) => {
-    const sid = sender.identityUser._id;
+    const sid = sender.identityUser?._id || sender.identityUser || sender.owner?._id || sender.owner;
+    if (!sid) {
+        const err = new Error("Sender identity user is missing");
+        err.status = 500;
+        throw err;
+    }
     const uid = recipient._id;
     const pairKey = [String(sid), String(uid)].sort().join("_");
 
@@ -139,7 +144,6 @@ export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgI
         {
             $set: {
                 oneWay: true,
-                updatedAt: msg.createdAt || new Date(),
                 lastMessage: {
                     messageId: msg._id,
                     text: preview,
