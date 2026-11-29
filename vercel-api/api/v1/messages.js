@@ -102,16 +102,7 @@ export default async function handler(req, res) {
             channel = "email";
         }
 
-        // উত্তরে কখনো channel ফাঁস নয় (user enumeration ঠেকাতে সব ক্ষেত্রেই একই 202 উত্তর)
-        res.status(202).json({
-            success: true,
-            data: {
-                requestId: clientMsgId,
-                status: "queued"
-            }
-        });
-
-        // উত্তর পাঠানোর পর ব্যাকগ্রাউন্ডে Push বা Email fallback (Business সার্ভারকে অপেক্ষা করতে হয় না)
+        // Vercel-এ waitUntil অবশ্যই res.json()-এর আগে রেজিস্টার করতে হয়, নইলে Push/Email রান হওয়ার আগেই ফাংশন বন্ধ হয়
         waitUntil(
             (async () => {
                 if (channel === "sync" && delivery?.message && !delivery.duplicate) {
@@ -128,6 +119,15 @@ export default async function handler(req, res) {
                 console.error("[Sync Vercel Background]", err?.message || err)
             )
         );
+
+        // উত্তরে কখনো channel ফাঁস নয় (user enumeration ঠেকাতে সব ক্ষেত্রেই একই 202 উত্তর)
+        return res.status(202).json({
+            success: true,
+            data: {
+                requestId: clientMsgId,
+                status: "queued"
+            }
+        });
     } catch (err) {
         return sendApiError(res, err);
     }
