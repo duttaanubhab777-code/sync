@@ -1,4 +1,6 @@
 import { BusinessRequest } from "../models/business-request.model.js";
+import { BusinessSender } from "../models/business-sender.model.js";
+import { createSender } from "../services/sender.service.js";
 import { User } from "../models/user.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
@@ -145,6 +147,22 @@ export const approveBusinessRequest = asyncHandler(async (req, res) => {
         { new: true }
     );
 
+    // প্রথম Official Sender স্বয়ংক্রিয়ভাবে তৈরি (আগে থেকে না থাকলে)
+    const existingSenderCount = await BusinessSender.countDocuments({
+        owner: biz._id,
+        status: { $ne: "revoked" }
+    });
+    if (existingSenderCount === 0) {
+        await createSender({
+            owner: updatedUser,
+            name: cleanName,
+            avatar: updatedUser.avatar,
+            domain: reqDoc.website || ""
+        }).catch(err =>
+            console.error("[Business Auto-Sender]", err?.message || err)
+        );
+    }
+
     emitBusinessUpdate(req, updatedUser);
 
     // Sync অফিশিয়াল DM-এ অনুমোদনের খবর পাঠানো (ব্যর্থ হলেও approve থাকবে)
@@ -245,6 +263,11 @@ export const suspendBusiness = asyncHandler(async (req, res) => {
         { $set: { businessStatus: "suspended" } },
         { new: true }
     );
+    // Business স্থগিত হলে তার সব active sender-ও সাময়িকভাবে বন্ধ
+    await BusinessSender.updateMany(
+        { owner: userId, status: "active" },
+        { $set: { status: "suspended" } }
+    );
 
     emitBusinessUpdate(req, updatedUser);
 
@@ -282,6 +305,11 @@ export const restoreBusiness = asyncHandler(async (req, res) => {
         userId,
         { $set: { accountType: "business", businessStatus: "approved" } },
         { new: true }
+    );
+    // Business চালু হলে স্থগিত sender-গুলো পুনরায় চালু
+    await BusinessSender.updateMany(
+        { owner: userId, status: "suspended" },
+        { $set: { status: "active" } }
     );
 
     emitBusinessUpdate(req, updatedUser);

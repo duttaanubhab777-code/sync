@@ -482,6 +482,10 @@ export const login = asyncHandler(async (req, res) => {
     if (!user || user.isOfficial || user.accountType === "sender" || !(await user.isPasswordCorrect(password))) {
         throw new ApiError(401, "Invalid credentials");
     }
+    if (user.isOfficial || user.accountType === "sender") {
+        clearAuthCookies(res);
+        throw new ApiError(401, "Session expired, please login again");
+    }
     if (user.isBlocked) {
         throw new ApiError(403, "Your account has been blocked");
     }
@@ -680,7 +684,7 @@ export const changePassword = asyncHandler(async (req, res) => {
     const { currentPassword, newPassword } = req.body;
 
     const user = await User.findById(req.user._id).select("+refreshTokens");
-    if (!user) throw new ApiError(401, "Unauthorised request");
+    if (!user || user.isOfficial || user.accountType === "sender") throw new ApiError(401, "Unauthorised request");
 
     // 401 নয়, 400: নইলে ফ্রন্টএন্ড "session শেষ" ভেবে লগআউট করে দিত
     if (!(await user.isPasswordCorrect(currentPassword))) {

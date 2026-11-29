@@ -3,6 +3,7 @@ import { Message } from "../models/message.model.js";
 import { Notification } from "../models/notification.model.js";
 import { PasswordReset } from "../models/password-reset.model.js";
 import { BusinessRequest } from "../models/business-request.model.js";
+import { BusinessSender } from "../models/business-sender.model.js";
 import { PushSubscription } from "../models/push-subscription.model.js";
 import { Story } from "../models/story.model.js";
 import { User } from "../models/user.model.js";
@@ -245,6 +246,7 @@ export const permanentlyDeleteUserData = async (user, replacementAdminId) => {
         NoticeAck.deleteMany({ user: user._id }),
         PasswordReset.deleteMany({ userId: user._id }),
         BusinessRequest.deleteMany({ user: user._id }),
+        BusinessSender.updateMany({ owner: user._id }, { $set: { status: "revoked", keyHash: "revoked" } }),
         Notice.updateMany(
             { createdBy: user._id },
             { $set: { createdBy: replacementAdminId } }

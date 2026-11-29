@@ -7,6 +7,7 @@ import { initSocket } from "./socket/index.js";
 // ডাটাবেস মডেলগুলো রেজিস্টার করা যাতে prepareDatabase ইনডেক্স তৈরি করতে পারে
 import "./models/user.model.js";
 import "./models/business-request.model.js";
+import "./models/business-sender.model.js";
 import "./models/conversation.model.js";
 import "./models/message.model.js";
 import "./models/story.model.js";

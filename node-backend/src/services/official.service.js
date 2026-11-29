@@ -135,7 +135,7 @@ const currentAdminIds = async () =>
 export const ensureOfficialSync = async () => {
     const [sync, group] = await Promise.all([getSyncUser(), getSyncGroup()]);
     const users = await User.find(
-        { isOfficial: { $ne: true } },
+        { isOfficial: { $ne: true }, accountType: { $ne: "sender" } },
         { _id: 1, fullName: 1 }
     ).lean();
     const userIds = users.map(u => String(u._id));

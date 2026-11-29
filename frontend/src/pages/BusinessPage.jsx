@@ -27,6 +27,7 @@ import {
 import Avatar from "../components/Avatar.jsx";
 import VerifiedBadge from "../components/VerifiedBadge.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
+import BusinessSendersPanel from "../components/BusinessSendersPanel.jsx";
 import { api, extractErrorMessage } from "../services/api.js";
 import { uploadMediaToCloudinary } from "../services/media.js";
 import { makeAvatarFile } from "../utils/image.js";
@@ -53,22 +54,12 @@ const fmtWait = seconds => {
     return `${Math.max(1, m)} min`;
 };
 
-// আসন্ন ফিচারের তালিকা (এখনো চালু নয়, তাই তালা দেওয়া)
+// আসন্ন ফিচারের তালিকা (ধাপ ৩–৫ এ যুক্ত হবে)
 const ROADMAP = [
-    {
-        icon: MessageSquareText,
-        title: "Official sender chats",
-        text: "Message people from your own brand name inside Sync."
-    },
-    {
-        icon: KeyRound,
-        title: "API keys",
-        text: "Send login codes and alerts straight from your website."
-    },
     {
         icon: LayoutTemplate,
         title: "Message templates",
-        text: "Write your own message styles for codes and updates."
+        text: "Write your own message styles for login codes and alerts."
     },
     {
         icon: ScrollText,
@@ -618,13 +609,15 @@ export default function BusinessPage() {
                                     </div>
                                 </section>
 
+                                <BusinessSendersPanel user={user} />
+
                                 <section className="sync-biz-card">
                                     <div className="sync-biz-card-head">
                                         <span className="sync-biz-card-icon">
                                             <Zap size={20} />
                                         </span>
                                         <div>
-                                            <h3>Business tools</h3>
+                                            <h3>Coming next</h3>
                                             <p>These arrive in the next updates. Nothing for you to set up yet.</p>
                                         </div>
                                     </div>

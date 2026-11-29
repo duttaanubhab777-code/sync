@@ -33,3 +33,42 @@ export const rejectBusinessSchema = z.object({
         .optional()
         .default("")
 });
+
+// POST /api/v1/business/senders
+export const createSenderSchema = z.object({
+    name: z
+        .string()
+        .transform(normalizeBusinessName)
+        .refine(
+            v => v.length >= 2 && v.length <= 40,
+            "Sender name must be 2–40 characters"
+        ),
+    domain: z
+        .string()
+        .trim()
+        .max(120, "Domain must be at most 120 characters")
+        .optional()
+        .default(""),
+    avatar: z.string().url("Logo must be a valid URL").optional(),
+    emailFallback: z.boolean().optional().default(true)
+});
+
+// PATCH /api/v1/business/senders/:id
+export const updateSenderSchema = z.object({
+    name: z
+        .string()
+        .transform(normalizeBusinessName)
+        .refine(
+            v => v.length >= 2 && v.length <= 40,
+            "Sender name must be 2–40 characters"
+        )
+        .optional(),
+    domain: z
+        .string()
+        .trim()
+        .max(120, "Domain must be at most 120 characters")
+        .optional(),
+    avatar: z.string().url("Logo must be a valid URL").optional(),
+    emailFallback: z.boolean().optional(),
+    status: z.enum(["active", "suspended"]).optional()
+});
