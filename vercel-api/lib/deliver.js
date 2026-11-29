@@ -290,29 +290,7 @@ export const sendEmailFallback = async (sender, toEmail, content) => {
         </div>
     `.trim();
 
-    if (process.env.RESEND_API_KEY) {
-        const res = await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: {
-                Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                from: process.env.MAIL_FROM || `${sender.name} via Sync <onboarding@resend.dev>`,
-                to: [toEmail],
-                subject,
-                text: textBody,
-                html: htmlBody,
-                headers: { "Auto-Submitted": "auto-generated" }
-            })
-        });
-        if (!res.ok) {
-            const detail = await res.text().catch(() => "");
-            console.error("[Vercel Resend]", res.status, detail.slice(0, 200));
-        }
-        return;
-    }
-
+    // ১) সরাসরি নরমাল Gmail (যেমন sync93346@gmail.com + App Password — কোনো কাস্টম ডোমেইন লাগে না)
     if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) {
         const transporter = nodemailer.createTransport({
             service: "gmail",
@@ -329,5 +307,54 @@ export const sendEmailFallback = async (sender, toEmail, content) => {
             html: htmlBody,
             headers: { "Auto-Submitted": "auto-generated" }
         });
+        return;
+    }
+
+    // ২) বিদ্যমান PythonAnywhere মেইল রিলে (আলাদা Gmail App Password না দিলে এটা নিজে থেকেই কাজ করবে)
+    const relayBase = String(process.env.PYTHON_SERVICE_URL || "")
+        .trim()
+        .replace(/\/+$/, "");
+    if (relayBase && process.env.MAIL_RELAY_SECRET) {
+        const res = await fetch(`${relayBase}/api/v1/mail/send`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-Relay-Key": process.env.MAIL_RELAY_SECRET
+            },
+            body: JSON.stringify({
+                to: toEmail,
+                subject,
+                html: htmlBody,
+                fromName: `${sender.name} via Sync`
+            })
+        });
+        if (!res.ok) {
+            const detail = await res.text().catch(() => "");
+            console.error("[Vercel PythonRelay]", res.status, detail.slice(0, 200));
+        }
+        return;
+    }
+
+    // ৩) ভবিষ্যতে কাস্টম ডোমেইন নিলে ঐচ্ছিক Resend API
+    if (process.env.RESEND_API_KEY && process.env.MAIL_FROM) {
+        const res = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                from: process.env.MAIL_FROM,
+                to: [toEmail],
+                subject,
+                text: textBody,
+                html: htmlBody,
+                headers: { "Auto-Submitted": "auto-generated" }
+            })
+        });
+        if (!res.ok) {
+            const detail = await res.text().catch(() => "");
+            console.error("[Vercel Resend]", res.status, detail.slice(0, 200));
+        }
     }
 };

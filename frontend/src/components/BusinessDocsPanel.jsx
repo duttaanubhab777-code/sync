@@ -1,22 +1,44 @@
 import React, { useMemo, useState } from "react";
-import { Check, Code2, Copy, Globe, Terminal } from "lucide-react";
+import {
+    Check,
+    Code2,
+    Copy,
+    Globe,
+    KeyRound,
+    Send,
+    Server,
+    ShieldCheck,
+    Terminal
+} from "lucide-react";
 
 const STORAGE_KEY = "sync_biz_api_base_url";
 const DEFAULT_BASE = "https://YOUR-SYNC-API.vercel.app";
 
 const LANGS = [
     { id: "node", label: "Node.js" },
-    { id: "fastapi", label: "Python (FastAPI)" },
-    { id: "django", label: "Python (Django)" },
+    { id: "fastapi", label: "FastAPI" },
+    { id: "django", label: "Django" },
     { id: "php", label: "PHP" },
     { id: "go", label: "Go" },
     { id: "curl", label: "cURL" }
 ];
 
 const ACTIONS = [
-    { id: "otp", label: "Send OTP" },
-    { id: "notification", label: "Send Alert / Update" },
-    { id: "check", label: "Check Sync User" }
+    {
+        id: "otp",
+        label: "Send OTP",
+        where: "Paste inside your website's login / signup backend route where you normally send an OTP."
+    },
+    {
+        id: "notification",
+        label: "Send Alert",
+        where: "Paste inside your backend order, payment, or security-alert handler."
+    },
+    {
+        id: "check",
+        label: "Check Sync User",
+        where: "Paste in a small backend endpoint (e.g. POST /api/check-sync). If available is true, show a 'Get OTP on Sync' button on your frontend."
+    }
 ];
 
 const buildSnippet = (lang, action, baseUrl) => {
@@ -25,7 +47,7 @@ const buildSnippet = (lang, action, baseUrl) => {
     if (action === "check") {
         const url = `${base}/api/v1/check-recipient`;
         if (lang === "node") {
-            return `// Backend check: show "Get OTP on Sync" only if available === true
+            return `// Backend route: POST /api/check-sync
 const res = await fetch("${url}", {
   method: "POST",
   headers: {
@@ -35,7 +57,7 @@ const res = await fetch("${url}", {
   body: JSON.stringify({ email: userEmail })
 });
 const { data } = await res.json();
-// data.available -> true | false`;
+// data.available === true -> show "Get OTP on Sync" on your page`;
         }
         if (lang === "fastapi") {
             return `import os, httpx
@@ -43,7 +65,7 @@ from fastapi import APIRouter
 
 router = APIRouter()
 
-@router.post("/auth/check-sync")
+@router.post("/api/check-sync")
 async def check_sync(email: str):
     async with httpx.AsyncClient(timeout=5.0) as client:
         r = await client.post(
@@ -65,8 +87,9 @@ def check_sync_view(request):
         json={"email": email},
         timeout=5,
     )
-    available = r.json().get("data", {}).get("available", False)
-    return JsonResponse({"sync_available": available})`;
+    return JsonResponse({
+        "sync_available": r.json().get("data", {}).get("available", False)
+    })`;
         }
         if (lang === "php") {
             return `<?php
@@ -89,7 +112,7 @@ req, _ := http.NewRequest("POST", "${url}", bytes.NewBuffer(payload))
 req.Header.Set("Authorization", "Bearer "+os.Getenv("SYNC_API_KEY"))
 req.Header.Set("Content-Type", "application/json")
 resp, err := http.DefaultClient.Do(req)
-// Parse {"success":true,"data":{"available":true}}`;
+// Response: {"success":true,"data":{"available":true}}`;
         }
         return `curl -X POST "${url}" \\
   -H "Authorization: Bearer $SYNC_API_KEY" \\
@@ -117,6 +140,7 @@ resp, err := http.DefaultClient.Do(req)
     if (lang === "node") {
         return `import crypto from "node:crypto";
 
+// Call this from your backend server (never from browser JS)
 await fetch("${url}", {
   method: "POST",
   headers: {
@@ -212,6 +236,8 @@ export default function BusinessDocsPanel() {
     });
     const [copied, setCopied] = useState(false);
 
+    const activeAction = ACTIONS.find(a => a.id === action) || ACTIONS[0];
+
     const code = useMemo(
         () => buildSnippet(lang, action, baseUrl),
         [lang, action, baseUrl]
@@ -240,68 +266,122 @@ export default function BusinessDocsPanel() {
     return (
         <section className="sync-biz-card sync-docs-card">
             <div className="sync-biz-card-head">
-                <span className="sync-biz-card-icon">
+                <span className="sync-biz-card-icon is-gold">
                     <Code2 size={20} />
                 </span>
                 <div>
-                    <h3>Quick Integration (Any Backend)</h3>
+                    <h3>How to connect your website</h3>
                     <p>
-                        One standard HTTPS JSON API — works with Node.js, Python (FastAPI / Django),
-                        PHP, Go, or any server without installing an SDK.
+                        Add Sync to any backend (Node.js, Python, PHP, Go) in 3 quick steps —
+                        no SDK required.
                     </p>
                 </div>
             </div>
 
-            <div className="sync-field">
-                <label htmlFor="sync-biz-api-url">Your Vercel Delivery API URL</label>
-                <div className="sync-input-icon">
-                    <Globe size={16} />
-                    <input
-                        id="sync-biz-api-url"
-                        type="url"
-                        value={baseUrl}
-                        onChange={handleBaseChange}
-                        placeholder={DEFAULT_BASE}
-                    />
+            {/* ধাপ-ভিত্তিক পরিষ্কার নির্দেশিকা: কোড কোথায় বসাতে হবে */}
+            <ol className="sync-docs-steps">
+                <li>
+                    <span className="sync-docs-step-num">1</span>
+                    <div>
+                        <strong>
+                            <KeyRound size={13} /> Save your API key on your server
+                        </strong>
+                        <p>
+                            Add <code>SYNC_API_KEY=sk_live_...</code> to your website&apos;s
+                            backend <code>.env</code> file. Never put this key in frontend/browser
+                            code.
+                        </p>
+                    </div>
+                </li>
+                <li>
+                    <span className="sync-docs-step-num">2</span>
+                    <div>
+                        <strong>
+                            <Server size={13} /> Paste the snippet in your backend route
+                        </strong>
+                        <p>
+                            Call Sync wherever your server sends login OTPs or order alerts. If the
+                            user is on Sync, they get an instant DM + push; otherwise Sync emails
+                            them automatically.
+                        </p>
+                    </div>
+                </li>
+                <li>
+                    <span className="sync-docs-step-num">3</span>
+                    <div>
+                        <strong>
+                            <Send size={13} /> Optional: Show a &ldquo;Send via Sync&rdquo; button
+                        </strong>
+                        <p>
+                            Want to show a Sync option only for Sync users? Call{" "}
+                            <code>/api/v1/check-recipient</code> from your backend first — it
+                            returns <code>{`{ available: true | false }`}</code>.
+                        </p>
+                    </div>
+                </li>
+            </ol>
+
+            <div className="sync-docs-controls">
+                <div className="sync-field">
+                    <label htmlFor="sync-biz-api-url">Sync Delivery API URL</label>
+                    <div className="sync-input-icon">
+                        <Globe size={16} />
+                        <input
+                            id="sync-biz-api-url"
+                            type="url"
+                            value={baseUrl}
+                            onChange={handleBaseChange}
+                            placeholder={DEFAULT_BASE}
+                        />
+                    </div>
                 </div>
-            </div>
 
-            <div className="sync-docs-tabs" role="tablist" aria-label="Message action">
-                {ACTIONS.map(a => (
-                    <button
-                        key={a.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={action === a.id}
-                        className={`sync-docs-pill${action === a.id ? " is-active" : ""}`}
-                        onClick={() => setAction(a.id)}
-                    >
-                        {a.label}
-                    </button>
-                ))}
-            </div>
+                <div className="sync-docs-tabs" role="tablist" aria-label="Message action">
+                    {ACTIONS.map(a => (
+                        <button
+                            key={a.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={action === a.id}
+                            className={`sync-docs-pill${action === a.id ? " is-active" : ""}`}
+                            onClick={() => setAction(a.id)}
+                        >
+                            {a.label}
+                        </button>
+                    ))}
+                </div>
 
-            <div className="sync-docs-langs" role="tablist" aria-label="Backend language">
-                {LANGS.map(l => (
-                    <button
-                        key={l.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={lang === l.id}
-                        className={`sync-docs-lang${lang === l.id ? " is-active" : ""}`}
-                        onClick={() => setLang(l.id)}
-                    >
-                        {l.label}
-                    </button>
-                ))}
+                <p className="sync-docs-where">
+                    <ShieldCheck size={14} />
+                    <span>{activeAction.where}</span>
+                </p>
+
+                <div className="sync-docs-langs" role="tablist" aria-label="Backend language">
+                    {LANGS.map(l => (
+                        <button
+                            key={l.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={lang === l.id}
+                            className={`sync-docs-lang${lang === l.id ? " is-active" : ""}`}
+                            onClick={() => setLang(l.id)}
+                        >
+                            {l.label}
+                        </button>
+                    ))}
+                </div>
             </div>
 
             <div className="sync-docs-codewrap">
                 <div className="sync-docs-codebar">
-                    <span>
+                    <span className="sync-docs-endpoint">
                         <Terminal size={13} />
-                        {LANGS.find(l => l.id === lang)?.label} ·{" "}
-                        {action === "check" ? "POST /api/v1/check-recipient" : "POST /api/v1/messages"}
+                        <strong>{LANGS.find(l => l.id === lang)?.label}</strong>
+                        <small>
+                            {action === "check"
+                                ? "POST /api/v1/check-recipient"
+                                : "POST /api/v1/messages"}
+                        </small>
                     </span>
                     <button
                         type="button"
