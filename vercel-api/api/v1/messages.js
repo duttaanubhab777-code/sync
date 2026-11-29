@@ -7,7 +7,8 @@ import {
     deliverToSyncUser,
     findSyncRecipient,
     pushToSyncUser,
-    sendEmailFallback
+    sendEmailFallback,
+    writeDeliveryLog
 } from "../../lib/deliver.js";
 
 const CODE_RE = /^[A-Za-z0-9]{4,10}$/;
@@ -39,11 +40,12 @@ const validateBody = raw => {
             );
         }
     } else {
+        const hasTpl = Boolean(String(body.template || "").trim());
         const text = String(body.text || body.vars?.message || "").trim();
-        if (!text || text.length > 500) {
+        if (!hasTpl && (!text || text.length > 500)) {
             throw httpError(
                 400,
-                "'text' (or vars.message) is required and must be 1–500 characters"
+                "'text' (or an approved 'template') is required and must be 1–500 characters"
             );
         }
     }
@@ -56,6 +58,7 @@ const validateBody = raw => {
         title: body.title,
         text: body.text,
         tag: body.tag,
+        template: body.template,
         vars: body.vars && typeof body.vars === "object" ? body.vars : undefined
     };
 };
@@ -82,7 +85,7 @@ export default async function handler(req, res) {
             id => String(id) === String(sender.identityUser?._id)
         );
 
-        const content = buildMessageContent(sender, body, recipient);
+        const content = await buildMessageContent(sender, body, recipient);
 
         const rawIdem = String(req.headers?.["idempotency-key"] || "").trim().slice(0, 80);
         const clientMsgId = `biz:${rawIdem || randomUUID()}`;
@@ -105,14 +108,43 @@ export default async function handler(req, res) {
         // Vercel-এ waitUntil অবশ্যই res.json()-এর আগে রেজিস্টার করতে হয়
         const bgTask = (async () => {
             if (channel === "sync" && delivery?.message && !delivery.duplicate) {
-                await pushToSyncUser({
-                    recipient,
-                    sender,
-                    content,
-                    conversationId: delivery.conversation._id
-                });
+                await Promise.allSettled([
+                    pushToSyncUser({
+                        recipient,
+                        sender,
+                        content,
+                        conversationId: delivery.conversation._id
+                    }),
+                    writeDeliveryLog({
+                        sender,
+                        requestId: clientMsgId,
+                        content,
+                        rawRecipient: recipientKeyRaw,
+                        channel: "sync",
+                        status: "delivered"
+                    })
+                ]);
             } else if (channel === "email") {
-                await sendEmailFallback(sender, String(body.to.email).trim(), content);
+                await Promise.allSettled([
+                    sendEmailFallback(sender, String(body.to.email).trim(), content),
+                    writeDeliveryLog({
+                        sender,
+                        requestId: clientMsgId,
+                        content,
+                        rawRecipient: recipientKeyRaw,
+                        channel: "email",
+                        status: "delivered"
+                    })
+                ]);
+            } else if (!delivery?.duplicate) {
+                await writeDeliveryLog({
+                    sender,
+                    requestId: clientMsgId,
+                    content,
+                    rawRecipient: recipientKeyRaw,
+                    channel: "none",
+                    status: "skipped"
+                });
             }
         })().catch(err =>
             console.error("[Sync Vercel Background]", err?.message || err)

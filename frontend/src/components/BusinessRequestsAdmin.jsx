@@ -16,7 +16,8 @@ import {
     RotateCcw,
     ShieldAlert,
     X,
-    XCircle
+    XCircle,
+    LayoutTemplate
 } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import VerifiedBadge from "./VerifiedBadge.jsx";
@@ -121,6 +122,48 @@ export default function BusinessRequestsAdmin({
     const [busyId, setBusyId] = useState(null);
     const [confirm, setConfirm] = useState(null); // { kind, row }
     const [rejecting, setRejecting] = useState(null);
+    const [adminSubTab, setAdminSubTab] = useState("accounts"); // accounts | templates
+    const [tplRows, setTplRows] = useState([]);
+    const [tplCounts, setTplCounts] = useState({ pending: 0, approved: 0, rejected: 0 });
+    const [tplFilter, setTplFilter] = useState("pending");
+    const [tplLoading, setTplLoading] = useState(false);
+
+    const loadTemplates = useCallback(async () => {
+        setTplLoading(true);
+        try {
+            const res = await api.get("/api/v1/admin/business-templates", {
+                params: { status: tplFilter }
+            });
+            const data = res.data?.data || {};
+            setTplRows(Array.isArray(data.templates) ? data.templates : []);
+            if (data.counts) setTplCounts(data.counts);
+        } catch (err) {
+            flashError?.(extractErrorMessage(err, "Could not load templates"));
+        } finally {
+            setTplLoading(false);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tplFilter]);
+
+    useEffect(() => {
+        loadTemplates();
+    }, [loadTemplates]);
+
+    const reviewTemplate = async (tpl, action, note = "") => {
+        setBusyId(tpl.id);
+        try {
+            await api.post(
+                `/api/v1/admin/business-templates/${tpl.id}/${action}`,
+                action === "reject" ? { note } : {}
+            );
+            flashSuccess?.(`Template "${tpl.key}" ${action}ed`);
+            await loadTemplates();
+        } catch (err) {
+            flashError?.(extractErrorMessage(err, "Template action failed"));
+        } finally {
+            setBusyId(null);
+        }
+    };
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -195,6 +238,116 @@ export default function BusinessRequestsAdmin({
                 </button>
             </div>
 
+            <div className="sync-docs-tabs" style={{ marginBottom: 14 }} role="tablist">
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={adminSubTab === "accounts"}
+                    className={`sync-docs-pill${adminSubTab === "accounts" ? " is-active" : ""}`}
+                    onClick={() => setAdminSubTab("accounts")}
+                >
+                    <Building2 size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />
+                    Business Accounts ({counts.pending})
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={adminSubTab === "templates"}
+                    className={`sync-docs-pill${adminSubTab === "templates" ? " is-active" : ""}`}
+                    onClick={() => setAdminSubTab("templates")}
+                >
+                    <LayoutTemplate size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />
+                    Templates ({tplCounts.pending})
+                </button>
+            </div>
+
+            {adminSubTab === "templates" ? (
+                <div>
+                    <div className="sync-bizadm-filters" role="tablist">
+                        {FILTERS.map(f => {
+                            const Icon = f.icon;
+                            return (
+                                <button
+                                    key={f.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={tplFilter === f.id}
+                                    className={`sync-bizadm-filter ${tplFilter === f.id ? "active" : ""} is-${f.id}`}
+                                    onClick={() => setTplFilter(f.id)}
+                                >
+                                    <Icon size={15} />
+                                    <span>{f.label}</span>
+                                    <b>{tplCounts[f.id] ?? 0}</b>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    {tplLoading && tplRows.length === 0 ? (
+                        <div className="sync-biz-loading">
+                            <Loader2 size={20} className="spin" />
+                            <span>Loading templates…</span>
+                        </div>
+                    ) : tplRows.length === 0 ? (
+                        <div className="sync-empty-hint sync-bizadm-empty">
+                            <LayoutTemplate size={24} />
+                            <span>No {tplFilter} templates.</span>
+                        </div>
+                    ) : (
+                        <div className="sync-bizadm-list">
+                            {tplRows.map(t => (
+                                <article key={t.id} className="sync-bizadm-card">
+                                    <div className="sync-tpl-head">
+                                        <div>
+                                            <code>{t.key}</code>
+                                            <span className="sync-tpl-kind">{t.kind.toUpperCase()}</span>
+                                            <span className="sync-tpl-sender">
+                                                {t.senderName} (@{t.ownerUsername})
+                                            </span>
+                                        </div>
+                                        <span className={`sync-bizadm-pill is-${t.status}`}>
+                                            {t.status}
+                                        </span>
+                                    </div>
+                                    {t.title && <strong className="sync-tpl-title">{t.title}</strong>}
+                                    <p className="sync-bizadm-desc">{t.body}</p>
+                                    {t.variables?.length > 0 && (
+                                        <div className="sync-tpl-varchips">
+                                            {t.variables.map(v => (
+                                                <span key={v} className="sync-tpl-chip">
+                                                    {`{{${v}}}`}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {t.status === "pending" && (
+                                        <div className="sync-bizadm-actions">
+                                            <button
+                                                type="button"
+                                                className="sync-btn primary sm"
+                                                disabled={busyId === t.id}
+                                                onClick={() => reviewTemplate(t, "approve")}
+                                            >
+                                                <CheckCircle2 size={15} />
+                                                <span>Approve</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="sync-btn secondary sm"
+                                                disabled={busyId === t.id}
+                                                onClick={() => reviewTemplate(t, "reject", "Does not meet template policy")}
+                                            >
+                                                <XCircle size={15} />
+                                                <span>Reject</span>
+                                            </button>
+                                        </div>
+                                    )}
+                                </article>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            ) : (
+            <>
             <div className="sync-bizadm-filters" role="tablist">
                 {FILTERS.map(f => {
                     const Icon = f.icon;
@@ -414,6 +567,9 @@ export default function BusinessRequestsAdmin({
                         Next
                     </button>
                 </div>
+            )}
+
+            </>
             )}
 
             {confirm && (

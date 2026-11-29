@@ -1,7 +1,7 @@
 import webpush from "web-push";
 import admin from "firebase-admin";
 import nodemailer from "nodemailer";
-import { Conversation, Message, PushSubscription, User } from "./models.js";
+import { BusinessDeliveryLog, Conversation, Message, PushSubscription, SenderTemplate, User } from "./models.js";
 import {
     DEFAULT_OTP_TEMPLATE,
     OTP_SECURITY_FOOTER,
@@ -40,7 +40,7 @@ export const findSyncRecipient = async to => {
     return null;
 };
 
-export const buildMessageContent = (sender, body, recipient) => {
+export const buildMessageContent = async (sender, body, recipient) => {
     const isOtp = body.kind === "otp";
     const ttlSeconds = isOtp
         ? Math.min(Math.max(Number(body.ttlSeconds) || 300, 60), 900)
@@ -48,17 +48,37 @@ export const buildMessageContent = (sender, body, recipient) => {
     const firstName =
         String(recipient?.fullName || "").trim().split(/\s+/)[0] || "there";
 
+    // কাস্টম অনুমোদিত টেমপ্লেট দেওয়া থাকলে সেটা লোড করা
+    let customTpl = null;
+    const tplKey = String(body.template || "").trim().toLowerCase();
+    if (tplKey && tplKey !== "default_otp" && tplKey !== "default_notice") {
+        customTpl = await SenderTemplate.findOne({
+            sender: sender._id,
+            key: tplKey,
+            kind: isOtp ? "otp" : "notification",
+            status: "approved"
+        }).lean();
+        if (!customTpl) {
+            const err = new Error(`Template '${tplKey}' not found or not approved yet`);
+            err.status = 400;
+            throw err;
+        }
+    }
+
     if (isOtp) {
         const minutes = Math.ceil(ttlSeconds / 60);
-        const text = renderTemplate(DEFAULT_OTP_TEMPLATE, {
+        const tplBody = customTpl?.body || DEFAULT_OTP_TEMPLATE;
+        const text = renderTemplate(tplBody, {
             code: body.code,
             business: sender.name,
             minutes,
-            name: firstName
+            name: firstName,
+            vars: body.vars || {}
         });
         return {
             kind: "otp",
-            title: `${sender.name} Verification Code`,
+            templateKey: customTpl ? customTpl.key : "default_otp",
+            title: cleanPlainText(customTpl?.title || `${sender.name} Verification Code`, 80),
             text,
             code: String(body.code),
             tag: "OTP",
@@ -66,17 +86,62 @@ export const buildMessageContent = (sender, body, recipient) => {
         };
     }
 
-    const title = cleanPlainText(body.title || sender.name, 80);
-    const text = cleanPlainText(body.text || body.vars?.message || "", 500);
+    const renderedText = customTpl
+        ? renderTemplate(customTpl.body, {
+              business: sender.name,
+              name: firstName,
+              vars: body.vars || {}
+          })
+        : cleanPlainText(body.text || body.vars?.message || "", 500);
+    const title = cleanPlainText(body.title || customTpl?.title || sender.name, 80);
     const tag = cleanPlainText(body.tag || "Update", 30) || "Update";
     return {
         kind: "business",
+        templateKey: customTpl ? customTpl.key : "",
         title,
-        text,
+        text: renderedText,
         code: undefined,
         tag,
         expiresAt: undefined
     };
+};
+
+const maskTarget = raw => {
+    const s = String(raw || "").trim();
+    if (!s) return "Unknown";
+    if (s.includes("@")) {
+        const [local, domain] = s.split("@");
+        return `${local.slice(0, 2)}***@${domain}`;
+    }
+    if (/^\+?\d{6,}$/.test(s)) return `******${s.slice(-4)}`;
+    return `${s.slice(0, 2)}***`;
+};
+
+export const writeDeliveryLog = async ({
+    sender,
+    requestId,
+    content,
+    rawRecipient,
+    channel,
+    status
+}) => {
+    try {
+        await BusinessDeliveryLog.create({
+            owner: sender.owner?._id || sender.owner,
+            sender: sender._id,
+            senderName: sender.name || "",
+            requestId,
+            kind: content.kind === "otp" ? "otp" : "business",
+            templateKey: content.templateKey || "",
+            maskedRecipient: maskTarget(rawRecipient),
+            channel,
+            status,
+            title: content.kind === "otp" ? "Verification Code" : String(content.title || "").slice(0, 90),
+            expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
+        });
+    } catch (err) {
+        console.error("[Vercel DeliveryLog]", err?.message || err);
+    }
 };
 
 // MongoDB-তে সরাসরি oneWay DM ও Message লেখা (Render ঘুমন্ত থাকলেও সাথে সাথে সেভ হয়)

@@ -29,6 +29,8 @@ import VerifiedBadge from "../components/VerifiedBadge.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import BusinessSendersPanel from "../components/BusinessSendersPanel.jsx";
 import BusinessDocsPanel from "../components/BusinessDocsPanel.jsx";
+import BusinessTemplatesPanel from "../components/BusinessTemplatesPanel.jsx";
+import BusinessLogsPanel from "../components/BusinessLogsPanel.jsx";
 import { api, extractErrorMessage } from "../services/api.js";
 import { uploadMediaToCloudinary } from "../services/media.js";
 import { makeAvatarFile } from "../utils/image.js";
@@ -614,36 +616,9 @@ export default function BusinessPage() {
 
                                 <BusinessDocsPanel />
 
-                                <section className="sync-biz-card">
-                                    <div className="sync-biz-card-head">
-                                        <span className="sync-biz-card-icon">
-                                            <Zap size={20} />
-                                        </span>
-                                        <div>
-                                            <h3>Coming next</h3>
-                                            <p>These arrive in the next updates. Nothing for you to set up yet.</p>
-                                        </div>
-                                    </div>
-                                    <div className="sync-biz-roadmap">
-                                        {ROADMAP.map(item => {
-                                            const Icon = item.icon;
-                                            return (
-                                                <div className="sync-biz-tile" key={item.title}>
-                                                    <span className="sync-biz-tile-icon">
-                                                        <Icon size={18} />
-                                                    </span>
-                                                    <div>
-                                                        <strong>{item.title}</strong>
-                                                        <small>{item.text}</small>
-                                                    </div>
-                                                    <span className="sync-biz-soon">
-                                                        <Lock size={11} /> Soon
-                                                    </span>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </section>
+                                <BusinessTemplatesPanel />
+
+                                <BusinessLogsPanel />
                             </>
                         )}
 

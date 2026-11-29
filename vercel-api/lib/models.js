@@ -110,3 +110,36 @@ export const PushSubscription = getModel(
     "pushsubscriptions"
 );
 export const RateCounter = getModel("RateCounter", rateCounterSchema, "ratecounters");
+
+const senderTemplateSchema = new Schema(
+    {
+        owner: { type: Schema.Types.ObjectId, ref: "User" },
+        sender: { type: Schema.Types.ObjectId, ref: "BusinessSender" },
+        key: String,
+        kind: String,
+        title: String,
+        body: String,
+        status: String
+    },
+    { timestamps: true, strict: false }
+);
+
+const deliveryLogSchema = new Schema(
+    {
+        owner: { type: Schema.Types.ObjectId, ref: "User" },
+        sender: { type: Schema.Types.ObjectId, ref: "BusinessSender" },
+        senderName: String,
+        requestId: String,
+        kind: String,
+        templateKey: String,
+        maskedRecipient: String,
+        channel: String,
+        status: String,
+        title: String,
+        expiresAt: Date
+    },
+    { timestamps: true, strict: false }
+);
+
+export const SenderTemplate = getModel("SenderTemplate", senderTemplateSchema, "sendertemplates");
+export const BusinessDeliveryLog = getModel("BusinessDeliveryLog", deliveryLogSchema, "businessdeliverylogs");

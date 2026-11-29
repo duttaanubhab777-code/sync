@@ -12,6 +12,13 @@ import {
     cancelMyBusinessRequest
 } from "../controllers/business.controller.js";
 import {
+    listMyTemplates,
+    createMyTemplate,
+    updateMyTemplate,
+    deleteMyTemplate,
+    listMyDeliveryLogs
+} from "../controllers/businessTemplate.controller.js";
+import {
     listMySenders,
     createMySender,
     updateMySender,
@@ -36,5 +43,14 @@ router.patch("/senders/:id", validate(updateSenderSchema), updateMySender);
 router.get("/senders/:id/key", revealMySenderKey);
 router.post("/senders/:id/rotate-key", rotateMySenderKey);
 router.delete("/senders/:id", revokeMySender);
+
+// Custom Message Templates (Admin-approved)
+router.get("/templates", listMyTemplates);
+router.post("/templates", createMyTemplate);
+router.patch("/templates/:id", updateMyTemplate);
+router.delete("/templates/:id", deleteMyTemplate);
+
+// Delivery Logs (নতুন লগ + পুরোনো হিস্টরি একসাথে)
+router.get("/logs", listMyDeliveryLogs);
 
 export default router;

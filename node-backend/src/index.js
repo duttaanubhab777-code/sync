@@ -8,6 +8,8 @@ import { initSocket } from "./socket/index.js";
 import "./models/user.model.js";
 import "./models/business-request.model.js";
 import "./models/business-sender.model.js";
+import "./models/sender-template.model.js";
+import "./models/business-delivery-log.model.js";
 import "./models/conversation.model.js";
 import "./models/message.model.js";
 import "./models/story.model.js";

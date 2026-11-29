@@ -27,7 +27,10 @@ import {
     approveBusinessRequest,
     rejectBusinessRequest,
     suspendBusiness,
-    restoreBusiness
+    restoreBusiness,
+    listBusinessTemplates,
+    approveBusinessTemplate,
+    rejectBusinessTemplate
 } from "../controllers/businessAdmin.controller.js";
 import { createNotice, listNotices, deleteNotice } from "../controllers/notice.controller.js";
 import {
@@ -70,6 +73,9 @@ router.post(
 );
 router.post("/business/:userId/suspend", suspendBusiness);
 router.post("/business/:userId/restore", restoreBusiness);
+router.get("/business-templates", listBusinessTemplates);
+router.post("/business-templates/:id/approve", approveBusinessTemplate);
+router.post("/business-templates/:id/reject", validate(rejectBusinessSchema), rejectBusinessTemplate);
 
 router.get("/media", listMedia);
 router.delete("/media/chat/:id", removeChatMedia);

@@ -1,5 +1,6 @@
 import { BusinessRequest } from "../models/business-request.model.js";
 import { BusinessSender } from "../models/business-sender.model.js";
+import { SenderTemplate } from "../models/sender-template.model.js";
 import { createSender } from "../services/sender.service.js";
 import { User } from "../models/user.model.js";
 import { ApiError } from "../utils/ApiError.js";
@@ -332,5 +333,97 @@ export const restoreBusiness = asyncHandler(async (req, res) => {
             { user: publicUser(updatedUser) },
             "Business account restored"
         )
+    );
+});
+
+
+const TPL_VAR_RE = /\{\{\s*([a-zA-Z][a-zA-Z0-9_.]{0,29})\s*\}\}/g;
+
+// GET /api/v1/admin/business-templates?status=pending|approved|rejected
+export const listBusinessTemplates = asyncHandler(async (req, res) => {
+    const rawStatus = String(req.query.status || "pending").toLowerCase();
+    const status = VALID_STATUSES.has(rawStatus) ? rawStatus : "pending";
+
+    const [rows, pending, approved, rejected] = await Promise.all([
+        SenderTemplate.find({ status })
+            .populate("sender", "name domain")
+            .populate("owner", "username fullName businessName avatar")
+            .populate("reviewedBy", "username")
+            .sort({ updatedAt: status === "pending" ? 1 : -1 })
+            .limit(50)
+            .lean(),
+        SenderTemplate.countDocuments({ status: "pending" }),
+        SenderTemplate.countDocuments({ status: "approved" }),
+        SenderTemplate.countDocuments({ status: "rejected" })
+    ]);
+
+    const templates = rows.map(t => ({
+        id: String(t._id),
+        key: t.key,
+        kind: t.kind,
+        title: t.title || "",
+        body: t.body,
+        variables: [...new Set([...String(t.body || "").matchAll(TPL_VAR_RE)].map(m => m[1]))],
+        status: t.status,
+        note: t.note || "",
+        version: t.version || 1,
+        senderName: t.sender?.name || "Sender",
+        senderDomain: t.sender?.domain || "",
+        ownerUsername: t.owner?.username || "",
+        ownerBusiness: t.owner?.businessName || t.owner?.fullName || "",
+        ownerAvatar: t.owner?.avatar || "",
+        reviewedBy: t.reviewedBy?.username || null,
+        reviewedAt: t.reviewedAt || null,
+        updatedAt: t.updatedAt
+    }));
+
+    res.status(200).json(
+        new ApiResponse(200, {
+            templates,
+            counts: { pending, approved, rejected }
+        })
+    );
+});
+
+// POST /api/v1/admin/business-templates/:id/approve
+export const approveBusinessTemplate = asyncHandler(async (req, res) => {
+    const id = assertObjectId(req.params.id, "template id");
+    const doc = await SenderTemplate.findOneAndUpdate(
+        { _id: id, status: "pending" },
+        {
+            $set: {
+                status: "approved",
+                note: "",
+                reviewedBy: req.user._id,
+                reviewedAt: new Date()
+            }
+        },
+        { returnDocument: "after" }
+    );
+    if (!doc) throw new ApiError(404, "Template not found or already reviewed");
+    res.status(200).json(
+        new ApiResponse(200, { id: String(doc._id), status: "approved" }, "Template approved")
+    );
+});
+
+// POST /api/v1/admin/business-templates/:id/reject
+export const rejectBusinessTemplate = asyncHandler(async (req, res) => {
+    const id = assertObjectId(req.params.id, "template id");
+    const note = String(req.body?.note || "").trim().slice(0, 300);
+    const doc = await SenderTemplate.findOneAndUpdate(
+        { _id: id, status: "pending" },
+        {
+            $set: {
+                status: "rejected",
+                note,
+                reviewedBy: req.user._id,
+                reviewedAt: new Date()
+            }
+        },
+        { returnDocument: "after" }
+    );
+    if (!doc) throw new ApiError(404, "Template not found or already reviewed");
+    res.status(200).json(
+        new ApiResponse(200, { id: String(doc._id), status: "rejected", note }, "Template rejected")
     );
 });
