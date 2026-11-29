@@ -13,7 +13,11 @@ import {
 const CODE_RE = /^[A-Za-z0-9]{4,10}$/;
 
 const validateBody = raw => {
-    const body = raw && typeof raw === "object" ? raw : {};
+    let parsed = raw;
+    if (typeof parsed === "string") {
+        try { parsed = JSON.parse(parsed); } catch { parsed = {}; }
+    }
+    const body = parsed && typeof parsed === "object" ? parsed : {};
     const to = body.to && typeof body.to === "object" ? body.to : null;
     if (!to || (!to.email && !to.phone && !to.username)) {
         throw httpError(400, "'to' must include email, phone, or username");

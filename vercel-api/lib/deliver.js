@@ -139,6 +139,7 @@ export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgI
         {
             $set: {
                 oneWay: true,
+                updatedAt: msg.createdAt || new Date(),
                 lastMessage: {
                     messageId: msg._id,
                     text: preview,

@@ -12,7 +12,11 @@ export default async function handler(req, res) {
         const sender = await authenticateSender(req);
         await enforceCheckLimits(sender);
 
-        const body = req.body && typeof req.body === "object" ? req.body : {};
+        let rawBody = req.body;
+        if (typeof rawBody === "string") {
+            try { rawBody = JSON.parse(rawBody); } catch { rawBody = {}; }
+        }
+        const body = rawBody && typeof rawBody === "object" ? rawBody : {};
         const target = body.to && typeof body.to === "object" ? body.to : body;
         const email = target.email ? String(target.email).trim() : "";
         const phone = target.phone ? String(target.phone).trim() : "";
