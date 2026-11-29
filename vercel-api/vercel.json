@@ -1,0 +1,9 @@
+{
+  "regions": ["bom1"],
+  "functions": {
+    "api/**/*.js": {
+      "maxDuration": 15,
+      "memory": 512
+    }
+  }
+}

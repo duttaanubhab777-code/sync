@@ -1,0 +1,112 @@
+import mongoose, { Schema } from "mongoose";
+
+// Render-এর node-backend-এর সাথে হুবহু একই কালেকশন ও ফিল্ড নাম (Vercel-এর জন্য হালকা সংজ্ঞা)
+const getModel = (name, schema, collection) =>
+    mongoose.models[name] || mongoose.model(name, schema, collection);
+
+const userSchema = new Schema(
+    {
+        username: String,
+        fullName: String,
+        email: String,
+        phoneNumber: String,
+        avatar: String,
+        isBlocked: Boolean,
+        isOfficial: Boolean,
+        accountType: String,
+        businessStatus: String,
+        businessName: String,
+        blockedUser: [{ type: Schema.Types.ObjectId, ref: "User" }]
+    },
+    { timestamps: true, strict: false }
+);
+
+const senderSchema = new Schema(
+    {
+        owner: { type: Schema.Types.ObjectId, ref: "User" },
+        identityUser: { type: Schema.Types.ObjectId, ref: "User" },
+        name: String,
+        domain: String,
+        keyPrefix: String,
+        keyHash: String,
+        status: String,
+        emailFallback: Boolean,
+        dailyQuota: Number,
+        lastUsedAt: Date
+    },
+    { timestamps: true, strict: false }
+);
+
+const conversationSchema = new Schema(
+    {
+        type: { type: String, default: "direct" },
+        members: [{ type: Schema.Types.ObjectId, ref: "User" }],
+        pairKey: String,
+        createdBy: { type: Schema.Types.ObjectId, ref: "User" },
+        oneWay: { type: Boolean, default: false },
+        mutedBy: [{ type: Schema.Types.ObjectId, ref: "User" }],
+        lastMessage: {
+            messageId: Schema.Types.ObjectId,
+            text: String,
+            type: String,
+            sender: Schema.Types.ObjectId,
+            createdAt: Date
+        },
+        unread: { type: Map, of: Number, default: {} }
+    },
+    { timestamps: true, strict: false }
+);
+
+const messageSchema = new Schema(
+    {
+        conversationId: { type: Schema.Types.ObjectId, ref: "Conversation", required: true },
+        sender: { type: Schema.Types.ObjectId, ref: "User", required: true },
+        clientMsgId: { type: String, required: true },
+        type: { type: String, default: "text" },
+        text: { type: String, default: "" },
+        card: {
+            kind: String,
+            title: String,
+            body: String,
+            tag: String,
+            senderName: String,
+            senderAvatar: String,
+            code: String,
+            expiresAt: Date,
+            redacted: { type: Boolean, default: false }
+        },
+        status: { type: String, default: "sent" },
+        deletedForEveryone: { type: Boolean, default: false }
+    },
+    { timestamps: true, strict: false }
+);
+
+const pushSubSchema = new Schema(
+    {
+        user: { type: Schema.Types.ObjectId, ref: "User" },
+        kind: String,
+        fcmToken: String,
+        endpoint: String,
+        keys: { p256dh: String, auth: String }
+    },
+    { timestamps: true, strict: false }
+);
+
+// Vercel stateless তাই MongoDB TTL কালেকশন দিয়ে atomic rate limit গোনা হয়
+const rateCounterSchema = new Schema({
+    key: { type: String, required: true, unique: true },
+    count: { type: Number, default: 0 },
+    expiresAt: { type: Date, required: true }
+});
+rateCounterSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+export const User = getModel("User", userSchema, "users");
+export const BusinessSender = getModel("BusinessSender", senderSchema, "businesssenders");
+export const Conversation = getModel("Conversation", conversationSchema, "conversations");
+export const Message = getModel("Message", messageSchema, "messages");
+export const PushSubscription = getModel(
+    "PushSubscription",
+    pushSubSchema,
+    "pushsubscriptions"
+);
+export const RateCounter = getModel("RateCounter", rateCounterSchema, "ratecounters");

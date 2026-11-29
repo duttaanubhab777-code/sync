@@ -25,6 +25,7 @@ export const serializeConversation = (conv, meId) => {
         groupIcon: o.groupIcon || "",
         groupDescription: o.groupDescription || "",
         isOfficial: Boolean(o.isOfficial),
+        oneWay: Boolean(o.oneWay),
         systemKey: o.systemKey || null,
         admins: (o.admins || []).map(String),
         createdBy: o.createdBy ? String(o.createdBy) : null,

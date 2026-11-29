@@ -314,7 +314,9 @@ export default function BusinessSendersPanel({ user }) {
 
     const [formModal, setFormModal] = useState(null); // null | { mode: "create" } | { mode: "edit", sender }
     const [revealedKey, setRevealedKey] = useState(null); // { senderName, apiKey }
-    const [confirm, setConfirm] = useState(null); // { kind: "rotate" | "revoke", sender }
+    const [sessionKeys, setSessionKeys] = useState({}); // { [senderId]: fullApiKey } — শুধু এই সেশনে তৈরি/rotate করা key
+    const [copiedId, setCopiedId] = useState(null);
+    const [confirm, setConfirm] = useState(null); // { kind: "rotate" | "copyRotate" | "revoke", sender }
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -364,6 +366,9 @@ export default function BusinessSendersPanel({ user }) {
                 if (sender) setSenders(prev => [sender, ...prev]);
                 setFormModal(null);
                 if (apiKey) {
+                    if (sender?.id) {
+                        setSessionKeys(prev => ({ ...prev, [sender.id]: apiKey }));
+                    }
                     setRevealedKey({
                         senderName: sender?.name || payload.name,
                         apiKey
@@ -409,7 +414,7 @@ export default function BusinessSendersPanel({ user }) {
         setBusyId(sender.id);
         setError("");
         try {
-            if (kind === "rotate") {
+            if (kind === "rotate" || kind === "copyRotate") {
                 const res = await api.post(
                     `/api/v1/business/senders/${sender.id}/rotate-key`
                 );
@@ -421,6 +426,17 @@ export default function BusinessSendersPanel({ user }) {
                 }
                 setConfirm(null);
                 if (apiKey) {
+                    setSessionKeys(prev => ({ ...prev, [sender.id]: apiKey }));
+                    if (kind === "copyRotate") {
+                        try {
+                            await navigator.clipboard.writeText(apiKey);
+                            setCopiedId(sender.id);
+                            setTimeout(() => setCopiedId(c => (c === sender.id ? null : c)), 2200);
+                            flash(`New API key for ${sender.name} copied to clipboard`);
+                        } catch {
+                            // clipboard বন্ধ থাকলে modal থেকেই কপি করা যাবে
+                        }
+                    }
                     setRevealedKey({ senderName: sender.name, apiKey });
                 }
             } else if (kind === "revoke") {
@@ -435,6 +451,23 @@ export default function BusinessSendersPanel({ user }) {
         } finally {
             setBusyId(null);
         }
+    };
+
+    const copySenderKey = async sender => {
+        const fullKey = sessionKeys[sender.id];
+        if (fullKey) {
+            try {
+                await navigator.clipboard.writeText(fullKey);
+                setCopiedId(sender.id);
+                setTimeout(() => setCopiedId(c => (c === sender.id ? null : c)), 2200);
+                flash(`API key for ${sender.name} copied`);
+            } catch {
+                setRevealedKey({ senderName: sender.name, apiKey: fullKey });
+            }
+            return;
+        }
+        // নিরাপত্তার জন্য DB-তে শুধু hash থাকে; অটো-তৈরি বা পুরনো key কপি করতে নতুন key তৈরি করে কপি করা
+        setConfirm({ kind: "copyRotate", sender });
     };
 
     const canCreate = senders.length < limit;
@@ -578,10 +611,34 @@ export default function BusinessSendersPanel({ user }) {
                                 </div>
 
                                 <div className="sync-sender-keybar">
-                                    <span className="sync-sender-prefix">
-                                        <KeyRound size={13} />
-                                        <code>{s.keyPrefix}_••••••••••••••••</code>
-                                    </span>
+                                    <div className="sync-sender-keybar-top">
+                                        <span className="sync-sender-prefix">
+                                            <KeyRound size={13} />
+                                            <code>{s.keyPrefix}_••••••••••••••••</code>
+                                        </span>
+                                        <button
+                                            type="button"
+                                            className={`sync-sender-copy-btn${
+                                                copiedId === s.id ? " is-copied" : ""
+                                            }`}
+                                            disabled={busy}
+                                            onClick={() => copySenderKey(s)}
+                                            title={
+                                                sessionKeys[s.id]
+                                                    ? "Copy full API key"
+                                                    : "Generate & copy a fresh API key"
+                                            }
+                                        >
+                                            {copiedId === s.id ? (
+                                                <Check size={13} />
+                                            ) : (
+                                                <Copy size={13} />
+                                            )}
+                                            <span>
+                                                {copiedId === s.id ? "Copied" : "Copy key"}
+                                            </span>
+                                        </button>
+                                    </div>
                                     <small>
                                         Quota: {s.dailyQuota}/day · Last used:{" "}
                                         {fmtDate(s.lastUsedAt)}
@@ -662,20 +719,34 @@ export default function BusinessSendersPanel({ user }) {
 
             {confirm && (
                 <ConfirmDialog
-                    icon={confirm.kind === "rotate" ? RotateCw : Trash2}
-                    tone="danger"
+                    icon={
+                        confirm.kind === "copyRotate"
+                            ? Copy
+                            : confirm.kind === "rotate"
+                              ? RotateCw
+                              : Trash2
+                    }
+                    tone={confirm.kind === "copyRotate" ? "primary" : "danger"}
                     title={
-                        confirm.kind === "rotate"
-                            ? `Rotate API key for ${confirm.sender.name}?`
-                            : `Revoke ${confirm.sender.name}?`
+                        confirm.kind === "copyRotate"
+                            ? `Generate & copy key for ${confirm.sender.name}?`
+                            : confirm.kind === "rotate"
+                              ? `Rotate API key for ${confirm.sender.name}?`
+                              : `Revoke ${confirm.sender.name}?`
                     }
                     message={
-                        confirm.kind === "rotate"
-                            ? "The current key stops working right away and a new key will be shown once."
-                            : "The API key is disabled permanently. Existing chat history for users stays safe."
+                        confirm.kind === "copyRotate"
+                            ? "For security, Sync only stores a hash of your key. This will generate a fresh API key, copy it to your clipboard, and disable any previous key."
+                            : confirm.kind === "rotate"
+                              ? "The current key stops working right away and a new key will be shown once."
+                              : "The API key is disabled permanently. Existing chat history for users stays safe."
                     }
                     confirmLabel={
-                        confirm.kind === "rotate" ? "Rotate key" : "Revoke sender"
+                        confirm.kind === "copyRotate"
+                            ? "Generate & Copy"
+                            : confirm.kind === "rotate"
+                              ? "Rotate key"
+                              : "Revoke sender"
                     }
                     busy={busyId === confirm.sender.id}
                     onConfirm={runConfirm}

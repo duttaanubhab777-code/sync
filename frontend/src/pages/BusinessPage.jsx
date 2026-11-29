@@ -28,6 +28,7 @@ import Avatar from "../components/Avatar.jsx";
 import VerifiedBadge from "../components/VerifiedBadge.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import BusinessSendersPanel from "../components/BusinessSendersPanel.jsx";
+import BusinessDocsPanel from "../components/BusinessDocsPanel.jsx";
 import { api, extractErrorMessage } from "../services/api.js";
 import { uploadMediaToCloudinary } from "../services/media.js";
 import { makeAvatarFile } from "../utils/image.js";
@@ -610,6 +611,8 @@ export default function BusinessPage() {
                                 </section>
 
                                 <BusinessSendersPanel user={user} />
+
+                                <BusinessDocsPanel />
 
                                 <section className="sync-biz-card">
                                     <div className="sync-biz-card-head">

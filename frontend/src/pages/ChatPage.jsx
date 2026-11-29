@@ -33,6 +33,8 @@ import ContactCard from "../components/chat/ContactCard.jsx";
 import DocumentCard from "../components/chat/DocumentCard.jsx";
 import WelcomeCard from "../components/chat/WelcomeCard.jsx";
 import BroadcastCard from "../components/chat/BroadcastCard.jsx";
+import BusinessCard from "../components/chat/BusinessCard.jsx";
+import OtpCard from "../components/chat/OtpCard.jsx";
 import PollCard from "../components/chat/PollCard.jsx";
 import CreatePollModal from "../components/chat/CreatePollModal.jsx";
 import ForwardModal from "../components/chat/ForwardModal.jsx";
@@ -496,6 +498,18 @@ const MessageRow = React.memo(function MessageRow({
                         <BroadcastCard
                             card={msg.card}
                         />
+                    ) : !msg.deletedForEveryone &&
+                      msg.card?.kind === "otp" ? (
+                        <OtpCard
+                            card={msg.card}
+                            sender={msg.sender}
+                        />
+                    ) : !msg.deletedForEveryone &&
+                      msg.card?.kind === "business" ? (
+                        <BusinessCard
+                            card={msg.card}
+                            sender={msg.sender}
+                        />
                     ) : (
                         (msg.text ||
                             msg.deletedForEveryone) && (
@@ -854,8 +868,8 @@ export default function ChatPage() {
         const isOfficialAccount = Boolean(p.isOfficial);
         const isBusinessAccount =
             !isOfficialAccount &&
-            p.accountType === "business" &&
-            p.businessStatus === "approved";
+            (p.accountType === "sender" ||
+                (p.accountType === "business" && p.businessStatus === "approved"));
         const pId = String(p._id || "");
         const isOnline = isOfficialAccount
             ? false
@@ -895,8 +909,9 @@ export default function ChatPage() {
         };
     };
 
-    const canSendInActive = useMemo(() => {
-        if (!activeConversation) return false;
+    const isOneWayChat = Boolean(activeConversation?.oneWay);
+    const canSendInActive = !isOneWayChat && ( useMemo(() => {
+        if (!activeConversation) return false);
         if (
             activeConversation.type === "direct" &&
             activeConversation.partner?.isOfficial
@@ -1986,6 +2001,16 @@ export default function ChatPage() {
                                         <span>
                                             Official Sync account — welcome
                                             messages &amp; updates only
+                                        </span>
+                                    </div>
+                                ) : activeConversation?.oneWay ? (
+                                    <div className="sync-official-readonly-bar">
+                                        <VerifiedBadge
+                                            variant="business"
+                                            size={16}
+                                        />
+                                        <span>
+                                            Official Business sender — replies are disabled
                                         </span>
                                     </div>
                                 ) : (

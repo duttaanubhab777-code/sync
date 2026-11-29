@@ -1,0 +1,14 @@
+{
+  "name": "sync-business-vercel-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fast serverless delivery API for Sync Business Messaging (OTP, Alerts, Recipient Check)",
+  "dependencies": {
+    "@vercel/functions": "^1.5.0",
+    "firebase-admin": "^13.4.0",
+    "mongoose": "^8.15.0",
+    "nodemailer": "^7.0.3",
+    "web-push": "^3.6.7"
+  }
+}

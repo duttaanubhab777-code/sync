@@ -31,11 +31,16 @@ const messageSchema = new Schema(
         },
         // অফিশিয়াল ওয়েলকাম ও ব্রডকাস্ট মেসেজের স্পেশাল কার্ড প্যালেট দেখানোর জন্য
         card: {
-            kind: { type: String, enum: ["welcome", "broadcast"] },
+            kind: { type: String, enum: ["welcome", "broadcast", "business", "otp"] },
             name: { type: String, trim: true, maxlength: 100 },
             title: { type: String, trim: true, maxlength: 120 },
             body: { type: String, trim: true, maxlength: 1500 },
-            tag: { type: String, trim: true, maxlength: 40 }
+            tag: { type: String, trim: true, maxlength: 40 },
+            senderName: { type: String, trim: true, maxlength: 60 },
+            senderAvatar: { type: String, trim: true, maxlength: 500 },
+            code: { type: String, trim: true, maxlength: 16 },
+            expiresAt: { type: Date },
+            redacted: { type: Boolean, default: false }
         },
         // গ্রুপ পোলের প্রশ্ন ও অপশনগুলো
         poll: {

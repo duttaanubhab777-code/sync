@@ -66,6 +66,12 @@ const conversationSchema = new Schema(
             default: false
         },
 
+        // Business Official Sender-এর একমুখী DM (true হলে শুধু createdBy/sender মেসেজ পাঠাতে পারে)
+        oneWay: {
+            type: Boolean,
+            default: false
+        },
+
         // চ্যাট লিস্টে শেষ মেসেজের প্রিভিউ দ্রুত দেখানোর জন্য
         lastMessage: {
             messageId: { type: Schema.Types.ObjectId, ref: "Message" },
@@ -198,6 +204,9 @@ conversationSchema.methods.isGroupAdmin = function (userId) {
 // onlyAdminCanMessage চালু থাকলে শুধু group admin মেসেজ পাঠাতে পারবে
 conversationSchema.methods.canSendMessage = function (userId) {
     if (!this.isMember(userId)) return false;
+    if (this.oneWay) {
+        return String(userId) === String(this.createdBy);
+    }
     if (this.type === "group" && this.onlyAdminCanMessage) {
         return this.isGroupAdmin(userId);
     }

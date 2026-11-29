@@ -23,6 +23,10 @@ import {
 } from "./services/cloudinaryCleanup.service.js";
 import { startAppUpdateWatcher } from "./services/appUpdateNotify.service.js";
 import { ensureOfficialSync } from "./services/official.service.js";
+import {
+    startBusinessWatch,
+    startOtpRedactionSweeper
+} from "./services/businessWatch.service.js";
 import { sweepOrphanedUserData } from "./services/userDeletion.service.js";
 import { User } from "./models/user.model.js";
 import { getSuperAdminEmails } from "./utils/superAdmin.js";
@@ -60,6 +64,8 @@ server.listen(port, "0.0.0.0", () => {
     await ensureOfficialSync();
     startAppUpdateWatcher();
     startMediaSweeper();
+    startBusinessWatch(io);
+    startOtpRedactionSweeper();
 })();
 
 // .env-এর SUPER_ADMIN_EMAILS তালিকার সাথে ডাটাবেস মিলিয়ে নেওয়া:
