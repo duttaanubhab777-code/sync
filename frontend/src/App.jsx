@@ -19,6 +19,7 @@ import UserLinkPage from "./pages/UserLinkPage.jsx";
 import { rememberPendingPath } from "./utils/qrLink.js";
 import UpdatePopup from "./components/UpdatePopup.jsx";
 import { createBackHandler } from "./services/backNavigation.js";
+import { applyBusinessSkin, isBusinessAccount } from "./utils/theme.js";
 
 export const isPlatformAdmin = user =>
     Boolean(
@@ -87,10 +88,21 @@ function HomeRedirect() {
 export default function App() {
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const user = useSelector(state => state.auth.user);
+    const initializing = useSelector(state => state.auth.initializing);
+    const isBusinessUser = isBusinessAccount(user);
 
     useEffect(() => {
         dispatch(initializeApp());
     }, [dispatch]);
+
+    // Business অ্যাকাউন্ট হলে পুরো অ্যাপ হলুদ থিমে; অন্য সবার UI আগের মতোই।
+    // লোড চলাকালীন (initializing) সিদ্ধান্ত নেওয়া হয় না, নইলে রিলোডে থিম ঝিলিক দেবে —
+    // তখন index.html-এর স্ক্রিপ্টের বসানো থিমই থাকে।
+    useEffect(() => {
+        if (initializing) return;
+        applyBusinessSkin(isBusinessUser);
+    }, [initializing, isBusinessUser]);
 
     // Android APK-র Back বাটন: MainActivity এই ফাংশন ডাকে।
     // পপআপ খোলা থাকলে বন্ধ, নইলে আগের পেজে; একদম হোমে থাকলে false (APK তখন অ্যাপ মিনিমাইজ করে)

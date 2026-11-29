@@ -672,6 +672,7 @@ self.addEventListener("fetch", event => {
     const isStatic =
         url.pathname.startsWith("/icons/") ||
         url.pathname === "/logo-mark.webp" ||
+        url.pathname === "/logo-mark-business.webp" ||
         url.pathname === "/Sync.png" ||
         url.pathname === "/manifest.webmanifest";
 

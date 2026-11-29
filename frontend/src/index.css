@@ -27,3 +27,5 @@
 @import "./styles/voice-hold.css";
 @import "./styles/video-trim.css";
 @import "./styles/business.css";
+/* Business অ্যাকাউন্টের হলুদ থিম — সবার শেষে (স্বয়ংক্রিয়: scripts/build-business-theme.py) */
+@import "./styles/business-theme.css";
