@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import { User } from "../models/user.model.js";
 import { BusinessSender } from "../models/business-sender.model.js";
 import { ApiError } from "../utils/ApiError.js";
-import { generateApiKey } from "../utils/apiKey.js";
+import { encryptApiKey, generateApiKey } from "../utils/apiKey.js";
 import { assertBusinessNameAllowed } from "../utils/businessName.js";
 
 // ডোমেইন নরমালাইজেশন ("https://Shop.Acme.com/path" -> "shop.acme.com")
@@ -139,6 +139,7 @@ export const createSender = async ({
             domain: cleanDomain,
             keyPrefix: prefix,
             keyHash: hash,
+            keyEncrypted: encryptApiKey(key),
             status: "active",
             emailFallback: Boolean(emailFallback)
         });

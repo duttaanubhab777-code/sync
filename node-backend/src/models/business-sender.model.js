@@ -43,6 +43,12 @@ const businessSenderSchema = new mongoose.Schema(
             required: true,
             select: false
         },
+        // ড্যাশবোর্ডে "Copy key" করার জন্য AES-256-GCM এনক্রিপ্টেড কী (কখনো plaintext নয়, auth-এ keyHash-ই চলে)
+        keyEncrypted: {
+            type: String,
+            default: "",
+            select: false
+        },
         // active = চালু, suspended = সাময়িক বন্ধ, revoked = স্থায়ীভাবে বাতিল (চ্যাট ইতিহাস বজায় থাকে)
         status: {
             type: String,

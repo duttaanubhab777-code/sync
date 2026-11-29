@@ -15,6 +15,7 @@ import {
     listMySenders,
     createMySender,
     updateMySender,
+    revealMySenderKey,
     rotateMySenderKey,
     revokeMySender
 } from "../controllers/businessSender.controller.js";
@@ -32,6 +33,7 @@ router.delete("/request", cancelMyBusinessRequest);
 router.get("/senders", listMySenders);
 router.post("/senders", validate(createSenderSchema), createMySender);
 router.patch("/senders/:id", validate(updateSenderSchema), updateMySender);
+router.get("/senders/:id/key", revealMySenderKey);
 router.post("/senders/:id/rotate-key", rotateMySenderKey);
 router.delete("/senders/:id", revokeMySender);
 

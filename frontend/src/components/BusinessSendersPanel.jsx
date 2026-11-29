@@ -454,20 +454,37 @@ export default function BusinessSendersPanel({ user }) {
     };
 
     const copySenderKey = async sender => {
-        const fullKey = sessionKeys[sender.id];
-        if (fullKey) {
+        setError("");
+        let fullKey = sessionKeys[sender.id];
+        if (!fullKey) {
+            setBusyId(sender.id);
             try {
-                await navigator.clipboard.writeText(fullKey);
-                setCopiedId(sender.id);
-                setTimeout(() => setCopiedId(c => (c === sender.id ? null : c)), 2200);
-                flash(`API key for ${sender.name} copied`);
-            } catch {
-                setRevealedKey({ senderName: sender.name, apiKey: fullKey });
+                const res = await api.get(`/api/v1/business/senders/${sender.id}/key`);
+                fullKey = res.data?.data?.apiKey || "";
+                if (fullKey) {
+                    setSessionKeys(prev => ({ ...prev, [sender.id]: fullKey }));
+                }
+            } catch (err) {
+                setError(
+                    extractErrorMessage(
+                        err,
+                        "Could not read this key. Click Rotate key once to save a copyable key."
+                    )
+                );
+                return;
+            } finally {
+                setBusyId(null);
             }
-            return;
         }
-        // নিরাপত্তার জন্য DB-তে শুধু hash থাকে; অটো-তৈরি বা পুরনো key কপি করতে নতুন key তৈরি করে কপি করা
-        setConfirm({ kind: "copyRotate", sender });
+        if (!fullKey) return;
+        try {
+            await navigator.clipboard.writeText(fullKey);
+            setCopiedId(sender.id);
+            setTimeout(() => setCopiedId(c => (c === sender.id ? null : c)), 2200);
+            flash(`API key for ${sender.name} copied (key unchanged)`);
+        } catch {
+            setRevealedKey({ senderName: sender.name, apiKey: fullKey });
+        }
     };
 
     const canCreate = senders.length < limit;
@@ -623,11 +640,7 @@ export default function BusinessSendersPanel({ user }) {
                                             }`}
                                             disabled={busy}
                                             onClick={() => copySenderKey(s)}
-                                            title={
-                                                sessionKeys[s.id]
-                                                    ? "Copy full API key"
-                                                    : "Generate & copy a fresh API key"
-                                            }
+                                            title="Copy your current API key (does not change key)"
                                         >
                                             {copiedId === s.id ? (
                                                 <Check size={13} />

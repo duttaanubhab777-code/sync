@@ -4,7 +4,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { assertObjectId } from "../utils/helpers.js";
-import { generateApiKey } from "../utils/apiKey.js";
+import { decryptApiKey, encryptApiKey, generateApiKey } from "../utils/apiKey.js";
 import { assertBusinessNameAllowed } from "../utils/businessName.js";
 import { isValidCloudinaryUrl } from "../utils/cloudinary.js";
 import {
@@ -133,6 +133,7 @@ export const rotateMySenderKey = asyncHandler(async (req, res) => {
     const { key, prefix, hash } = generateApiKey();
     sender.keyPrefix = prefix;
     sender.keyHash = hash;
+    sender.keyEncrypted = encryptApiKey(key);
     await sender.save();
     await sender.populate("identityUser", "username fullName avatar");
 
@@ -160,6 +161,7 @@ export const revokeMySender = asyncHandler(async (req, res) => {
 
     sender.status = "revoked";
     sender.keyHash = "revoked";
+    sender.keyEncrypted = "";
     await sender.save();
 
     res.status(200).json(
@@ -169,4 +171,28 @@ export const revokeMySender = asyncHandler(async (req, res) => {
             "Sender revoked and API key disabled"
         )
     );
+});
+
+// GET /api/v1/business/senders/:id/key
+// কী না বদলিয়েই মালিককে তার বর্তমান API key কপি করতে দেওয়া
+export const revealMySenderKey = asyncHandler(async (req, res) => {
+    assertApprovedBusiness(req.user);
+    const id = assertObjectId(req.params.id, "sender id");
+
+    const sender = await BusinessSender.findOne({
+        _id: id,
+        owner: req.user._id,
+        status: { $ne: "revoked" }
+    }).select("+keyEncrypted");
+    if (!sender) throw new ApiError(404, "Sender not found");
+
+    const apiKey = decryptApiKey(sender.keyEncrypted);
+    if (!apiKey) {
+        throw new ApiError(
+            404,
+            "This older key cannot be read back. Click Rotate key once to save a copyable key."
+        );
+    }
+
+    res.status(200).json(new ApiResponse(200, { apiKey }));
 });

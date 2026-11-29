@@ -1,7 +1,7 @@
 // Run with: node --test test/api-key.test.js
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateApiKey, parseApiKey, keyMatches } from "../src/utils/apiKey.js";
+import { generateApiKey, parseApiKey, keyMatches, encryptApiKey, decryptApiKey } from "../src/utils/apiKey.js";
 
 test("generateApiKey produces a valid sk_live_ key that parses and matches", () => {
     const { key, prefix, hash } = generateApiKey();
@@ -31,4 +31,13 @@ test("parseApiKey rejects invalid prefixes and short secrets", () => {
     assert.equal(parseApiKey("pk_live_12345678_abcdefghijklmnopqrstuvwxyz"), null);
     assert.equal(parseApiKey("sk_live_ZZZZZZZZ_abcdefghijklmnopqrstuvwxyz"), null);
     assert.equal(parseApiKey("sk_live_12345678_short"), null);
+});
+
+test("encryptApiKey and decryptApiKey round-trip cleanly without changing the key", () => {
+    process.env.JWT_SECRET = "test-secret-for-aes-gcm-roundtrip";
+    const { key } = generateApiKey();
+    const encrypted = encryptApiKey(key);
+    assert.notEqual(encrypted, key);
+    assert.equal(decryptApiKey(encrypted), key);
+    assert.equal(decryptApiKey("bad-blob"), null);
 });
