@@ -9,7 +9,7 @@ The Contact page uses two different Email Sender URLs for two different purposes
 | Purpose | URL |
 | --- | --- |
 | Open the Email Sender website when a visitor taps its logo or brand link | https://email-sender-wy5o.onrender.com |
-| Submit Contact form messages and ping the mail receiver | https://email-sender-vercel-receiver-ia14.vercel.app |
+| Submit Contact form messages and ping the mail receiver | https://email-sender-vercel-receiver.vercel.app |
 
 The Render URL is only the destination of the visible brand links. The Vercel URL is the serverless API receiver; it does not host the Email Sender website/dashboard.
 
@@ -39,7 +39,7 @@ The browser sends Contact form requests directly to the Vercel API. The Sync Nod
 The application default and the example Render environment value are:
 
 ~~~text
-https://email-sender-vercel-receiver-ia14.vercel.app
+https://email-sender-vercel-receiver.vercel.app
 ~~~
 
 If the Vercel receiver URL changes:
