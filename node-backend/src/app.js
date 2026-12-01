@@ -62,7 +62,7 @@ const pythonOrigin = originOf(process.env.PYTHON_SERVICE_URL);
 // Contact page ফর্ম browser থেকে সরাসরি Email Sender API-তে POST করে।
 // এই origin connect-src-তে না থাকলে browser request ব্লক করে দেয় (মেইল যায় না, অথচ ফর্মে "sent" দেখায়)।
 // Contact form POSTs directly to the Vercel serverless receiver.
-const DEFAULT_EMAIL_SENDER_URL = "https://email-sender-vercel-receiver-ia14.vercel.app";
+const DEFAULT_EMAIL_SENDER_URL = "https://email-sender-vercel-receiver.vercel.app";
 const emailSenderOrigin = originOf(
     process.env.EMAIL_SENDER_URL || DEFAULT_EMAIL_SENDER_URL
 );
