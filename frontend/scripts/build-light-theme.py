@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 STYLES = ROOT / "src" / "styles"
 OUT = STYLES / "light-theme.css"
-SKIP = {"business-theme.css", "light-theme.css", "light-tuning.css", "admin-next.css"}
+SKIP = {"business-theme.css", "light-theme.css", "light-tuning.css", "admin-next.css", "nav-next.css"}
 
 spec = importlib.util.spec_from_file_location("bt", ROOT / "scripts" / "build-business-theme.py")
 bt = importlib.util.module_from_spec(spec)
