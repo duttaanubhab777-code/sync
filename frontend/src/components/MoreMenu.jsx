@@ -9,8 +9,12 @@ import {
     Mail,
     LogOut,
     QrCode,
-    Image as ImageIcon
+    Image as ImageIcon,
+    Sun,
+    Moon,
+    Monitor
 } from "lucide-react";
+import { getThemePref, setThemePref } from "../utils/theme.js";
 import { isSoundEnabled, setSoundEnabled } from "../services/sounds.js";
 import WallpaperPicker from "./WallpaperPicker.jsx";
 import QrCodeModal from "./QrCodeModal.jsx";
@@ -27,6 +31,7 @@ export default function MoreMenu({ onSignOut, hasUpdate = false, className = "" 
     const [soundOn, setSoundOn] = useState(isSoundEnabled());
     const [showWallpaper, setShowWallpaper] = useState(false);
     const [showQr, setShowQr] = useState(false);
+    const [themePref, setThemePrefState] = useState(getThemePref());
 
     const close = useCallback(() => {
         setClosing(true);
@@ -70,6 +75,17 @@ export default function MoreMenu({ onSignOut, hasUpdate = false, className = "" 
         setSoundOn(next);
     };
 
+    const pickTheme = (pref, e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        setThemePref(pref, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+        setThemePrefState(pref);
+    };
+    const THEMES = [
+        ["light", "Light", Sun],
+        ["dark", "Dark", Moon],
+        ["system", "Auto", Monitor]
+    ];
+
     return (
         <>
             <button
@@ -96,6 +112,27 @@ export default function MoreMenu({ onSignOut, hasUpdate = false, className = "" 
                             style={{ "--mm-top": `${pos.top}px`, "--mm-right": `${pos.right}px` }}
                         >
                             <span className="sync-more-grab" aria-hidden="true" />
+
+                            <div
+                                className="sync-theme-seg"
+                                role="radiogroup"
+                                aria-label="Theme"
+                                style={{ "--i": THEMES.findIndex(t => t[0] === themePref) }}
+                            >
+                                {THEMES.map(([key, label, Icon]) => (
+                                    <button
+                                        key={key}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={themePref === key}
+                                        className={themePref === key ? "is-on" : ""}
+                                        onClick={e => pickTheme(key, e)}
+                                    >
+                                        <Icon size={15} />
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
 
                             <button type="button" role="menuitem" className="sync-more-item" onClick={toggleSound}>
                                 <span className="sync-more-ico">

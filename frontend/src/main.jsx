@@ -9,9 +9,13 @@ import "./styles/native-app.css";
 import { initViewportHeight } from "./utils/viewport.js";
 import { requestPersistentStorage } from "./services/wallpaperCache.js";
 import { hasNativeStore } from "./services/nativeMedia.js";
+import { initTheme } from "./utils/theme.js";
 
 // স্ক্রিন উচ্চতা (--app-h) সবার আগে সেট হয়, যাতে পুরনো WebView-তেও লেআউট ও স্ক্রল ঠিক থাকে
 initViewportHeight();
+
+// Light/Dark/System থিম প্রথম আঁকার আগেই বসানো
+initTheme();
 
 // Android APK (User-Agent-এ SyncApp/): টিপে ধরলে লেখা সিলেক্ট হওয়া, copy/share বার ও context menu বন্ধ।
 // শুধু ইনপুট/টেক্সটএরিয়ায় সিলেকশন চলে। এতে মেসেজ টিপে ধরার (hold) অ্যানিমেশন ঠিক থাকে।

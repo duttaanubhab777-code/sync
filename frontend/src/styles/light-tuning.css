@@ -1,0 +1,214 @@
+/* ==========================================================================
+   Sync — Light থিম (ভেরিয়েবল) + থিম সুইচ + নতুন মাইক্রো-অ্যানিমেশন
+   নিয়ম: শুধু transform/opacity অ্যানিমেট; backdrop-filter নেই → lag নেই
+   ========================================================================== */
+
+/* ---------- Light প্যালেট ---------- */
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg-0: #eef6f2;
+    --bg-1: #ffffff;
+    --bg-2: #f3f9f6;
+    --bg-3: #e5f1ea;
+    --bg-chat: #e8f3ed;
+    --line: rgba(8, 60, 40, 0.1);
+    --line-strong: rgba(8, 60, 40, 0.2);
+    --text: #0d2b21;
+    --text-2: #3f6558;
+    --text-3: #6b8a7d;
+    --mongo: #00a94a;
+    --lime: #7fc41a;
+    --leaf: #2aa968;
+    --teal: #12a37c;
+    --cyan: #0e8791;
+    --forest: #0e5a3e;
+    --grad-brand: linear-gradient(120deg, #7fc41a 0%, #00a94a 40%, #12a37c 72%, #0e8791 100%);
+    --grad-out: linear-gradient(135deg, #0fa862 0%, #0b9a85 100%);
+    --grad-soft: linear-gradient(135deg, rgba(0, 169, 74, 0.12), rgba(14, 135, 145, 0.1));
+    --on-brand: #ffffff;
+    --danger: #e0283b;
+    --seen: #0aa5c4;
+    --shadow-card: 0 10px 30px -14px rgba(8, 60, 40, 0.28);
+}
+:root[data-theme="light"][data-skin="business"] {
+    --bg-0: #faf6e8;
+    --bg-1: #ffffff;
+    --bg-2: #fbf8ee;
+    --bg-3: #f3ecd2;
+    --bg-chat: #f6f1de;
+    --line: rgba(70, 50, 0, 0.1);
+    --line-strong: rgba(70, 50, 0, 0.2);
+    --text: #2a2000;
+    --text-2: #6b5a22;
+    --text-3: #8f8049;
+    --mongo: #c99700;
+    --lime: #d9ad1a;
+    --leaf: #c99a10;
+    --teal: #b88700;
+    --cyan: #9a6f00;
+    --forest: #5c4300;
+    --grad-brand: linear-gradient(120deg, #e8c21a 0%, #c99700 50%, #a87400 100%);
+    --grad-out: linear-gradient(135deg, #c99700 0%, #a87400 100%);
+    --grad-soft: linear-gradient(135deg, rgba(201, 151, 0, 0.14), rgba(168, 116, 0, 0.1));
+    --on-brand: #ffffff;
+    --seen: #a87400;
+    --biz-gold: #c99700;
+    --biz-gold-2: #e8c21a;
+    --biz-amber: #a87400;
+    --biz-rgb: 201, 151, 0;
+    --biz-on: #ffffff;
+}
+html[data-theme="light"] body {
+    background:
+        radial-gradient(900px 600px at 6% -10%, rgba(0, 200, 100, 0.12), transparent 62%),
+        radial-gradient(1000px 700px at 104% 110%, rgba(31, 167, 176, 0.12), transparent 62%),
+        var(--bg-0);
+}
+html[data-theme="light"][data-skin="business"] body {
+    background:
+        radial-gradient(900px 600px at 6% -10%, rgba(255, 214, 10, 0.16), transparent 62%),
+        radial-gradient(1000px 700px at 104% 110%, rgba(255, 168, 0, 0.1), transparent 62%),
+        var(--bg-0);
+}
+/* সবুজ ব্র্যান্ড বাটনে সাদা লেখা, লাইটে কনট্রাস্ট ভালো */
+html[data-theme="light"] .sync-btn.primary,
+html[data-theme="light"] .sync-nav-item.active { color: #fff; }
+html[data-theme="light"] .sync-msg-row.outgoing .sync-msg-bubble { color: #fff; }
+html[data-theme="light"] ::selection { background: rgba(0, 169, 74, 0.25); color: inherit; }
+
+/* ---------- থিম পরিবর্তনের রিভিল (View Transitions: GPU, lag নেই) ---------- */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: sync-theme-reveal 0.55s var(--ease) backwards; }
+@keyframes sync-theme-reveal {
+    from { clip-path: circle(0 at var(--tx, 100%) var(--ty, 0%)); }
+    to { clip-path: circle(150% at var(--tx, 100%) var(--ty, 0%)); }
+}
+
+/* ---------- Theme switch (সেটিং মেনুতে) ---------- */
+.sync-theme-seg {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    margin: 4px 8px 8px;
+    padding: 3px;
+    border-radius: 14px;
+    background: var(--bg-3);
+    border: 1px solid var(--line);
+    isolation: isolate;
+}
+.sync-theme-seg::before {
+    content: "";
+    position: absolute;
+    top: 3px; bottom: 3px; left: 3px;
+    width: calc((100% - 6px - 4px) / 3);
+    border-radius: 11px;
+    background: var(--grad-btn);
+    box-shadow: 0 6px 16px -6px rgba(0, 237, 100, 0.55);
+    transform: translateX(calc(var(--i, 0) * (100% + 2px)));
+    transition: transform 0.38s var(--ease);
+    z-index: -1;
+    will-change: transform;
+}
+.sync-theme-seg button {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 4px;
+    border: 0; background: transparent; cursor: pointer;
+    font: inherit; font-size: 0.78rem; font-weight: 700;
+    color: var(--text-2);
+    border-radius: 11px;
+    transition: color 0.25s ease, transform 0.15s ease;
+}
+.sync-theme-seg button:active { transform: scale(0.94); }
+.sync-theme-seg button.is-on { color: var(--on-brand); }
+.sync-theme-seg svg { transition: transform 0.45s var(--ease); }
+.sync-theme-seg button.is-on svg { transform: rotate(360deg) scale(1.08); }
+
+/* ---------- নতুন স্মুথ অ্যানিমেশন (সব GPU-friendly) ---------- */
+@keyframes sync-rise {
+    from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes sync-pop {
+    0% { opacity: 0; transform: scale(0.9); }
+    60% { transform: scale(1.03); }
+    100% { opacity: 1; transform: none; }
+}
+@keyframes sync-slide-l {
+    from { opacity: 0; transform: translate3d(-14px, 0, 0); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes sync-slide-r {
+    from { opacity: 0; transform: translate3d(14px, 0, 0); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes sync-sheen {
+    from { transform: translate3d(-120%, 0, 0) skewX(-18deg); }
+    to { transform: translate3d(320%, 0, 0) skewX(-18deg); }
+}
+
+/* পেজ/কার্ড এন্ট্রি */
+.sync-profile-card,
+.sync-auth-card,
+.sync-modal-card { animation: sync-rise 0.5s var(--ease) backwards; }
+.sync-profile-card:nth-child(2) { animation-delay: 0.06s; }
+.sync-profile-card:nth-child(3) { animation-delay: 0.12s; }
+.sync-profile-card:nth-child(4) { animation-delay: 0.18s; }
+
+/* চ্যাট লিস্ট স্টেগার (প্রথম ১০টি, তারপর ইনস্ট্যান্ট → লম্বা লিস্টেও lag নেই) */
+.sync-conv-row { animation: sync-slide-l 0.42s var(--ease) backwards; transition: transform 0.18s var(--ease), background-color 0.2s ease; }
+.sync-conv-row:nth-child(1) { animation-delay: 0.02s; }
+.sync-conv-row:nth-child(2) { animation-delay: 0.05s; }
+.sync-conv-row:nth-child(3) { animation-delay: 0.08s; }
+.sync-conv-row:nth-child(4) { animation-delay: 0.11s; }
+.sync-conv-row:nth-child(5) { animation-delay: 0.14s; }
+.sync-conv-row:nth-child(6) { animation-delay: 0.17s; }
+.sync-conv-row:nth-child(7) { animation-delay: 0.2s; }
+.sync-conv-row:nth-child(8) { animation-delay: 0.23s; }
+.sync-conv-row:nth-child(9) { animation-delay: 0.26s; }
+.sync-conv-row:nth-child(10) { animation-delay: 0.29s; }
+.sync-conv-row:active { transform: scale(0.985); }
+
+/* বাটন প্রেস ও হোভার লিফট */
+.sync-btn, .sync-icon-btn, .sync-nav-item, .sync-more-btn {
+    transition: transform 0.18s var(--ease), background-color 0.2s ease, color 0.2s ease, box-shadow 0.25s ease;
+}
+.sync-btn:active, .sync-icon-btn:active, .sync-more-btn:active { transform: scale(0.93); }
+@media (hover: hover) and (pointer: fine) {
+    .sync-btn:hover { transform: translateY(-1px); }
+    .sync-nav-item:hover { transform: translateX(3px); }
+    .sync-profile-card { transition: transform 0.3s var(--ease), box-shadow 0.3s ease; }
+    .sync-profile-card:hover { transform: translateY(-2px); }
+}
+/* প্রাইমারি বাটনে হালকা শিন */
+.sync-btn.primary { position: relative; overflow: hidden; }
+.sync-btn.primary::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 38%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+    transform: translate3d(-120%, 0, 0) skewX(-18deg);
+    pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+    .sync-btn.primary:hover::after { animation: sync-sheen 0.9s var(--ease); }
+}
+
+/* মেনু আইটেম ধাপে ধাপে */
+.sync-more-panel .sync-more-item { animation: sync-slide-r 0.34s var(--ease) backwards; }
+.sync-more-panel .sync-more-item:nth-child(3) { animation-delay: 0.03s; }
+.sync-more-panel .sync-more-item:nth-child(4) { animation-delay: 0.06s; }
+.sync-more-panel .sync-more-item:nth-child(5) { animation-delay: 0.09s; }
+.sync-more-panel .sync-more-item:nth-child(6) { animation-delay: 0.12s; }
+.sync-more-panel .sync-more-item:nth-child(7) { animation-delay: 0.15s; }
+
+/* স্ক্রলবার পাতলা ও থিম-মানানসই */
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+html[data-theme="light"] .sync-more-panel,
+html[data-theme="light"] .sync-modal-card { box-shadow: 0 24px 60px -20px rgba(8, 60, 40, 0.35); }
+
+/* কম মোশন পছন্দ করলে সব অ্যানিমেশন বন্ধ */
+@media (prefers-reduced-motion: reduce) {
+    .sync-profile-card, .sync-auth-card, .sync-modal-card, .sync-conv-row,
+    .sync-more-panel .sync-more-item { animation: none !important; }
+    ::view-transition-new(root) { animation: none; }
+}

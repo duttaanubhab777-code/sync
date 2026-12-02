@@ -29,3 +29,6 @@
 @import "./styles/business.css";
 /* Business অ্যাকাউন্টের হলুদ থিম — সবার শেষে (স্বয়ংক্রিয়: scripts/build-business-theme.py) */
 @import "./styles/business-theme.css";
+/* Light থিম (স্বয়ংক্রিয়: scripts/build-light-theme.py) + ভেরিয়েবল/অ্যানিমেশন */
+@import "./styles/light-theme.css";
+@import "./styles/light-tuning.css";

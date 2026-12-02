@@ -8,6 +8,17 @@
     />
     <meta name="theme-color" content="#031512" />
     <script>
+      // Light/Dark থিম প্রথম আঁকার আগেই (ঝিলিক এড়াতে)
+      try {
+        var tp = localStorage.getItem("sync_theme");
+        var lt = tp === "light" || (tp !== "dark" && window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches);
+        if (lt) {
+          document.documentElement.setAttribute("data-theme", "light");
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", "#eef6f2");
+        }
+      } catch (e) {}
+    </script>
+    <script>
       // Business অ্যাকাউন্ট হলে প্রথম আঁকার আগেই হলুদ থিম বসে (রিলোডে সবুজ ঝিলিক এড়াতে)।
       // আসল সিদ্ধান্ত পরে App.jsx নেয় (utils/theme.js)।
       try {
@@ -20,7 +31,7 @@
         }
       } catch (e) {}
     </script>
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Sync — fast, secure messaging for chats, groups and stories." />
     <meta name="application-name" content="Sync" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
