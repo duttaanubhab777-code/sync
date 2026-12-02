@@ -643,9 +643,6 @@ html[data-theme="light"] .sync-admin-hero {
 html[data-theme="light"] .sync-admin-hero-avatar > * {
     border: 3px solid #f6fbfa;
 }
-html[data-theme="light"] .sync-admin-hero-left h1 {
-    background: linear-gradient(120deg, #063424 30%, #b9f8d6 100%);
-}
 html[data-theme="light"] .sync-clarity-chip.roles > svg {
     color: #c29200;
 }

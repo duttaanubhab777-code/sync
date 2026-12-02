@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 STYLES = ROOT / "src" / "styles"
 OUT = STYLES / "light-theme.css"
-SKIP = {"business-theme.css", "light-theme.css", "light-tuning.css"}
+SKIP = {"business-theme.css", "light-theme.css", "light-tuning.css", "admin-next.css"}
 
 spec = importlib.util.spec_from_file_location("bt", ROOT / "scripts" / "build-business-theme.py")
 bt = importlib.util.module_from_spec(spec)
@@ -117,6 +117,8 @@ def main():
         return ",\n".join(out)
 
     for r in rules:
+        if any(k.endswith("background-clip") and v.strip() == "text" for k, v in r.decls):
+            continue  # gradient টেক্সট (background-clip:text) আলাদা হাতে ঠিক করা
         if r.sel in (":root",) and not r.ctx:
             continue  # ভেরিয়েবল আলাদা হাতে লেখা (light-tuning.css)
         ds = []

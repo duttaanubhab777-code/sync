@@ -25,7 +25,7 @@ INDEX = ROOT / "src" / "index.css"
 OUT = STYLES / "business-theme.css"
 
 # business-theme.css নিজে এবং থিম-বহির্ভূত ফাইল ইনপুট থেকে বাদ
-SKIP_FILES = {"business-theme.css"}
+SKIP_FILES = {"business-theme.css", "light-theme.css", "light-tuning.css"}
 
 ATTR = 'data-skin="business"'
 

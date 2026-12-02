@@ -50,6 +50,7 @@ import VerifiedBadge from "../components/VerifiedBadge.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import WallpaperAdmin from "../components/WallpaperAdmin.jsx";
 import SyncDateTimePicker from "../components/ui/SyncDateTimePicker.jsx";
+import { AreaChart, BarChart, RingGauge, Sparkline, Delta, CountUp } from "../components/AdminCharts.jsx";
 import LoginHistoryAdmin from "../components/LoginHistoryAdmin.jsx";
 import AppVersionsAdmin from "../components/AppVersionsAdmin.jsx";
 import BusinessRequestsAdmin from "../components/BusinessRequestsAdmin.jsx";
@@ -71,6 +72,11 @@ const toLocalDatetimeInput = date => {
     )}:${pad(d.getMinutes())}`;
 };
 
+
+const greetingNow = () => {
+    const h = new Date().getHours();
+    return h < 5 ? "Working late" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 21 ? "Good evening" : "Good night";
+};
 
 const DashboardBar = ({ label, value = 0, maxValue = 0, detail }) => {
     const numericValue = Number(value) || 0;
@@ -898,6 +904,9 @@ export default function AdminPage() {
                                 </>
                             )}
                         </div>
+                        <span className="adm-greet">
+                            {greetingNow()}, {(currentUser?.fullName || currentUser?.username || "").split(" ")[0]} 👋
+                        </span>
                         <h1>
                             {isSuperAdmin
                                 ? "Super Admin Control Center"
@@ -909,6 +918,22 @@ export default function AdminPage() {
                             5s popup notices & push alerts, and moderate image &
                             video files.
                         </p>
+                    </div>
+
+                    <div className="adm-hero-kpis" aria-label="Live summary">
+                        <div className="adm-kpi">
+                            <span className="adm-live-dot" />
+                            <strong><CountUp value={stats?.users?.online} placeholder="–" /></strong>
+                            <small>Online now</small>
+                        </div>
+                        <div className="adm-kpi">
+                            <strong><CountUp value={stats?.users?.newThisWeek} placeholder="–" /></strong>
+                            <small>New this week</small>
+                        </div>
+                        <div className="adm-kpi">
+                            <strong><CountUp value={stats?.business?.pending} placeholder="–" /></strong>
+                            <small>Business pending</small>
+                        </div>
                     </div>
 
                     <div className="sync-admin-hero-actions">
@@ -1079,8 +1104,14 @@ export default function AdminPage() {
                                     Total Users
                                 </span>
                                 <strong className="sync-stat-value">
-                                    {stats?.users?.total ?? "—"}
+                                    <CountUp value={stats?.users?.total} />
                                 </strong>
+                                {stats?.trends && (
+                                    <div className="adm-stat-trend">
+                                        <Sparkline data={stats.trends.users} />
+                                        <Delta data={stats.trends.users} />
+                                    </div>
+                                )}
                                 <small className="sync-stat-sub">
                                     {stats?.users?.online ?? 0} online now · +
                                     {stats?.users?.newThisWeek ?? 0} this week
@@ -1099,7 +1130,7 @@ export default function AdminPage() {
                                     Platform Admins
                                 </span>
                                 <strong className="sync-stat-value">
-                                    {stats?.users?.admins ?? "—"}
+                                    <CountUp value={stats?.users?.admins} />
                                 </strong>
                                 <small className="sync-stat-sub">
                                     {stats?.users?.superAdmins ?? 1} Super Admin
@@ -1116,9 +1147,14 @@ export default function AdminPage() {
                                     Images & Videos
                                 </span>
                                 <strong className="sync-stat-value">
-                                    {(stats?.media?.images ?? 0) +
-                                        (stats?.media?.videos ?? 0)}
+                                    <CountUp value={(stats?.media?.images ?? 0) + (stats?.media?.videos ?? 0)} />
                                 </strong>
+                                {stats?.trends && (
+                                    <div className="adm-stat-trend">
+                                        <Sparkline data={stats.trends.media} />
+                                        <Delta data={stats.trends.media} />
+                                    </div>
+                                )}
                                 <small className="sync-stat-sub">
                                     <Camera size={13} /> {stats?.media?.images ?? 0} photos · <Video size={13} /> 
                                     {stats?.media?.videos ?? 0} videos ·{" "}
@@ -1136,7 +1172,7 @@ export default function AdminPage() {
                                     Active Notices & Push
                                 </span>
                                 <strong className="sync-stat-value">
-                                    {stats?.notices?.active ?? "—"}
+                                    <CountUp value={stats?.notices?.active} />
                                 </strong>
                                 <small className="sync-stat-sub">
                                     <Bell size={13} /> {stats?.notices?.pushDevices ?? 0} push
@@ -1153,8 +1189,14 @@ export default function AdminPage() {
                                     Groups & Direct Chats
                                 </span>
                                 <strong className="sync-stat-value">
-                                    {stats?.chats?.groups ?? "—"}
+                                    <CountUp value={stats?.chats?.groups} />
                                 </strong>
+                                {stats?.trends && (
+                                    <div className="adm-stat-trend">
+                                        <Sparkline data={stats.trends.messages} />
+                                        <Delta data={stats.trends.messages} />
+                                    </div>
+                                )}
                                 <small className="sync-stat-sub">
                                     {stats?.chats?.direct ?? 0} direct chats ·{" "}
                                     {stats?.chats?.messages ?? 0} total messages
@@ -1163,7 +1205,55 @@ export default function AdminPage() {
                             </div>
                         </div>
 
-                        
+                        {stats?.trends && (
+                            <div className="adm-trend-grid">
+                                <article className="sync-dashboard-chart-card adm-wide">
+                                    <div className="sync-dashboard-chart-heading">
+                                        <div>
+                                            <span className="sync-dashboard-eyebrow">LAST 14 DAYS</span>
+                                            <h3><TrendingUp size={18} /> Growth &amp; uploads</h3>
+                                        </div>
+                                        <div className="adm-legend">
+                                            <span><i style={{ background: "#00c878" }} />New users</span>
+                                            <span><i style={{ background: "#6d8cff" }} />Photos &amp; videos</span>
+                                        </div>
+                                    </div>
+                                    <AreaChart
+                                        days={stats.trends.days}
+                                        series={[
+                                            { label: "New users", color: "#00c878", data: stats.trends.users },
+                                            { label: "Photos & videos", color: "#6d8cff", data: stats.trends.media }
+                                        ]}
+                                    />
+                                </article>
+
+                                <article className="sync-dashboard-chart-card">
+                                    <div className="sync-dashboard-chart-heading">
+                                        <div>
+                                            <span className="sync-dashboard-eyebrow">MESSAGING</span>
+                                            <h3><MessageSquare size={18} /> Messages per day</h3>
+                                        </div>
+                                        <Delta data={stats.trends.messages} />
+                                    </div>
+                                    <BarChart days={stats.trends.days} data={stats.trends.messages} color="linear-gradient(180deg,#2ccbd6,#00c878)" />
+                                </article>
+
+                                <article className="sync-dashboard-chart-card">
+                                    <div className="sync-dashboard-chart-heading">
+                                        <div>
+                                            <span className="sync-dashboard-eyebrow">HEALTH</span>
+                                            <h3><Activity size={18} /> Community health</h3>
+                                        </div>
+                                    </div>
+                                    <div className="adm-rings">
+                                        <RingGauge value={stats?.users?.online} total={stats?.users?.total} color="#00c878" label="Online" />
+                                        <RingGauge value={stats?.users?.newThisWeek} total={stats?.users?.total} color="#6d8cff" label="New (7d)" />
+                                        <RingGauge value={stats?.users?.blocked} total={stats?.users?.total} color="#ff6b7d" label="Blocked" />
+                                    </div>
+                                </article>
+                            </div>
+                        )}
+
                         <div className="sync-dashboard-analytics">
                             <article className="sync-dashboard-chart-card sync-dashboard-audience">
                                 <div className="sync-dashboard-chart-heading">

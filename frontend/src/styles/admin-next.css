@@ -1,0 +1,274 @@
+/* ==========================================================================
+   Sync — Admin Panel NEXT  (নতুন ডিজাইন: hero, KPI, graph, tabs)
+   Dark + Light দুটোতেই; শুধু transform/opacity অ্যানিমেট → lag নেই
+   ========================================================================== */
+
+/* ---------- ভেরিয়েবল ---------- */
+.sync-admin-page {
+    --adm-surface: linear-gradient(165deg, rgba(20, 66, 54, 0.62), rgba(8, 34, 29, 0.94));
+    --adm-border: rgba(130, 255, 190, 0.11);
+    --adm-border-strong: rgba(130, 255, 190, 0.24);
+    --adm-inset: rgba(0, 0, 0, 0.26);
+    --adm-hero-bg:
+        radial-gradient(60% 120% at 100% 0%, rgba(0, 237, 100, 0.22), transparent 62%),
+        radial-gradient(50% 120% at 0% 100%, rgba(31, 167, 176, 0.2), transparent 65%),
+        linear-gradient(160deg, #0c2e26, #061f1a);
+    --adm-hero-text: #fff;
+    --adm-grid: rgba(130, 255, 190, 0.09);
+    --adm-axis: #7fa497;
+}
+html[data-theme="light"] .sync-admin-page {
+    --adm-surface: linear-gradient(165deg, #ffffff, #f4faf7);
+    --adm-border: rgba(8, 60, 40, 0.1);
+    --adm-border-strong: rgba(8, 60, 40, 0.2);
+    --adm-shadow: 0 1px 0 #fff inset, 0 14px 34px -20px rgba(8, 60, 40, 0.4);
+    --adm-shadow-hover: 0 1px 0 #fff inset, 0 22px 44px -20px rgba(8, 60, 40, 0.5);
+    --adm-inset: rgba(8, 60, 40, 0.06);
+    --adm-hero-bg:
+        radial-gradient(60% 120% at 100% 0%, rgba(0, 220, 110, 0.3), transparent 62%),
+        radial-gradient(50% 120% at 0% 100%, rgba(31, 167, 176, 0.24), transparent 65%),
+        linear-gradient(160deg, #0f7a52, #0a5c46);
+    --adm-hero-text: #fff;
+    --adm-grid: rgba(8, 60, 40, 0.08);
+    --adm-axis: #5f8274;
+    background:
+        radial-gradient(760px 460px at 96% -4%, rgba(0, 200, 100, 0.1), transparent 70%),
+        radial-gradient(760px 520px at -4% 104%, rgba(31, 167, 176, 0.1), transparent 70%),
+        var(--bg-chat);
+}
+html[data-theme="light"][data-skin="business"] .sync-admin-page {
+    --adm-hero-bg:
+        radial-gradient(60% 120% at 100% 0%, rgba(255, 214, 10, 0.4), transparent 62%),
+        linear-gradient(160deg, #6b4f00, #3d2d00);
+}
+
+/* ---------- Hero (সবসময় গাঢ় ব্যানার → লেখা সাদা, দুই থিমেই পরিষ্কার) ---------- */
+.sync-admin-page .sync-admin-hero,
+html[data-theme="light"] .sync-admin-page .sync-admin-hero {
+    background: var(--adm-hero-bg);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--adm-hero-text);
+    padding: 26px 28px;
+    box-shadow: 0 24px 50px -24px rgba(0, 60, 40, 0.65);
+}
+/* ভাসমান অরোরা ব্লব (transform-only) */
+.sync-admin-page .sync-admin-hero::after {
+    content: "";
+    position: absolute;
+    width: 320px; height: 320px;
+    right: -90px; top: -120px;
+    border-radius: 50%;
+    z-index: -1;
+    background: radial-gradient(circle, rgba(120, 255, 190, 0.35), transparent 68%);
+    animation: adm-float 9s ease-in-out infinite alternate;
+    will-change: transform;
+}
+@keyframes adm-float {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(-40px, 30px, 0) scale(1.18); }
+}
+.sync-admin-page .sync-admin-hero-left h1,
+html[data-theme="light"] .sync-admin-page .sync-admin-hero-left h1 {
+    background: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    -webkit-text-fill-color: #fff;
+    color: #fff;
+    text-shadow: 0 2px 18px rgba(0, 0, 0, 0.25);
+}
+.sync-admin-page .sync-admin-hero-left p,
+html[data-theme="light"] .sync-admin-page .sync-admin-hero-left p { color: rgba(255, 255, 255, 0.82); }
+.sync-admin-page .sync-admin-hero-left p strong,
+html[data-theme="light"] .sync-admin-page .sync-admin-hero-left p strong { color: #fff; }
+.sync-admin-page .sync-admin-hero-avatar > *,
+html[data-theme="light"] .sync-admin-page .sync-admin-hero-avatar > * { border-color: rgba(255, 255, 255, 0.9); }
+.sync-admin-page .sync-admin-hero-avatar { background: conic-gradient(from 0deg, #b6f34d, #00ed64, #2ccb9a, #1fa7b0, #b6f34d); animation: adm-spin 8s linear infinite; }
+.sync-admin-page .sync-admin-hero-avatar > * { animation: adm-spin-rev 8s linear infinite; }
+@keyframes adm-spin { to { transform: rotate(360deg); } }
+@keyframes adm-spin-rev { to { transform: rotate(-360deg); } }
+.adm-greet {
+    display: inline-block;
+    font-size: 0.82rem; font-weight: 700;
+    color: rgba(255, 255, 255, 0.78);
+    letter-spacing: 0.01em;
+}
+.sync-admin-page .sync-admin-hero .sync-btn.secondary {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #fff;
+}
+.sync-admin-page .sync-admin-hero .sync-btn.primary {
+    background: #fff; color: #07503a; box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.45);
+}
+html[data-theme="light"] .sync-admin-page .sync-admin-hero .sync-btn.primary { color: #07503a; }
+.sync-admin-page .sync-admin-role-badge { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.32); color: #ffe69a; }
+.sync-admin-page .sync-admin-role-badge.is-admin { color: #d8fff0; }
+
+/* হিরোর লাইভ KPI */
+.adm-hero-kpis {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+.adm-kpi {
+    position: relative;
+    display: flex; flex-direction: column; gap: 1px;
+    padding: 11px 14px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #fff;
+}
+.adm-kpi strong { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.adm-kpi small { font-size: 0.7rem; font-weight: 700; opacity: 0.8; letter-spacing: 0.04em; text-transform: uppercase; }
+.adm-live-dot {
+    position: absolute; top: 12px; right: 12px;
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #4dff9a;
+}
+.adm-live-dot::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: #4dff9a; animation: adm-ping 1.8s var(--ease) infinite;
+}
+@keyframes adm-ping { from { transform: scale(1); opacity: 0.7; } to { transform: scale(3); opacity: 0; } }
+
+/* ---------- Info strip (privacy/roles) ---------- */
+.sync-admin-page .sync-clarity-chip {
+    background: var(--adm-surface);
+    color: var(--text-2);
+    box-shadow: var(--adm-shadow);
+}
+.sync-admin-page .sync-clarity-chip strong,
+.sync-admin-page .sync-clarity-chip em { color: var(--text); }
+html[data-theme="light"] .sync-admin-page .sync-clarity-chip.roles > svg { color: #a56a00; background: rgba(255, 190, 40, 0.18); border-color: rgba(200, 140, 0, 0.3); }
+html[data-theme="light"] .sync-admin-page .sync-clarity-chip > svg { color: #00803a; }
+
+/* ---------- Tabs ---------- */
+.sync-admin-page .sync-admin-tabs { background: var(--bg-1); box-shadow: var(--adm-shadow); }
+.sync-admin-page .sync-admin-tab { color: var(--text-2); background: transparent; border: 1px solid transparent; }
+.sync-admin-page .sync-admin-tab:hover { color: var(--text); background: var(--adm-inset); }
+.sync-admin-page .sync-admin-tab.active,
+html[data-theme="light"] .sync-admin-page .sync-admin-tab.active {
+    color: #fff;
+    background: linear-gradient(135deg, #00b85a, #0aa58f);
+    border-color: transparent;
+    box-shadow: 0 10px 22px -10px rgba(0, 170, 100, 0.8);
+    animation: adm-pop 0.35s var(--ease);
+}
+html[data-skin="business"] .sync-admin-page .sync-admin-tab.active { background: linear-gradient(135deg, #e0a800, #b87f00); }
+@keyframes adm-pop { 0% { transform: scale(0.94); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
+
+/* ---------- Stat cards ---------- */
+.sync-admin-page .sync-stat-card { background: var(--adm-surface); box-shadow: var(--adm-shadow); animation: sync-rise 0.5s var(--ease) backwards; }
+.sync-admin-page .sync-stat-card:nth-child(2) { animation-delay: 0.05s; }
+.sync-admin-page .sync-stat-card:nth-child(3) { animation-delay: 0.1s; }
+.sync-admin-page .sync-stat-card:nth-child(4) { animation-delay: 0.15s; }
+.sync-admin-page .sync-stat-card:nth-child(5) { animation-delay: 0.2s; }
+html[data-theme="light"] .sync-admin-page .sync-stat-value { color: var(--text); }
+.adm-stat-trend { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.adm-spark { flex: 1 1 auto; height: 34px; min-width: 0; overflow: visible; }
+.adm-delta {
+    flex: 0 0 auto;
+    padding: 3px 8px; border-radius: 999px;
+    font-size: 0.7rem; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.adm-delta.is-up { color: #059447; background: rgba(0, 200, 100, 0.14); }
+.adm-delta.is-down { color: #d92d42; background: rgba(255, 93, 108, 0.14); }
+.adm-delta.is-flat { color: var(--text-2); background: var(--adm-inset); }
+/* SVG লাইন আঁকার অ্যানিমেশন */
+.adm-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: adm-draw 1.2s var(--ease) 0.15s forwards; }
+@keyframes adm-draw { to { stroke-dashoffset: 0; } }
+.adm-fade { animation: adm-fade 1s ease 0.5s backwards; }
+@keyframes adm-fade { from { opacity: 0; } }
+
+/* ---------- Chart cards ---------- */
+.adm-trend-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 14px;
+}
+.adm-trend-grid .adm-wide { grid-column: 1 / -1; }
+.sync-admin-page .sync-dashboard-chart-card { background: var(--adm-surface); box-shadow: var(--adm-shadow); }
+.sync-admin-page .sync-dashboard-chart-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+html[data-theme="light"] .sync-admin-page .sync-dashboard-bar-track,
+html[data-theme="light"] .sync-admin-page .sync-dashboard-reach-track { background: rgba(8, 60, 40, 0.09); }
+html[data-theme="light"] .sync-admin-page .sync-dashboard-reach-stats > div { background: rgba(8, 60, 40, 0.05); }
+.adm-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.74rem; font-weight: 700; color: var(--text-2); }
+.adm-legend i, .adm-tip i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.adm-empty { padding: 30px; text-align: center; color: var(--text-3); font-size: 0.85rem; }
+
+.adm-chart { position: relative; touch-action: pan-y; }
+.adm-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.adm-grid { stroke: var(--adm-grid); stroke-width: 1; stroke-dasharray: 3 4; }
+.adm-axis { fill: var(--adm-axis); font-size: 10px; font-weight: 600; font-family: var(--font); }
+.adm-cursor { stroke: var(--line-strong); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.adm-tip {
+    position: absolute; top: 4px; z-index: 3;
+    display: flex; flex-direction: column; gap: 3px;
+    padding: 8px 11px; border-radius: 12px;
+    font-size: 0.74rem; color: var(--text-2); white-space: nowrap;
+    background: var(--bg-1); border: 1px solid var(--line-strong);
+    box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+    animation: adm-pop 0.18s var(--ease);
+}
+.adm-tip b { color: var(--text); font-size: 0.78rem; }
+.adm-tip strong { color: var(--text); }
+
+/* বার চার্ট */
+.adm-bars { position: relative; display: flex; align-items: flex-end; gap: 5px; padding-top: 26px; }
+.adm-bar {
+    position: relative; flex: 1 1 0; min-width: 0; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px;
+    padding: 0; border: 0; background: none; cursor: pointer; font: inherit;
+}
+.adm-bar-col { display: flex; align-items: flex-end; width: 100%; flex: 1 1 auto; border-radius: 8px; background: var(--adm-inset); overflow: hidden; }
+.adm-bar-col > span {
+    display: block; width: 100%; border-radius: 8px 8px 4px 4px;
+    transform-origin: bottom; animation: adm-grow 0.7s var(--ease) backwards;
+    transition: filter 0.2s ease, transform 0.2s ease;
+}
+@keyframes adm-grow { from { transform: scaleY(0); } }
+.adm-bar small { font-size: 0.62rem; font-weight: 700; color: var(--text-3); }
+.adm-bar.is-today small { color: var(--mongo); }
+.adm-bar.is-hover .adm-bar-col > span { filter: brightness(1.12) saturate(1.2); }
+.adm-bar-tip {
+    position: absolute; bottom: calc(100% + 4px); left: 50%;
+    transform: translate(-50%, 6px); opacity: 0; pointer-events: none; z-index: 3;
+    padding: 4px 8px; border-radius: 9px; font-size: 0.68rem; font-weight: 800; white-space: nowrap;
+    color: var(--on-brand); background: var(--grad-btn);
+    transition: opacity 0.15s ease, transform 0.2s var(--ease);
+}
+.adm-bar.is-hover .adm-bar-tip { opacity: 1; transform: translate(-50%, 0); }
+.adm-bar:first-child .adm-bar-tip { left: 0; transform: translate(0, 6px); }
+.adm-bar:first-child.is-hover .adm-bar-tip { transform: translate(0, 0); }
+.adm-bar:last-of-type .adm-bar-tip { left: auto; right: 0; transform: translate(0, 6px); }
+.adm-bar:last-of-type.is-hover .adm-bar-tip { transform: translate(0, 0); }
+.adm-bars-total { position: absolute; top: 0; left: 0; font-size: 0.72rem; font-weight: 700; color: var(--text-3); }
+
+/* রিং গেজ */
+.adm-rings { display: flex; justify-content: space-around; gap: 10px; flex-wrap: wrap; padding: 4px 0 2px; }
+.adm-ring { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.adm-ring span { font-size: 0.74rem; font-weight: 700; color: var(--text-2); }
+.adm-ring-bg { fill: none; stroke: var(--adm-inset); stroke-width: 9; }
+.adm-ring-txt { fill: var(--text); font-size: 18px; font-weight: 800; font-family: var(--font); }
+.adm-ring-fg { animation: adm-ring 1.1s var(--ease) backwards; }
+@keyframes adm-ring { from { stroke-dasharray: 0 400; } }
+
+/* ---------- মোবাইল ---------- */
+@media (max-width: 640px) {
+    .sync-admin-page .sync-admin-hero { padding: 20px 18px; border-radius: 24px; }
+    .adm-hero-kpis { gap: 8px; }
+    .adm-kpi { padding: 10px 11px; }
+    .adm-kpi strong { font-size: 1.2rem; }
+    .adm-kpi small { font-size: 0.6rem; }
+    .adm-trend-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sync-admin-page .sync-admin-hero::after,
+    .sync-admin-page .sync-admin-hero-avatar,
+    .sync-admin-page .sync-admin-hero-avatar > *,
+    .adm-live-dot::after, .adm-draw, .adm-fade, .adm-bar-col > span, .adm-ring-fg { animation: none !important; }
+    .adm-draw { stroke-dashoffset: 0; }
+}

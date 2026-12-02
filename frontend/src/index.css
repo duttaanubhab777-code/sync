@@ -27,6 +27,8 @@
 @import "./styles/voice-hold.css";
 @import "./styles/video-trim.css";
 @import "./styles/business.css";
+/* নতুন Admin ডিজাইন (Business থিমের আগে, যাতে হলুদ রূপ জেনারেটর ধরতে পারে) */
+@import "./styles/admin-next.css";
 /* Business অ্যাকাউন্টের হলুদ থিম — সবার শেষে (স্বয়ংক্রিয়: scripts/build-business-theme.py) */
 @import "./styles/business-theme.css";
 /* Light থিম (স্বয়ংক্রিয়: scripts/build-light-theme.py) + ভেরিয়েবল/অ্যানিমেশন */

@@ -2219,6 +2219,76 @@ html:where([data-skin="business"]),
 :where(html[data-skin="business"]) .sync-log-ch.is-sync {
     background: rgba(237, 202, 0, 0.12);
 }
+:where(html[data-skin="business"]) .sync-admin-page {
+    --adm-surface: linear-gradient(165deg, rgba(45, 44, 41, 0.62), rgba(22, 22, 20, 0.94));
+    --adm-border: rgba(255, 255, 255, 0.11);
+    --adm-border-strong: rgba(255, 255, 255, 0.24);
+    --adm-hero-bg: radial-gradient(60% 120% at 100% 0%, rgba(237, 202, 0, 0.22), transparent 62%),
+        radial-gradient(50% 120% at 0% 100%, rgba(187, 147, 20, 0.2), transparent 65%),
+        linear-gradient(160deg, #1f1e1b, #141311);
+    --adm-grid: rgba(255, 255, 255, 0.09);
+    --adm-axis: #96958d;
+}
+html:where([data-skin="business"])[data-theme="light"] .sync-admin-page {
+    --adm-surface: linear-gradient(165deg, #ffffff, #f8f7f6);
+    --adm-border: rgba(37, 35, 31, 0.1);
+    --adm-border-strong: rgba(37, 35, 31, 0.2);
+    --adm-shadow: 0 1px 0 #fff inset, 0 14px 34px -20px rgba(37, 35, 31, 0.4);
+    --adm-shadow-hover: 0 1px 0 #fff inset, 0 22px 44px -20px rgba(37, 35, 31, 0.5);
+    --adm-inset: rgba(37, 35, 31, 0.06);
+    --adm-hero-bg: radial-gradient(60% 120% at 100% 0%, rgba(220, 184, 0, 0.3), transparent 62%),
+        radial-gradient(50% 120% at 0% 100%, rgba(187, 147, 20, 0.24), transparent 65%),
+        linear-gradient(160deg, #4a473f, #37352f);
+    --adm-grid: rgba(37, 35, 31, 0.08);
+    --adm-axis: #75736c;
+    background: radial-gradient(760px 460px at 96% -4%, rgba(200, 165, 0, 0.1), transparent 70%),
+        radial-gradient(760px 520px at -4% 104%, rgba(187, 147, 20, 0.1), transparent 70%),
+        var(--bg-chat);
+}
+:where(html[data-skin="business"]) .sync-admin-page .sync-admin-hero,
+html:where([data-skin="business"])[data-theme="light"] .sync-admin-page .sync-admin-hero {
+    box-shadow: 0 24px 50px -24px rgba(33, 32, 27, 0.65);
+}
+:where(html[data-skin="business"]) .sync-admin-page .sync-admin-hero::after {
+    background: radial-gradient(circle, rgba(255, 238, 120, 0.35), transparent 68%);
+}
+:where(html[data-skin="business"]) .sync-admin-page .sync-admin-hero-avatar {
+    background: conic-gradient(from 0deg, #f6f749, #edca00, #dab91d, #bb9314, #f6f749);
+}
+:where(html[data-skin="business"]) .sync-admin-page .sync-admin-hero .sync-btn.primary {
+    color: #2f2d28;
+}
+html:where([data-skin="business"])[data-theme="light"] .sync-admin-page .sync-admin-hero .sync-btn.primary {
+    color: #2f2d28;
+}
+:where(html[data-skin="business"]) .sync-admin-page .sync-admin-role-badge.is-admin {
+    color: #efeee8;
+}
+:where(html[data-skin="business"]) .adm-live-dot {
+    background: #ffea4d;
+}
+:where(html[data-skin="business"]) .adm-live-dot::after {
+    background: #ffea4d;
+}
+html:where([data-skin="business"])[data-theme="light"] .sync-admin-page .sync-clarity-chip > svg {
+    color: #46433a;
+}
+:where(html[data-skin="business"]) .sync-admin-page .sync-admin-tab.active,
+html:where([data-skin="business"])[data-theme="light"] .sync-admin-page .sync-admin-tab.active {
+    background: linear-gradient(135deg, #b89700, #a88407);
+    box-shadow: 0 10px 22px -10px rgba(170, 137, 0, 0.8);
+}
+:where(html[data-skin="business"]) .adm-delta.is-up {
+    color: #967a03;
+    background: rgba(200, 165, 0, 0.14);
+}
+html:where([data-skin="business"])[data-theme="light"] .sync-admin-page .sync-dashboard-bar-track,
+html:where([data-skin="business"])[data-theme="light"] .sync-admin-page .sync-dashboard-reach-track {
+    background: rgba(37, 35, 31, 0.09);
+}
+html:where([data-skin="business"])[data-theme="light"] .sync-admin-page .sync-dashboard-reach-stats > div {
+    background: rgba(37, 35, 31, 0.05);
+}
 :where(html[data-skin="business"]) .sync-swipe-icon {
     background: rgba(237, 202, 0, 0.16);
     color: var(--mongo, #edca00);

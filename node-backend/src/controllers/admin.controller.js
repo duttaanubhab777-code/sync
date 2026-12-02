@@ -59,6 +59,48 @@ const assertCanManage = (actor, target) => {
     }
 };
 
+// শেষ N দিনের (IST) দিন-ভিত্তিক ট্রেন্ড: নতুন ইউজার, মেসেজ, ছবি/ভিডিও
+const TREND_DAYS = 14;
+const TREND_TZ = "Asia/Kolkata";
+const dayKey = d =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: TREND_TZ }).format(d); // YYYY-MM-DD
+
+async function buildTrends() {
+    const keys = [];
+    for (let i = TREND_DAYS - 1; i >= 0; i--) {
+        keys.push(dayKey(new Date(Date.now() - i * 24 * 60 * 60 * 1000)));
+    }
+    // IST-এর দিনের শুরু থেকে হিসাব, তাই একটু বাড়তি (১ দিন) পিছনে থেকে match
+    const since = new Date(Date.now() - (TREND_DAYS + 1) * 24 * 60 * 60 * 1000);
+    const day = { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: TREND_TZ } };
+
+    const [users, messages, media] = await Promise.all([
+        User.aggregate([
+            { $match: { isOfficial: { $ne: true }, createdAt: { $gte: since } } },
+            { $group: { _id: day, n: { $sum: 1 } } }
+        ]),
+        Message.aggregate([
+            { $match: { createdAt: { $gte: since } } },
+            { $group: { _id: day, n: { $sum: 1 } } }
+        ]),
+        Message.aggregate([
+            {
+                $match: {
+                    createdAt: { $gte: since },
+                    type: { $in: ["image", "video"] },
+                    deletedForEveryone: false
+                }
+            },
+            { $group: { _id: day, n: { $sum: 1 } } }
+        ])
+    ]);
+    const toSeries = rows => {
+        const m = new Map(rows.map(r => [r._id, r.n]));
+        return keys.map(k => m.get(k) || 0);
+    };
+    return { days: keys, users: toSeries(users), messages: toSeries(messages), media: toSeries(media) };
+}
+
 // GET /api/v1/admin/stats
 export const getStats = asyncHandler(async (req, res) => {
     const now = new Date();
@@ -80,7 +122,8 @@ export const getStats = asyncHandler(async (req, res) => {
         pushDevices,
         approvedBusinesses,
         pendingBusinessRequests,
-        suspendedBusinesses
+        suspendedBusinesses,
+        trends
     ] = await Promise.all([
         User.countDocuments({ isOfficial: { $ne: true } }),
         User.countDocuments({ isOfficial: { $ne: true }, isBlocked: true }),
@@ -97,7 +140,8 @@ export const getStats = asyncHandler(async (req, res) => {
         PushSubscription.estimatedDocumentCount(),
         User.countDocuments({ accountType: "business", businessStatus: "approved" }),
         BusinessRequest.countDocuments({ status: "pending" }),
-        User.countDocuments({ businessStatus: "suspended" })
+        User.countDocuments({ businessStatus: "suspended" }),
+        buildTrends().catch(() => null) // ট্রেন্ড ফেইল করলেও বাকি ড্যাশবোর্ড চলবে
     ]);
 
     // অ্যাপ খোলার সাথে সাথে HTTP রিকোয়েস্ট Socket-এর আগে পৌঁছাতে পারে,
@@ -122,7 +166,8 @@ export const getStats = asyncHandler(async (req, res) => {
                 approved: approvedBusinesses,
                 pending: pendingBusinessRequests,
                 suspended: suspendedBusinesses
-            }
+            },
+            trends
         })
     );
 });
