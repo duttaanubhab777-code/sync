@@ -3,12 +3,18 @@ import {
     Check,
     Code2,
     Copy,
+    ExternalLink,
     KeyRound,
     Send,
     Server,
     ShieldCheck,
     Terminal
 } from "lucide-react";
+
+const SHARED_DOCS_URL = (
+    import.meta.env.VITE_SHARED_DOCS_URL ||
+    "https://email-sender-shared-docs.duttaanubhab777.workers.dev"
+).replace(/\/+$/, "");
 
 const API_BASE_URL = (
     import.meta.env.VITE_BUSINESS_API_URL ||
@@ -253,8 +259,31 @@ export default function BusinessDocsPanel() {
                 <span className="sync-biz-card-icon is-gold">
                     <Code2 size={20} />
                 </span>
-                <div>
-                    <h3>How to connect your website</h3>
+                <div style={{ flex: 1 }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" }}>
+                        <h3 style={{ margin: 0 }}>How to connect your website</h3>
+                        <a
+                            href={`${SHARED_DOCS_URL}/#sync-api`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                padding: "6px 12px",
+                                borderRadius: "999px",
+                                fontSize: "12px",
+                                fontWeight: 700,
+                                textDecoration: "none",
+                                background: "rgba(59, 130, 246, 0.16)",
+                                color: "#60a5fa",
+                                border: "1px solid rgba(59, 130, 246, 0.35)"
+                            }}
+                        >
+                            <span>Full Developer Docs</span>
+                            <ExternalLink size={13} />
+                        </a>
+                    </div>
                     <p>
                         Add Sync to any backend (Node.js, Python, PHP, Go) in 3 quick steps —
                         no SDK required.
