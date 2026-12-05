@@ -1,5 +1,6 @@
 import { BusinessRequest } from "../models/business-request.model.js";
 import { BusinessSender } from "../models/business-sender.model.js";
+import { BusinessAuditLog } from "../models/business-audit-log.model.js";
 import { SenderTemplate } from "../models/sender-template.model.js";
 import { createSender } from "../services/sender.service.js";
 import { User } from "../models/user.model.js";
@@ -425,5 +426,89 @@ export const rejectBusinessTemplate = asyncHandler(async (req, res) => {
     if (!doc) throw new ApiError(404, "Template not found or already reviewed");
     res.status(200).json(
         new ApiResponse(200, { id: String(doc._id), status: "rejected", note }, "Template rejected")
+    );
+});
+
+
+// GET /api/v1/admin/business-senders (Admin + Super Admin)
+export const listAllBusinessSenders = asyncHandler(async (req, res) => {
+    const rows = await BusinessSender.find()
+        .populate("owner", "username fullName email businessName")
+        .populate("identityUser", "username fullName avatar")
+        .sort({ isFirstParty: -1, createdAt: -1 })
+        .limit(100)
+        .lean();
+
+    res.status(200).json(
+        new ApiResponse(200, {
+            senders: rows.map(s => ({
+                id: String(s._id),
+                name: s.name,
+                domain: s.domain || "",
+                keyPrefix: s.keyPrefix,
+                status: s.status,
+                isFirstParty: Boolean(s.isFirstParty),
+                safetyDailyCeiling: s.safetyDailyCeiling ?? 50000,
+                dailyQuota: s.dailyQuota ?? 500,
+                owner: s.owner
+                    ? { id: String(s.owner._id), username: s.owner.username, email: s.owner.email }
+                    : null,
+                createdAt: s.createdAt
+            }))
+        })
+    );
+});
+
+// PATCH /api/v1/admin/business-senders/:id/first-party (শুধু Super Admin — অডিট লগ সহ)
+export const setSenderFirstParty = asyncHandler(async (req, res) => {
+    const id = assertObjectId(req.params.id, "sender id");
+    const isFirstParty = Boolean(req.body?.isFirstParty);
+    const rawCeiling = req.body?.safetyDailyCeiling;
+    const note = String(req.body?.note || "").trim().slice(0, 300);
+
+    const sender = await BusinessSender.findById(id);
+    if (!sender) throw new ApiError(404, "Business sender not found");
+
+    const before = {
+        isFirstParty: Boolean(sender.isFirstParty),
+        safetyDailyCeiling: sender.safetyDailyCeiling ?? 50000
+    };
+
+    sender.isFirstParty = isFirstParty;
+    if (rawCeiling !== undefined && rawCeiling !== null && rawCeiling !== "") {
+        const n = Number(rawCeiling);
+        if (!Number.isFinite(n) || n < 1000 || n > 1000000) {
+            throw new ApiError(400, "safetyDailyCeiling must be between 1000 and 1000000");
+        }
+        sender.safetyDailyCeiling = Math.round(n);
+    }
+    await sender.save();
+
+    const after = {
+        isFirstParty: Boolean(sender.isFirstParty),
+        safetyDailyCeiling: sender.safetyDailyCeiling
+    };
+
+    await BusinessAuditLog.create({
+        actor: req.user._id,
+        targetType: "sender",
+        targetId: sender._id,
+        action: "set_first_party",
+        before,
+        after,
+        note
+    });
+
+    res.status(200).json(
+        new ApiResponse(
+            200,
+            {
+                id: String(sender._id),
+                name: sender.name,
+                keyPrefix: sender.keyPrefix,
+                ...after
+            },
+            isFirstParty ? "Sender marked as first-party" : "First-party flag removed"
+        )
     );
 });

@@ -26,7 +26,7 @@ export default async function handler(req, res) {
             .digest("hex")
             .slice(0, 16);
 
-        await enforceMessageLimits(sender, recipientHash, body.kind === "otp");
+        await enforceMessageLimits(sender, recipientHash, body.kind === "otp", body.esAppId);
 
         const recipient = await findSyncRecipient(body.to);
         const blocked = recipient?.blockedUser?.some(
@@ -69,7 +69,8 @@ export default async function handler(req, res) {
                         content,
                         rawRecipient: recipientKeyRaw,
                         channel: "sync",
-                        status: "delivered"
+                        status: "delivered",
+                        esAppId: body.esAppId || ""
                     })
                 ]);
             } else if (!delivery?.duplicate) {
@@ -79,7 +80,8 @@ export default async function handler(req, res) {
                     content,
                     rawRecipient: recipientKeyRaw,
                     channel: "none",
-                    status: "skipped"
+                    status: "skipped",
+                    esAppId: body.esAppId || ""
                 });
             }
         })().catch(err =>

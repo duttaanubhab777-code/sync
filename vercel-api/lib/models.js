@@ -32,6 +32,7 @@ const senderSchema = new Schema(
         status: String,
         emailFallback: Boolean,
         isFirstParty: Boolean,
+        safetyDailyCeiling: Number,
         dailyQuota: Number,
         lastUsedAt: Date
     },
@@ -72,6 +73,7 @@ const messageSchema = new Schema(
             tag: String,
             senderName: String,
             senderAvatar: String,
+            badgeVariant: String,
             brandName: String,
             deliveredBy: String,
             templateFallbackFrom: String,
@@ -133,6 +135,7 @@ const deliveryLogSchema = new Schema(
         owner: { type: Schema.Types.ObjectId, ref: "User" },
         sender: { type: Schema.Types.ObjectId, ref: "BusinessSender" },
         senderName: String,
+        esAppId: String,
         requestId: String,
         kind: String,
         templateKey: String,

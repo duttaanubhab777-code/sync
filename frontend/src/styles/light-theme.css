@@ -1225,6 +1225,9 @@ html[data-theme="light"] .sync-trim-done em {
 html[data-theme="light"] .sync-verified-badge--business .sync-verified-seal {
     fill: #b98309;
 }
+html[data-theme="light"] .sync-verified-badge--email_sender .sync-verified-seal {
+    fill: #4f46e5;
+}
 html[data-theme="light"] .sync-biz-hero {
     background: radial-gradient(80% 140% at 8% 0%, rgba(var(--biz-rgb), 0.28), transparent 62%),
         radial-gradient(70% 120% at 100% 100%, rgba(31, 167, 176, 0.32), transparent 66%),

@@ -61,6 +61,19 @@ const businessSenderSchema = new mongoose.Schema(
             type: Boolean,
             default: false
         },
+        // First-party প্ল্যাটফর্ম ফ্ল্যাগ (যেমন Email Sender) — শুধু Super Admin বা সার্ভার কনফিগ বদলাতে পারবে, কখনোই পাবলিক API দিয়ে নয়
+        isFirstParty: {
+            type: Boolean,
+            default: false,
+            index: true
+        },
+        // First-party সেন্ডারের জন্য উচ্চ সেফটি সিলিং (কখনো অসীম নয়)
+        safetyDailyCeiling: {
+            type: Number,
+            default: 50000,
+            min: 1000,
+            max: 1000000
+        },
         dailyQuota: {
             type: Number,
             default: 500,

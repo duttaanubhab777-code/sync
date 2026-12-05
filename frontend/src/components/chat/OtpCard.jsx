@@ -54,7 +54,7 @@ export default function OtpCard({ card, sender }) {
                     <Avatar src={senderAvatar} name={senderName} size={24} />
                     <span className="sync-bizmsg-name">
                         {senderName}
-                        <VerifiedBadge variant="business" size={14} />
+                        <VerifiedBadge variant={card?.badgeVariant === "email_sender" ? "email_sender" : "business"} size={14} />
                         {deliveredBy && (
                             <span style={{ fontSize: "11px", opacity: 0.72, fontWeight: 400, marginLeft: 4 }}>
                                 via {deliveredBy}

@@ -1,5 +1,6 @@
 import { RateCounter } from "./models.js";
 import { httpError } from "./auth.js";
+import { evaluateMessageLimits } from "./limits-helpers.js";
 
 const hitWindow = async (key, limit, windowSec) => {
     const bucket = Math.floor(Date.now() / (windowSec * 1000));
@@ -32,6 +33,7 @@ const hitWindow = async (key, limit, windowSec) => {
             retryAfter
         });
     }
+    return { count: doc.count };
 };
 
 export const enforceCheckLimits = async sender => {
@@ -40,25 +42,14 @@ export const enforceCheckLimits = async sender => {
     await hitWindow(`chk:min:${sid}`, 30, 60);
 };
 
-export const enforceMessageLimits = async (sender, recipientKey, isOtp) => {
-    const sid = String(sender._id);
-    const dailyQuota = Math.max(10, Number(sender.dailyQuota) || 500);
-
-    // সেন্ডার-প্রতি মিনিটে ৬০ এবং দৈনিক কোটা
-    await Promise.all([
-        hitWindow(`msg:min:${sid}`, 60, 60),
-        hitWindow(`msg:day:${sid}`, dailyQuota, 86400)
-    ]);
-
-    if (isOtp && recipientKey) {
-        // এক প্রাপককে একই সেন্ডার থেকে মিনিটে ১টা / ঘণ্টায় ৫টা, আর সব সেন্ডার মিলিয়ে ঘণ্টায় ১০টা OTP
-        await Promise.all([
-            hitWindow(`otp:s1m:${sid}:${recipientKey}`, 1, 60),
-            hitWindow(`otp:s1h:${sid}:${recipientKey}`, 5, 3600),
-            hitWindow(`otp:g1h:${recipientKey}`, 10, 3600)
-        ]);
-    }
-};
+export const enforceMessageLimits = async (sender, recipientKey, isOtp, esAppId = "") =>
+    evaluateMessageLimits({
+        sender,
+        recipientKey,
+        isOtp,
+        esAppId,
+        hitWindow
+    });
 
 export const enforceEmailFallbackQuota = async sender => {
     const sid = String(sender._id);

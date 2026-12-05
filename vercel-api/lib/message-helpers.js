@@ -204,6 +204,7 @@ export const buildCardMessage = ({
             expiresAt: new Date(Date.now() + ttlSeconds * 1000),
             senderName: effectiveName,
             senderAvatar: effectiveAvatar,
+            badgeVariant: brand ? "email_sender" : "business",
             ...(brand ? { brandName: brand.name, deliveredBy } : {})
         };
     }
@@ -243,6 +244,7 @@ export const buildCardMessage = ({
         expiresAt: undefined,
         senderName: effectiveName,
         senderAvatar: effectiveAvatar,
-        ...(brand ? { brandName: brand.name, deliveredBy } : {})
+        badgeVariant: brand ? "email_sender" : "business",
+            ...(brand ? { brandName: brand.name, deliveredBy } : {})
     };
 };

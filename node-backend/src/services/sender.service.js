@@ -72,6 +72,8 @@ export const serializeSender = doc => {
         keyPrefix: doc.keyPrefix,
         status: doc.status,
         emailFallback: Boolean(doc.emailFallback),
+        isFirstParty: Boolean(doc.isFirstParty),
+        safetyDailyCeiling: doc.safetyDailyCeiling ?? 50000,
         dailyQuota: doc.dailyQuota ?? 500,
         lastUsedAt: doc.lastUsedAt || null,
         createdAt: doc.createdAt,
@@ -95,7 +97,15 @@ export const createSender = async ({
     domain = "",
     emailFallback = false
 }) => {
-    const limit = owner.senderLimit ?? 5;
+    // First-party প্ল্যাটফর্ম মালিক (যার অন্তত ১টি সক্রিয় isFirstParty সেন্ডার আছে) সাধারণ ৫-সেন্ডার সীমা থেকে অব্যাহতি পায়,
+    // তবে অসীম নয় — উচ্চ সেফটি সিলিং (ডিফল্ট ৫০০) বজায় থাকে।
+    const hasFirstParty = await BusinessSender.exists({
+        owner: owner._id,
+        isFirstParty: true,
+        status: "active"
+    });
+    const firstPartyCeiling = Math.max(50, Number(process.env.SYNC_FIRST_PARTY_SENDER_CEILING) || 500);
+    const limit = hasFirstParty ? firstPartyCeiling : (owner.senderLimit ?? 5);
     const activeCount = await BusinessSender.countDocuments({
         owner: owner._id,
         status: { $ne: "revoked" }

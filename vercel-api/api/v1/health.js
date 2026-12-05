@@ -15,6 +15,7 @@ export default async function handler(req, res) {
                 perMessageBrand: parseBoolFlag(process.env.SYNC_ENABLE_PER_MESSAGE_BRAND, false),
                 brandLogo: parseBoolFlag(process.env.SYNC_ENABLE_BRAND_LOGO, false),
                 templateFallback: parseBoolFlag(process.env.SYNC_TEMPLATE_FALLBACK_ENABLED, false),
+                platformLimits: parseBoolFlag(process.env.SYNC_PHASE2_PLATFORM_LIMITS_ENABLED, false),
                 firstPartyConfigured: Boolean(
                     String(process.env.SYNC_FIRST_PARTY_KEY_PREFIXES || "").trim()
                 )

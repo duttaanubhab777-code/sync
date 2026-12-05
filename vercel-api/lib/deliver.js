@@ -74,13 +74,15 @@ export const writeDeliveryLog = async ({
     content,
     rawRecipient,
     channel,
-    status
+    status,
+    esAppId = ""
 }) => {
     try {
         await BusinessDeliveryLog.create({
             owner: sender.owner?._id || sender.owner,
             sender: sender._id,
             senderName: content.senderName || sender.name || "",
+            ...(esAppId ? { esAppId } : {}),
             requestId,
             kind: content.kind === "otp" ? "otp" : "business",
             templateKey: content.templateKey || "",
@@ -143,6 +145,7 @@ export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgI
                 tag: content.tag,
                 senderName: effectiveSenderName,
                 senderAvatar: effectiveSenderAvatar,
+                ...(content.badgeVariant ? { badgeVariant: content.badgeVariant } : {}),
                 ...(content.brandName ? { brandName: content.brandName } : {}),
                 ...(content.deliveredBy ? { deliveredBy: content.deliveredBy } : {}),
                 ...(content.templateFallbackFrom

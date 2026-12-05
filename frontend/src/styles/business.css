@@ -18,6 +18,8 @@
 /* ---------- সোনালি ভেরিফায়েড সিল (approved Business) ---------- */
 .sync-verified-badge--business .sync-verified-seal { fill: #f5b82e; }
 .sync-verified-badge--business svg { filter: drop-shadow(0 1px 5px rgba(245, 184, 46, 0.45)); }
+.sync-verified-badge--email_sender .sync-verified-seal { fill: #6366f1; }
+.sync-verified-badge--email_sender svg { filter: drop-shadow(0 1px 5px rgba(99, 102, 241, 0.48)); }
 
 /* ==========================================================================
    ১) Register: Personal | Business টগল
