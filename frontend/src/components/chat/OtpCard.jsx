@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Check, Clock, Copy, ShieldCheck } from "lucide-react";
+import { Check, Clock, Copy, ExternalLink, ShieldCheck } from "lucide-react";
 import Avatar from "../Avatar.jsx";
 import VerifiedBadge from "../VerifiedBadge.jsx";
 
@@ -7,6 +7,14 @@ const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const SAFE_LAYOUTS = new Set(["standard", "compact", "vault", "terminal", "ticket", "editorial", "neon", "brutal"]);
 
 const safeHex = v => (SAFE_HEX_RE.test(String(v || "")) ? String(v) : "");
+const safeHttpsUrl = raw => {
+    try {
+        const u = new URL(String(raw || "").trim());
+        return u.protocol === "https:" ? u.toString() : "";
+    } catch {
+        return "";
+    }
+};
 
 const fmtCountdown = seconds => {
     const s = Math.max(0, Math.floor(seconds));
@@ -15,7 +23,7 @@ const fmtCountdown = seconds => {
     return `${m}:${String(r).padStart(2, "0")}`;
 };
 
-// পেজ-স্টাইল থিমযুক্ত Business / Email Sender OTP কার্ড (শুধু নিরাপদ #RRGGBB টোকেন, কখনো raw HTML/CSS নয়)
+// পেজ-স্টাইল থিমযুক্ত পূর্ণাঙ্গ OTP কার্ড (সেভ করা kicker, headline, intro, code box, CTA বাটন ও security notice সহ)
 export default function OtpCard({ card, sender }) {
     const senderName = card?.senderName || sender?.fullName || "Business";
     const senderAvatar = card?.senderAvatar || sender?.avatar || "";
@@ -30,6 +38,9 @@ export default function OtpCard({ card, sender }) {
     const layout = SAFE_LAYOUTS.has(card?.theme?.layoutVariant)
         ? card.theme.layoutVariant
         : "";
+
+    const ctaUrl = safeHttpsUrl(card?.cta?.url);
+    const ctaLabel = card?.cta?.label ? String(card.cta.label).trim() : "";
 
     const themeStyle = hasRichPalette
         ? {
@@ -120,25 +131,38 @@ export default function OtpCard({ card, sender }) {
             </div>
 
             <div className="sync-otpcard-page-body">
-                {hasRichPalette && (
-                    <div className="sync-otpcard-kicker">VERIFICATION CODE</div>
+                {card?.kicker && (
+                    <span className="sync-card-kicker-pill">{card.kicker}</span>
                 )}
 
-                <div className="sync-otpcard-code-row">
-                    <code className="sync-otpcard-code">{code || "••••••"}</code>
-                    {!expired && code && (
-                        <button
-                            type="button"
-                            className={`sync-otpcard-copy${copied ? " is-copied" : ""}`}
-                            onClick={copyCode}
-                        >
-                            {copied ? <Check size={14} /> : <Copy size={14} />}
-                            <span>{copied ? "Copied" : "Copy"}</span>
-                        </button>
-                    )}
+                {card?.headline && (
+                    <h4 className="sync-card-headline">{card.headline}</h4>
+                )}
+
+                {card?.intro && (
+                    <p className="sync-card-intro">{card.intro}</p>
+                )}
+
+                <div className="sync-card-code-box">
+                    <div className="sync-otpcard-kicker">
+                        {card?.codeLabel || "VERIFICATION CODE"}
+                    </div>
+                    <div className="sync-otpcard-code-row">
+                        <code className="sync-otpcard-code">{code || "••••••"}</code>
+                        {!expired && code && (
+                            <button
+                                type="button"
+                                className={`sync-otpcard-copy${copied ? " is-copied" : ""}`}
+                                onClick={copyCode}
+                            >
+                                {copied ? <Check size={14} /> : <Copy size={14} />}
+                                <span>{copied ? "Copied" : "Copy"}</span>
+                            </button>
+                        )}
+                    </div>
                 </div>
 
-                {!expired && card?.body && (
+                {!expired && !card?.intro && card?.body && (
                     <p className="sync-bizmsg-body">{card.body}</p>
                 )}
 
@@ -148,14 +172,31 @@ export default function OtpCard({ card, sender }) {
                         {expired
                             ? "Code expired"
                             : secondsLeft > 0
-                              ? `Expires in ${fmtCountdown(secondsLeft)}`
+                              ? `Expires in ${fmtCountdown(secondsLeft)} · single use`
                               : "Verification code"}
                     </span>
                 </div>
 
-                <p className="sync-otpcard-warn">
-                    Never share this code with anyone. No company will ask you to forward it.
-                </p>
+                {ctaLabel && ctaUrl && (
+                    <a
+                        href={ctaUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="sync-card-cta-btn"
+                    >
+                        <span>{ctaLabel}</span>
+                        <ExternalLink size={13} />
+                    </a>
+                )}
+
+                <div className="sync-otpcard-warn">
+                    <p style={{ margin: 0 }}>
+                        <b>Security notice:</b> Never share this code with anyone. No company will ask you to forward it.
+                    </p>
+                    {card?.footerNote && (
+                        <p style={{ margin: "5px 0 0", opacity: 0.9 }}>{card.footerNote}</p>
+                    )}
+                </div>
             </div>
         </div>
     );

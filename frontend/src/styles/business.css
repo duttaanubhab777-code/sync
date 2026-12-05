@@ -1408,3 +1408,82 @@
     border-radius: 4px;
     box-shadow: 3px 3px 0 0 var(--t-code-border);
 }
+
+/* পূর্ণাঙ্গ টেমপ্লেট সেকশন (Kicker পিল, হেডলাইন, ইন্ট্রো, লেবেলযুক্ত কোড বক্স ও CTA বাটন) */
+.sync-card-kicker-pill {
+    align-self: flex-start;
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: var(--t-accent, #111111);
+    color: var(--t-accent-text, #ffffff);
+}
+.sync-card-headline {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--t-card-text, inherit);
+}
+.sync-bizmsg-card.is-layout-brutal .sync-card-headline {
+    text-transform: uppercase;
+}
+.sync-card-intro {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--t-muted-text, inherit);
+}
+.sync-bizmsg-card.has-page-theme .sync-card-code-box {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--t-code-bg);
+    border: 1.5px solid var(--t-code-border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.sync-bizmsg-card.has-page-theme .sync-card-code-box .sync-otpcard-kicker {
+    color: var(--t-code-text);
+    opacity: 0.82;
+}
+.sync-bizmsg-card.has-page-theme .sync-card-code-box .sync-otpcard-code-row {
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+.sync-bizmsg-card.has-page-theme.is-layout-brutal .sync-card-code-box {
+    border-width: 2px;
+    border-radius: 4px;
+    box-shadow: 3px 3px 0 0 var(--t-code-border);
+}
+.sync-card-cta-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    align-self: flex-start;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+    background: var(--t-accent, #111111);
+    color: var(--t-accent-text, #ffffff);
+    transition: transform 0.12s ease, opacity 0.12s ease;
+}
+.sync-card-cta-btn:active {
+    transform: scale(0.98);
+}
+.sync-bizmsg-card.has-page-theme.is-layout-brutal .sync-card-cta-btn {
+    border-radius: 2px;
+    box-shadow: 3px 3px 0 0 var(--t-header-bg);
+}

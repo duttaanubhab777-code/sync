@@ -65,6 +65,46 @@ export const resolveMessageBrand = (sender, rawBrand, env = process.env) => {
     };
 };
 
+
+export const sanitizeSafeHttpsUrl = rawUrl => {
+    const s = String(rawUrl || "").trim();
+    if (!s || s.length > 300) return "";
+    try {
+        const u = new URL(s);
+        if (u.protocol !== "https:") return "";
+        if (u.username || u.password) return "";
+        return u.toString();
+    } catch {
+        return "";
+    }
+};
+
+export const sanitizeCardContent = raw => {
+    if (!raw || typeof raw !== "object") return null;
+    const kicker = cleanPlainText(raw.kicker || "", 40);
+    const headline = cleanPlainText(raw.headline || "", 100);
+    const intro = cleanPlainText(raw.intro || "", 500);
+    const codeLabel = cleanPlainText(raw.codeLabel || "", 50);
+    const footerNote = cleanPlainText(raw.footerNote || "", 220);
+    if (!kicker && !headline && !intro && !codeLabel && !footerNote) return null;
+    return {
+        ...(kicker ? { kicker } : {}),
+        ...(headline ? { headline } : {}),
+        ...(intro ? { intro } : {}),
+        ...(codeLabel ? { codeLabel } : {}),
+        ...(footerNote ? { footerNote } : {})
+    };
+};
+
+export const sanitizeCardCta = (raw, sender, env = process.env) => {
+    if (!raw || typeof raw !== "object") return null;
+    if (!isFirstPartySender(sender, env)) return null;
+    const label = cleanPlainText(raw.label || "", 40);
+    const url = sanitizeSafeHttpsUrl(raw.url || "");
+    if (!label || !url) return null;
+    return { label, url };
+};
+
 export const makeHttpError = (status, message, extra = {}) => {
     const err = new Error(message);
     err.status = status;
@@ -136,6 +176,14 @@ export const validateMessageBody = raw => {
         themeId:
             typeof body.themeId === "string" && body.themeId.trim()
                 ? body.themeId.trim().slice(0, 40)
+                : undefined,
+        cardContent:
+            body.cardContent && typeof body.cardContent === "object"
+                ? body.cardContent
+                : undefined,
+        cta:
+            body.cta && typeof body.cta === "object"
+                ? body.cta
                 : undefined
     };
 };
@@ -205,6 +253,11 @@ export const buildCardMessage = ({
         };
     }
 
+    const cardContent = isFirstPartySender(sender, env)
+        ? sanitizeCardContent(body.cardContent)
+        : null;
+    const cta = sanitizeCardCta(body.cta, sender, env);
+
     if (isOtp) {
         const minutes = Math.ceil(ttlSeconds / 60);
         const tplBody = customTpl?.body || DEFAULT_OTP_TEMPLATE;
@@ -231,6 +284,8 @@ export const buildCardMessage = ({
             senderAvatar: effectiveAvatar,
             badgeVariant: brand ? "email_sender" : "business",
             ...(pinnedTheme ? { theme: pinnedTheme } : {}),
+            ...(cardContent ? { cardContent } : {}),
+            ...(cta ? { cta } : {}),
             ...(brand ? { brandName: brand.name, deliveredBy } : {})
         };
     }
@@ -272,6 +327,8 @@ export const buildCardMessage = ({
         senderAvatar: effectiveAvatar,
         badgeVariant: brand ? "email_sender" : "business",
             ...(pinnedTheme ? { theme: pinnedTheme } : {}),
+            ...(cardContent ? { cardContent } : {}),
+            ...(cta ? { cta } : {}),
             ...(brand ? { brandName: brand.name, deliveredBy } : {})
     };
 };

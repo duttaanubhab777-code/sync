@@ -1,5 +1,5 @@
 import React from "react";
-import { Building2 } from "lucide-react";
+import { Building2, ExternalLink } from "lucide-react";
 import Avatar from "../Avatar.jsx";
 import VerifiedBadge from "../VerifiedBadge.jsx";
 
@@ -7,16 +7,23 @@ const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const SAFE_LAYOUTS = new Set(["standard", "compact", "vault", "terminal", "ticket", "editorial", "neon", "brutal"]);
 
 const safeHex = v => (SAFE_HEX_RE.test(String(v || "")) ? String(v) : "");
+const safeHttpsUrl = raw => {
+    try {
+        const u = new URL(String(raw || "").trim());
+        return u.protocol === "https:" ? u.toString() : "";
+    } catch {
+        return "";
+    }
+};
 
-// পেজ-স্টাইল থিমযুক্ত Business / Contact Form / Alert / ভবিষ্যতের যেকোনো নোটিফিকেশন কার্ড
-// (শুধু নিরাপদ #RRGGBB টোকেন, কখনো raw HTML/CSS নয়)
+// পেজ-স্টাইল থিমযুক্ত পূর্ণাঙ্গ Business / Contact Form / Alert / ভবিষ্যতের যেকোনো মেইল কার্ড
 export default function BusinessCard({ card, sender }) {
     const senderName = card?.senderName || sender?.fullName || "Business";
     const senderAvatar = card?.senderAvatar || sender?.avatar || "";
     const deliveredBy =
         card?.deliveredBy && card.deliveredBy !== senderName ? card.deliveredBy : "";
     const badgeVariant = card?.badgeVariant === "email_sender" ? "email_sender" : "business";
-    const title = card?.title || "";
+    const title = card?.headline || card?.title || "";
     const body = card?.body || "";
     const tag = card?.tag || "Business";
 
@@ -26,6 +33,9 @@ export default function BusinessCard({ card, sender }) {
     const layout = SAFE_LAYOUTS.has(card?.theme?.layoutVariant)
         ? card.theme.layoutVariant
         : "";
+
+    const ctaUrl = safeHttpsUrl(card?.cta?.url);
+    const ctaLabel = card?.cta?.label ? String(card.cta.label).trim() : "";
 
     const themeStyle = hasRichPalette
         ? {
@@ -86,10 +96,30 @@ export default function BusinessCard({ card, sender }) {
             </div>
 
             <div className="sync-bizmsg-page-body">
+                {card?.kicker && (
+                    <span className="sync-card-kicker-pill">{card.kicker}</span>
+                )}
                 {title && title !== senderName && (
-                    <h4 className="sync-bizmsg-title">{title}</h4>
+                    <h4 className="sync-card-headline">{title}</h4>
+                )}
+                {card?.intro && (
+                    <p className="sync-card-intro">{card.intro}</p>
                 )}
                 {body && <p className="sync-bizmsg-body">{body}</p>}
+                {ctaLabel && ctaUrl && (
+                    <a
+                        href={ctaUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="sync-card-cta-btn"
+                    >
+                        <span>{ctaLabel}</span>
+                        <ExternalLink size={13} />
+                    </a>
+                )}
+                {card?.footerNote && (
+                    <div className="sync-otpcard-warn">{card.footerNote}</div>
+                )}
             </div>
         </div>
     );

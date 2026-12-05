@@ -86,6 +86,12 @@ const messageSchema = new Schema(
                 palette: Schema.Types.Mixed,
                 fallbackFrom: String
             },
+            kicker: String,
+            headline: String,
+            intro: String,
+            codeLabel: String,
+            footerNote: String,
+            cta: { label: String, url: String },
             code: String,
             expiresAt: Date,
             redacted: { type: Boolean, default: false }

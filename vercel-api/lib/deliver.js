@@ -165,6 +165,12 @@ export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgI
                 senderAvatar: effectiveSenderAvatar,
                 ...(content.badgeVariant ? { badgeVariant: content.badgeVariant } : {}),
                 ...(content.theme ? { theme: content.theme } : {}),
+                ...(content.cardContent?.kicker ? { kicker: content.cardContent.kicker } : {}),
+                ...(content.cardContent?.headline ? { headline: content.cardContent.headline } : {}),
+                ...(content.cardContent?.intro ? { intro: content.cardContent.intro } : {}),
+                ...(content.cardContent?.codeLabel ? { codeLabel: content.cardContent.codeLabel } : {}),
+                ...(content.cardContent?.footerNote ? { footerNote: content.cardContent.footerNote } : {}),
+                ...(content.cta ? { cta: content.cta } : {}),
                 ...(content.brandName ? { brandName: content.brandName } : {}),
                 ...(content.deliveredBy ? { deliveredBy: content.deliveredBy } : {}),
                 ...(content.templateFallbackFrom
