@@ -127,6 +127,44 @@ export default function BusinessRequestsAdmin({
     const [tplCounts, setTplCounts] = useState({ pending: 0, approved: 0, rejected: 0 });
     const [tplFilter, setTplFilter] = useState("pending");
     const [tplLoading, setTplLoading] = useState(false);
+    const [appRows, setAppRows] = useState([]);
+    const [appCounts, setAppCounts] = useState({ pending: 0, approved: 0, rejected: 0, revoked: 0 });
+    const [appFilter, setAppFilter] = useState("pending");
+    const [appLoading, setAppLoading] = useState(false);
+
+    const loadAppLinks = useCallback(async () => {
+        setAppLoading(true);
+        try {
+            const res = await api.get("/api/v1/admin/app-links", {
+                params: { status: appFilter }
+            });
+            const data = res.data?.data || {};
+            setAppRows(Array.isArray(data.appLinks) ? data.appLinks : []);
+            if (data.counts) setAppCounts(data.counts);
+        } catch (err) {
+            flashError?.(extractErrorMessage(err, "Could not load OTP Studio apps"));
+        } finally {
+            setAppLoading(false);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [appFilter]);
+
+    useEffect(() => {
+        loadAppLinks();
+    }, [loadAppLinks]);
+
+    const reviewAppLink = async (app, action) => {
+        setBusyId(app.id);
+        try {
+            await api.post(`/api/v1/admin/app-links/${app.id}/${action}`, {});
+            flashSuccess?.(`${app.name} ${action === "approve" ? "approved & sender created" : `${action}d`}`);
+            await loadAppLinks();
+        } catch (err) {
+            flashError?.(extractErrorMessage(err, `Could not ${action} app`));
+        } finally {
+            setBusyId(null);
+        }
+    };
 
     const loadTemplates = useCallback(async () => {
         setTplLoading(true);
@@ -259,9 +297,125 @@ export default function BusinessRequestsAdmin({
                     <LayoutTemplate size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />
                     Templates ({tplCounts.pending})
                 </button>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={adminSubTab === "apps"}
+                    className={`sync-docs-pill${adminSubTab === "apps" ? " is-active" : ""}`}
+                    onClick={() => setAdminSubTab("apps")}
+                >
+                    <Mail size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />
+                    OTP Apps ({appCounts.pending ?? 0})
+                </button>
             </div>
 
-            {adminSubTab === "templates" ? (
+            {adminSubTab === "apps" ? (
+                <div>
+                    <div className="sync-bizadm-filters" role="tablist">
+                        {[
+                            ...FILTERS,
+                            { id: "revoked", label: "Revoked", icon: Ban }
+                        ].map(f => {
+                            const Icon = f.icon;
+                            return (
+                                <button
+                                    key={f.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={appFilter === f.id}
+                                    className={`sync-bizadm-filter ${appFilter === f.id ? "active" : ""} is-${f.id}`}
+                                    onClick={() => setAppFilter(f.id)}
+                                >
+                                    <Icon size={15} />
+                                    <span>{f.label}</span>
+                                    <b>{appCounts[f.id] ?? 0}</b>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    {appLoading && appRows.length === 0 ? (
+                        <div className="sync-biz-loading">
+                            <Loader2 size={20} className="spin" />
+                            <span>Loading OTP Studio apps…</span>
+                        </div>
+                    ) : appRows.length === 0 ? (
+                        <div className="sync-empty-hint sync-bizadm-empty">
+                            <Mail size={24} />
+                            <span>No {appFilter} OTP Studio apps.</span>
+                        </div>
+                    ) : (
+                        <div className="sync-bizadm-list">
+                            {appRows.map(a => (
+                                <article key={a.id} className="sync-bizadm-card">
+                                    <div className="sync-bizadm-row">
+                                        <Avatar src={a.logoUrl} name={a.name} size={42} />
+                                        <div style={{ flex: 1, minWidth: 0 }}>
+                                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                                                <strong>{a.name}</strong>
+                                                {a.verification === "approved" && <VerifiedBadge variant="business" size={14} />}
+                                                <span className={`sync-bizadm-pill is-${a.verification}`}>
+                                                    {a.verification}
+                                                </span>
+                                            </div>
+                                            <div style={{ fontSize: 12, opacity: 0.78, marginTop: 3, display: "flex", gap: 10, flexWrap: "wrap" }}>
+                                                <span><Globe size={12} style={{ verticalAlign: "-2px" }} /> {a.domain}</span>
+                                                {a.esOwnerEmail && <span><Mail size={12} style={{ verticalAlign: "-2px" }} /> {a.esOwnerEmail}</span>}
+                                            </div>
+                                            <div style={{ fontSize: 11.5, marginTop: 5, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                                <span style={{ color: a.domainVerified ? "#22c55e" : "#f59e0b", fontWeight: 600 }}>
+                                                    {a.domainVerified ? "Domain Verified (.well-known)" : "Domain Not Verified"}
+                                                </span>
+                                                {a.flags?.nameConflict && (
+                                                    <span style={{ color: "#ef4444", fontWeight: 600 }}>Name conflict with existing sender</span>
+                                                )}
+                                                {a.flags?.needsNameReview && (
+                                                    <span style={{ color: "#f59e0b", fontWeight: 600 }}>Sensitive name keyword</span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="sync-bizadm-actions" style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                        {a.verification !== "approved" && (
+                                            <button
+                                                type="button"
+                                                className="sync-btn primary sm"
+                                                disabled={busyId === a.id || !a.domainVerified}
+                                                title={!a.domainVerified ? "Domain must be verified first" : "Approve & create dedicated Sync sender"}
+                                                onClick={() => reviewAppLink(a, "approve")}
+                                            >
+                                                {busyId === a.id ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />}
+                                                <span>Approve</span>
+                                            </button>
+                                        )}
+                                        {a.verification === "pending" && (
+                                            <button
+                                                type="button"
+                                                className="sync-btn danger sm"
+                                                disabled={busyId === a.id}
+                                                onClick={() => reviewAppLink(a, "reject")}
+                                            >
+                                                <XCircle size={14} />
+                                                <span>Reject</span>
+                                            </button>
+                                        )}
+                                        {a.verification === "approved" && (
+                                            <button
+                                                type="button"
+                                                className="sync-btn danger sm"
+                                                disabled={busyId === a.id}
+                                                onClick={() => reviewAppLink(a, "revoke")}
+                                            >
+                                                <Ban size={14} />
+                                                <span>Revoke</span>
+                                            </button>
+                                        )}
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            ) : adminSubTab === "templates" ? (
                 <div>
                     <div className="sync-bizadm-filters" role="tablist">
                         {FILTERS.map(f => {
