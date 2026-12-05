@@ -7,7 +7,6 @@ import {
     deliverToSyncUser,
     findSyncRecipient,
     pushToSyncUser,
-    sendEmailFallback,
     writeDeliveryLog
 } from "../../lib/deliver.js";
 
@@ -101,9 +100,9 @@ export default async function handler(req, res) {
                 clientMsgId
             });
             channel = "sync";
-        } else if (!recipient && body.to.email && sender.emailFallback) {
-            channel = "email";
         }
+        // ইমেইল fallback সম্পূর্ণ বন্ধ: Sync অ্যাকাউন্ট না থাকলে বা ব্লক থাকলে কিছুই পাঠানো হয় না
+        // (Sync কখনো নিজের নামে Gmail/ইমেইল পাঠায় না — ইমেইল পাঠায় শুধু Email Sender)
 
         // Vercel-এ waitUntil অবশ্যই res.json()-এর আগে রেজিস্টার করতে হয়
         const bgTask = (async () => {
@@ -121,18 +120,6 @@ export default async function handler(req, res) {
                         content,
                         rawRecipient: recipientKeyRaw,
                         channel: "sync",
-                        status: "delivered"
-                    })
-                ]);
-            } else if (channel === "email") {
-                await Promise.allSettled([
-                    sendEmailFallback(sender, String(body.to.email).trim(), content),
-                    writeDeliveryLog({
-                        sender,
-                        requestId: clientMsgId,
-                        content,
-                        rawRecipient: recipientKeyRaw,
-                        channel: "email",
                         status: "delivered"
                     })
                 ]);

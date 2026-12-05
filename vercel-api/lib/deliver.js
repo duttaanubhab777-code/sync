@@ -1,14 +1,11 @@
 import webpush from "web-push";
 import admin from "firebase-admin";
-import nodemailer from "nodemailer";
 import { BusinessDeliveryLog, Conversation, Message, PushSubscription, SenderTemplate, User } from "./models.js";
 import {
     DEFAULT_OTP_TEMPLATE,
-    OTP_SECURITY_FOOTER,
     cleanPlainText,
     renderTemplate
 } from "../../shared/templates.js";
-import { enforceEmailFallbackQuota } from "./limits.js";
 
 const normalizePhone = value => {
     let v = String(value || "").replace(/[\s\-()]/g, "");
@@ -313,118 +310,4 @@ export const pushToSyncUser = async ({ recipient, sender, content, conversationI
     }
 
     await Promise.allSettled(tasks);
-};
-
-// ---------- Email Fallback (Resend HTTP API বা Gmail SMTP) ----------
-const escapeHtml = s =>
-    String(s ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-
-export const sendEmailFallback = async (sender, toEmail, content) => {
-    await enforceEmailFallbackQuota(sender);
-
-    const appUrl = process.env.SYNC_APP_URL || "https://sync-5lfm.onrender.com";
-    const subject =
-        content.kind === "otp"
-            ? `Your ${sender.name} verification code`
-            : `${sender.name}: ${content.title}`;
-
-    const textBody = [
-        content.text,
-        content.kind === "otp" ? `\n${OTP_SECURITY_FOOTER}` : "",
-        `\nSent via Sync (${appUrl})`
-    ]
-        .filter(Boolean)
-        .join("\n");
-
-    const htmlBody = `
-        <div style="font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0d221c;color:#f3f7f4;border-radius:16px;">
-            <div style="font-size:13px;font-weight:700;color:#f5c451;text-transform:uppercase;letter-spacing:.05em;">${escapeHtml(sender.name)} via Sync</div>
-            <h2 style="margin:10px 0 12px;font-size:20px;color:#ffffff;">${escapeHtml(content.title)}</h2>
-            ${
-                content.kind === "otp"
-                    ? `<div style="margin:16px 0;padding:16px;text-align:center;font-size:30px;font-weight:800;letter-spacing:6px;background:#14362c;border:1px solid #f5c451;border-radius:12px;color:#ffe08a;">${escapeHtml(content.code)}</div>`
-                    : ""
-            }
-            <p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#d6e4dc;">${escapeHtml(content.text)}</p>
-            ${
-                content.kind === "otp"
-                    ? `<p style="margin:0 0 14px;font-size:12px;color:#9bb5a8;">${escapeHtml(OTP_SECURITY_FOOTER)}</p>`
-                    : ""
-            }
-            <hr style="border:0;border-top:1px solid rgba(255,255,255,0.1);margin:16px 0;" />
-            <p style="margin:0;font-size:12px;color:#8fa89c;">Get instant delivery in the Sync app — <a href="${escapeHtml(appUrl)}" style="color:#00ed64;">Join Sync</a></p>
-        </div>
-    `.trim();
-
-    // ১) সরাসরি নরমাল Gmail (যেমন sync93346@gmail.com + App Password — কোনো কাস্টম ডোমেইন লাগে না)
-    if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) {
-        const transporter = nodemailer.createTransport({
-            service: "gmail",
-            auth: {
-                user: process.env.GMAIL_USER,
-                pass: process.env.GMAIL_APP_PASSWORD
-            }
-        });
-        await transporter.sendMail({
-            from: `"${sender.name} via Sync" <${process.env.GMAIL_USER}>`,
-            to: toEmail,
-            subject,
-            text: textBody,
-            html: htmlBody,
-            headers: { "Auto-Submitted": "auto-generated" }
-        });
-        return;
-    }
-
-    // ২) বিদ্যমান PythonAnywhere মেইল রিলে (আলাদা Gmail App Password না দিলে এটা নিজে থেকেই কাজ করবে)
-    const relayBase = String(process.env.PYTHON_SERVICE_URL || "")
-        .trim()
-        .replace(/\/+$/, "");
-    if (relayBase && process.env.MAIL_RELAY_SECRET) {
-        const res = await fetch(`${relayBase}/api/v1/mail/send`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-Relay-Key": process.env.MAIL_RELAY_SECRET
-            },
-            body: JSON.stringify({
-                to: toEmail,
-                subject,
-                html: htmlBody,
-                fromName: `${sender.name} via Sync`
-            })
-        });
-        if (!res.ok) {
-            const detail = await res.text().catch(() => "");
-            console.error("[Vercel PythonRelay]", res.status, detail.slice(0, 200));
-        }
-        return;
-    }
-
-    // ৩) ভবিষ্যতে কাস্টম ডোমেইন নিলে ঐচ্ছিক Resend API
-    if (process.env.RESEND_API_KEY && process.env.MAIL_FROM) {
-        const res = await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: {
-                Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                from: process.env.MAIL_FROM,
-                to: [toEmail],
-                subject,
-                text: textBody,
-                html: htmlBody,
-                headers: { "Auto-Submitted": "auto-generated" }
-            })
-        });
-        if (!res.ok) {
-            const detail = await res.text().catch(() => "");
-            console.error("[Vercel Resend]", res.status, detail.slice(0, 200));
-        }
-    }
 };

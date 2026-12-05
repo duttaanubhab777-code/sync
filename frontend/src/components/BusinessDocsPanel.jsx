@@ -216,7 +216,7 @@ req.Header.Set("Authorization", "Bearer "+os.Getenv("SYNC_API_KEY"))
 req.Header.Set("Content-Type", "application/json")
 req.Header.Set("Idempotency-Key", uuid.NewString())
 resp, err := http.DefaultClient.Do(req)
-// 202 Accepted -> delivered to Sync (or email fallback automatically)`;
+// 202 Accepted -> delivered to the recipient's Sync account (no email is ever sent by Sync)`;
     }
     return `curl -X POST "${url}" \\
   -H "Authorization: Bearer $SYNC_API_KEY" \\

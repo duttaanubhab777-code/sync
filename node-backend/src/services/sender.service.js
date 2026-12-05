@@ -93,7 +93,7 @@ export const createSender = async ({
     name,
     avatar,
     domain = "",
-    emailFallback = true
+    emailFallback = false
 }) => {
     const limit = owner.senderLimit ?? 5;
     const activeCount = await BusinessSender.countDocuments({

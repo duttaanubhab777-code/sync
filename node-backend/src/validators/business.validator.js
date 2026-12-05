@@ -50,7 +50,7 @@ export const createSenderSchema = z.object({
         .optional()
         .default(""),
     avatar: z.string().url("Logo must be a valid URL").optional(),
-    emailFallback: z.boolean().optional().default(true)
+    emailFallback: z.boolean().optional().default(false)
 });
 
 // PATCH /api/v1/business/senders/:id

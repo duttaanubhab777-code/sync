@@ -56,9 +56,10 @@ const businessSenderSchema = new mongoose.Schema(
             default: "active",
             index: true
         },
+        // বন্ধ রাখা হয়েছে: Sync কখনো ইমেইল পাঠায় না (Vercel API এই মান আর পড়ে না)
         emailFallback: {
             type: Boolean,
-            default: true
+            default: false
         },
         dailyQuota: {
             type: Number,

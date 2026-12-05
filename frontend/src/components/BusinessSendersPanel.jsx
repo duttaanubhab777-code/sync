@@ -119,9 +119,6 @@ function SenderFormModal({ initial, user, busy, onCancel, onSave }) {
     const [avatar, setAvatar] = useState(
         initial?.identity?.avatar || user?.avatar || ""
     );
-    const [emailFallback, setEmailFallback] = useState(
-        initial ? Boolean(initial.emailFallback) : true
-    );
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState("");
     const fileRef = useRef(null);
@@ -164,7 +161,7 @@ function SenderFormModal({ initial, user, busy, onCancel, onSave }) {
             name: cleanName,
             domain: domain.trim(),
             avatar: avatar || undefined,
-            emailFallback
+            emailFallback: false
         });
     };
 
@@ -259,20 +256,6 @@ function SenderFormModal({ initial, user, busy, onCancel, onSave }) {
                         />
                     </div>
                 </div>
-
-                <label className="sync-sender-toggle">
-                    <input
-                        type="checkbox"
-                        checked={emailFallback}
-                        onChange={e => setEmailFallback(e.target.checked)}
-                    />
-                    <div>
-                        <strong>Email fallback</strong>
-                        <small>
-                            Deliver via email when the recipient does not have a Sync account yet.
-                        </small>
-                    </div>
-                </label>
 
                 <div className="sync-confirm-actions">
                     <button
@@ -612,9 +595,7 @@ export default function BusinessSendersPanel({ user }) {
                                             )}
                                             <span>
                                                 <Mail size={12} />
-                                                {s.emailFallback
-                                                    ? "Email fallback on"
-                                                    : "Sync only"}
+                                                Sync only
                                             </span>
                                         </div>
                                     </div>

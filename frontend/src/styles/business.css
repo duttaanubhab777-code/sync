@@ -832,6 +832,11 @@
 .sync-bizmsg-tag {
     display: inline-flex;
     align-items: center;
+    flex-shrink: 0;
+    max-width: 55%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     gap: 4px;
     padding: 2px 8px;
     border-radius: 999px;
