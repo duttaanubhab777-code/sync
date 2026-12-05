@@ -3,6 +3,7 @@ import {
     cleanPlainText,
     renderTemplate
 } from "../../shared/templates.js";
+import { BUILTIN_CARD_THEMES, resolveCardTheme } from "../../shared/card-themes.js";
 
 const CODE_RE = /^[A-Za-z0-9]{4,10}$/;
 
@@ -131,6 +132,10 @@ export const validateMessageBody = raw => {
         esAppId:
             typeof body.esAppId === "string" && body.esAppId.trim()
                 ? body.esAppId.trim().slice(0, 64)
+                : undefined,
+        themeId:
+            typeof body.themeId === "string" && body.themeId.trim()
+                ? body.themeId.trim().slice(0, 40)
                 : undefined
     };
 };
@@ -142,6 +147,7 @@ export const buildCardMessage = ({
     recipient,
     customTpl = null,
     tplKey = "",
+    themeCatalogue = BUILTIN_CARD_THEMES,
     env = process.env,
     logger = console
 }) => {
@@ -180,6 +186,24 @@ export const buildCardMessage = ({
     const effectiveAvatar = brand?.logoUrl || sender.identityUser?.avatar || "";
     const deliveredBy = brand ? brand.deliveredBy : "";
 
+    // Phase 3: সেন্ট্রাল কার্ড থিম রেজিস্ট্রি + মেসেজ-লেভেল ভার্সন পিন (অজানা থিম ⇒ default fallback, কখনো 400 নয়)
+    let pinnedTheme = null;
+    if (parseBoolFlag(env.SYNC_PHASE3_THEMES_ENABLED, false) && body.themeId) {
+        const resolved = resolveCardTheme({
+            themeId: body.themeId,
+            catalogue: themeCatalogue,
+            logger
+        });
+        pinnedTheme = {
+            id: resolved.id,
+            version: resolved.version,
+            accentColor: resolved.accentColor,
+            icon: resolved.icon,
+            layoutVariant: resolved.layoutVariant,
+            ...(resolved.fallbackFrom ? { fallbackFrom: resolved.fallbackFrom } : {})
+        };
+    }
+
     if (isOtp) {
         const minutes = Math.ceil(ttlSeconds / 60);
         const tplBody = customTpl?.body || DEFAULT_OTP_TEMPLATE;
@@ -205,6 +229,7 @@ export const buildCardMessage = ({
             senderName: effectiveName,
             senderAvatar: effectiveAvatar,
             badgeVariant: brand ? "email_sender" : "business",
+            ...(pinnedTheme ? { theme: pinnedTheme } : {}),
             ...(brand ? { brandName: brand.name, deliveredBy } : {})
         };
     }
@@ -245,6 +270,7 @@ export const buildCardMessage = ({
         senderName: effectiveName,
         senderAvatar: effectiveAvatar,
         badgeVariant: brand ? "email_sender" : "business",
+            ...(pinnedTheme ? { theme: pinnedTheme } : {}),
             ...(brand ? { brandName: brand.name, deliveredBy } : {})
     };
 };

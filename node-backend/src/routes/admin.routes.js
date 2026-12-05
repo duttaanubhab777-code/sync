@@ -36,6 +36,12 @@ import {
 } from "../controllers/businessAdmin.controller.js";
 import { createNotice, listNotices, deleteNotice } from "../controllers/notice.controller.js";
 import {
+    listAdminCardThemes,
+    upsertAdminCardTheme,
+    deprecateAdminCardTheme,
+    deleteAdminCardTheme
+} from "../controllers/cardThemeAdmin.controller.js";
+import {
     adminListWallpapers,
     createWallpaper,
     renameWallpaper,
@@ -80,6 +86,12 @@ router.post("/business-templates/:id/approve", approveBusinessTemplate);
 router.post("/business-templates/:id/reject", validate(rejectBusinessSchema), rejectBusinessTemplate);
 router.get("/business-senders", listAllBusinessSenders);
 router.patch("/business-senders/:id/first-party", verifySuperAdmin, setSenderFirstParty);
+
+// Sync কার্ড থিম রেজিস্ট্রি (Admin + Super Admin, delete-এর আগে deprecate বাধ্যতামূলক)
+router.get("/card-themes", listAdminCardThemes);
+router.put("/card-themes/:id", upsertAdminCardTheme);
+router.post("/card-themes/:id/deprecate", deprecateAdminCardTheme);
+router.delete("/card-themes/:id", deleteAdminCardTheme);
 
 router.get("/media", listMedia);
 router.delete("/media/chat/:id", removeChatMedia);

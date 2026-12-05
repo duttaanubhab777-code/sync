@@ -3,6 +3,9 @@ import { Check, Clock, Copy, ShieldCheck } from "lucide-react";
 import Avatar from "../Avatar.jsx";
 import VerifiedBadge from "../VerifiedBadge.jsx";
 
+const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const SAFE_LAYOUTS = new Set(["standard", "compact", "vault", "terminal", "ticket", "editorial", "neon", "brutal"]);
+
 const fmtCountdown = seconds => {
     const s = Math.max(0, Math.floor(seconds));
     const m = Math.floor(s / 60);
@@ -10,13 +13,22 @@ const fmtCountdown = seconds => {
     return `${m}:${String(r).padStart(2, "0")}`;
 };
 
-// Business Official Sender থেকে পাঠানো OTP কার্ড (বড় কোড, Copy বাটন, লাইভ কাউন্টডাউন ও স্থির নিরাপত্তা বার্তা)
+// Business Official Sender থেকে পাঠানো OTP কার্ড (বড় কোড, Copy বাটন, লাইভ কাউন্টডাউন, পিন করা থিম টোকেন)
 export default function OtpCard({ card, sender }) {
     const senderName = card?.senderName || sender?.fullName || "Business";
     const senderAvatar = card?.senderAvatar || sender?.avatar || "";
     const deliveredBy =
         card?.deliveredBy && card.deliveredBy !== senderName ? card.deliveredBy : "";
+    const badgeVariant = card?.badgeVariant === "email_sender" ? "email_sender" : "business";
     const expiresMs = card?.expiresAt ? new Date(card.expiresAt).getTime() : 0;
+
+    // নিরাপদ থিম টোকেন যাচাই (শুধু whitelisted hex ও layoutVariant, কখনো raw CSS/HTML নয়)
+    const accent = SAFE_HEX_RE.test(String(card?.theme?.accentColor || ""))
+        ? card.theme.accentColor
+        : "";
+    const layout = SAFE_LAYOUTS.has(card?.theme?.layoutVariant)
+        ? card.theme.layoutVariant
+        : "";
 
     const [now, setNow] = useState(() => Date.now());
     const [copied, setCopied] = useState(false);
@@ -47,20 +59,34 @@ export default function OtpCard({ card, sender }) {
         }
     };
 
+    const cardClass = [
+        "sync-bizmsg-card is-otp",
+        expired ? "is-expired" : "",
+        accent ? "has-theme" : "",
+        layout ? `is-layout-${layout}` : ""
+    ]
+        .filter(Boolean)
+        .join(" ");
+
     return (
-        <div className={`sync-bizmsg-card is-otp${expired ? " is-expired" : ""}`}>
+        <div
+            className={cardClass}
+            style={accent ? { "--card-accent": accent } : undefined}
+            data-theme-id={card?.theme?.id || undefined}
+            data-theme-ver={card?.theme?.version || undefined}
+        >
             <div className="sync-bizmsg-head">
                 <div className="sync-bizmsg-brand">
                     <Avatar src={senderAvatar} name={senderName} size={24} />
-                    <span className="sync-bizmsg-name">
-                        {senderName}
-                        <VerifiedBadge variant={card?.badgeVariant === "email_sender" ? "email_sender" : "business"} size={14} />
+                    <div className="sync-bizmsg-brand-text">
+                        <span className="sync-bizmsg-name">
+                            {senderName}
+                            <VerifiedBadge variant={badgeVariant} size={14} />
+                        </span>
                         {deliveredBy && (
-                            <span style={{ fontSize: "11px", opacity: 0.72, fontWeight: 400, marginLeft: 4 }}>
-                                via {deliveredBy}
-                            </span>
+                            <span className="sync-bizmsg-via">via {deliveredBy}</span>
                         )}
-                    </span>
+                    </div>
                 </div>
                 <span className="sync-bizmsg-tag is-otp">
                     <ShieldCheck size={11} />

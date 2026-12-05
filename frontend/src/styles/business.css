@@ -1243,3 +1243,37 @@
 @media (max-width: 560px) {
     .sync-tpl-row { grid-template-columns: 1fr; }
 }
+
+
+/* Phase 3: Sync কার্ড থিম টোকেন (শুধু নিরাপদ CSS custom property + whitelisted layout variant) */
+.sync-bizmsg-brand-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.2;
+}
+.sync-bizmsg-via {
+    font-size: 10.5px;
+    opacity: 0.72;
+    font-weight: 400;
+    margin-top: 2px;
+    white-space: nowrap;
+}
+.sync-bizmsg-card.has-theme {
+    border-color: color-mix(in srgb, var(--card-accent, #6366f1) 42%, transparent);
+    box-shadow: inset 0 2px 0 0 var(--card-accent, #6366f1);
+}
+.sync-bizmsg-card.has-theme .sync-bizmsg-tag.is-otp,
+.sync-bizmsg-card.has-theme .sync-otpcard-copy:not(.is-copied) {
+    background: var(--card-accent, #6366f1);
+    color: #ffffff;
+}
+.sync-bizmsg-card.is-layout-terminal {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.sync-bizmsg-card.is-layout-ticket {
+    border-style: dashed;
+}
+.sync-bizmsg-card.is-layout-brutal {
+    border-width: 2px;
+}

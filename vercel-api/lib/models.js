@@ -77,6 +77,14 @@ const messageSchema = new Schema(
             brandName: String,
             deliveredBy: String,
             templateFallbackFrom: String,
+            theme: {
+                id: String,
+                version: Number,
+                accentColor: String,
+                icon: String,
+                layoutVariant: String,
+                fallbackFrom: String
+            },
             code: String,
             expiresAt: Date,
             redacted: { type: Boolean, default: false }
@@ -150,3 +158,22 @@ const deliveryLogSchema = new Schema(
 
 export const SenderTemplate = getModel("SenderTemplate", senderTemplateSchema, "sendertemplates");
 export const BusinessDeliveryLog = getModel("BusinessDeliveryLog", deliveryLogSchema, "businessdeliverylogs");
+
+const cardThemeSchema = new Schema(
+    {
+        id: { type: String, required: true, unique: true },
+        version: { type: Number, default: 1 },
+        status: { type: String, default: "active" },
+        label: String,
+        tag: String,
+        desc: String,
+        accentColor: String,
+        icon: String,
+        layoutVariant: String,
+        otpTemplate: String,
+        deprecatedAt: Date,
+        deletedAt: Date
+    },
+    { timestamps: true, strict: false }
+);
+export const CardTheme = getModel("CardTheme", cardThemeSchema, "cardthemes");

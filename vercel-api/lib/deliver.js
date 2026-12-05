@@ -1,6 +1,7 @@
 import webpush from "web-push";
 import admin from "firebase-admin";
-import { BusinessDeliveryLog, Conversation, Message, PushSubscription, SenderTemplate, User } from "./models.js";
+import { BusinessDeliveryLog, CardTheme, Conversation, Message, PushSubscription, SenderTemplate, User } from "./models.js";
+import { mergeThemeCatalogue } from "../../shared/card-themes.js";
 import { buildCardMessage } from "./message-helpers.js";
 
 const normalizePhone = value => {
@@ -33,6 +34,21 @@ export const findSyncRecipient = async to => {
     return null;
 };
 
+
+let cachedThemes = null;
+let cachedThemesAt = 0;
+const loadMergedThemeCatalogue = async () => {
+    if (cachedThemes && Date.now() - cachedThemesAt < 60_000) return cachedThemes;
+    try {
+        const rows = await CardTheme.find().lean();
+        cachedThemes = mergeThemeCatalogue(rows, { includeDeprecated: true });
+        cachedThemesAt = Date.now();
+        return cachedThemes;
+    } catch {
+        return mergeThemeCatalogue([], { includeDeprecated: true });
+    }
+};
+
 export const buildMessageContent = async (sender, body, recipient) => {
     const isOtp = body.kind === "otp";
 
@@ -48,12 +64,14 @@ export const buildMessageContent = async (sender, body, recipient) => {
         }).lean();
     }
 
+    const themeCatalogue = body.themeId ? await loadMergedThemeCatalogue() : undefined;
     return buildCardMessage({
         sender,
         body,
         recipient,
         customTpl,
-        tplKey
+        tplKey,
+        ...(themeCatalogue ? { themeCatalogue } : {})
     });
 };
 
@@ -146,6 +164,7 @@ export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgI
                 senderName: effectiveSenderName,
                 senderAvatar: effectiveSenderAvatar,
                 ...(content.badgeVariant ? { badgeVariant: content.badgeVariant } : {}),
+                ...(content.theme ? { theme: content.theme } : {}),
                 ...(content.brandName ? { brandName: content.brandName } : {}),
                 ...(content.deliveredBy ? { deliveredBy: content.deliveredBy } : {}),
                 ...(content.templateFallbackFrom
