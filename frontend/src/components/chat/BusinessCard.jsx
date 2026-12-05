@@ -125,6 +125,31 @@ export default function BusinessCard({ card, sender }) {
                 {card?.intro && (
                     <p className="sync-card-intro">{card.intro}</p>
                 )}
+                {Array.isArray(card?.fields) && card.fields.length > 0 && (
+                    <div className="sync-bizmsg-fields">
+                        {card.fields.map((f, idx) => {
+                            const val = String(f?.value || "").trim();
+                            const href = safeHttpsUrl(val);
+                            const isEmail = !href && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val);
+                            return (
+                                <div key={`${f.label}-${idx}`} className="sync-bizmsg-field-row">
+                                    <span className="sync-bizmsg-field-label">{f.label}</span>
+                                    <span className="sync-bizmsg-field-val">
+                                        {href ? (
+                                            <a href={href} target="_blank" rel="noopener noreferrer">
+                                                {val}
+                                            </a>
+                                        ) : isEmail ? (
+                                            <a href={`mailto:${val}`}>{val}</a>
+                                        ) : (
+                                            val
+                                        )}
+                                    </span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
                 {body && <p className="sync-bizmsg-body">{body}</p>}
                 {ctaLabel && ctaUrl && (
                     <a

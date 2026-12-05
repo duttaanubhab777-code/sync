@@ -86,12 +86,22 @@ export const sanitizeCardContent = raw => {
     const intro = cleanPlainText(raw.intro || "", 500);
     const codeLabel = cleanPlainText(raw.codeLabel || "", 50);
     const footerNote = cleanPlainText(raw.footerNote || "", 220);
-    if (!kicker && !headline && !intro && !codeLabel && !footerNote) return null;
+    const fields = Array.isArray(raw.fields)
+        ? raw.fields
+              .slice(0, 6)
+              .map(f => ({
+                  label: cleanPlainText(f?.label || "", 30),
+                  value: cleanPlainText(f?.value || "", 240)
+              }))
+              .filter(f => f.label && f.value)
+        : [];
+    if (!kicker && !headline && !intro && !codeLabel && !footerNote && !fields.length) return null;
     return {
         ...(kicker ? { kicker } : {}),
         ...(headline ? { headline } : {}),
         ...(intro ? { intro } : {}),
         ...(codeLabel ? { codeLabel } : {}),
+        ...(fields.length ? { fields } : {}),
         ...(footerNote ? { footerNote } : {})
     };
 };
@@ -150,10 +160,10 @@ export const validateMessageBody = raw => {
     } else {
         const hasTpl = Boolean(String(body.template || "").trim());
         const text = String(body.text || body.vars?.message || "").trim();
-        if (!hasTpl && (!text || text.length > 500)) {
+        if (!hasTpl && (!text || text.length > 1200)) {
             throw makeHttpError(
                 400,
-                "'text' (or an approved 'template') is required and must be 1–500 characters"
+                "'text' (or an approved 'template') is required and must be 1–1200 characters"
             );
         }
     }
@@ -294,7 +304,7 @@ export const buildCardMessage = ({
     const fallbackNoticeText =
         cleanPlainText(
             body.text || body.vars?.message || body.title || "You have a new update.",
-            500
+            1200
         ) || "You have a new update.";
 
     const renderedText = customTpl

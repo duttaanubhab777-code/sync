@@ -141,3 +141,47 @@ test("Security hardening: SSRF protection blocks localhost, IP literals, and int
         assert.equal(res.verified, false, `${host} must be rejected without calling fetch`);
     }
 });
+
+test("Contact Form cardContent.fields preserves Sender, Email, Subject, Source, IP and strips HTML/XSS up to 1200-char body", () => {
+    const sender = {
+        _id: "507f1f77bcf86cd799439011",
+        name: "Email Sender",
+        isFirstParty: true,
+        identityUser: { avatar: "https://cdn.example.com/es.png" }
+    };
+    const longMsg = "Hello team, this is a full contact form message. ".repeat(15).trim();
+    const out = buildCardMessage({
+        sender,
+        body: {
+            to: { email: "owner@example.com" },
+            kind: "notification",
+            title: "New email from Test",
+            text: longMsg,
+            tag: "New Email",
+            themeId: "tech",
+            cardContent: {
+                kicker: "NEW CONTACT LEAD",
+                headline: "[Portfolio] Testing theme",
+                intro: "New contact form message from Test.",
+                fields: [
+                    { label: "Sender", value: "Test <b>User</b>" },
+                    { label: "Email", value: "aanews512@gmail.com" },
+                    { label: "Subject", value: "[Portfolio] Testing theme" },
+                    { label: "Source", value: "https://duttaanubhab777-code.github.io/My-Portfolio/contact.html" },
+                    { label: "IP", value: "203.0.113.42" }
+                ],
+                footerNote: "Open Email Sender to view history or reply."
+            }
+        },
+        recipient: { fullName: "Anubhab" },
+        env: { SYNC_PHASE3_THEMES_ENABLED: "true" }
+    });
+
+    assert.equal(out.kind, "business");
+    assert.equal(out.theme.id, "tech");
+    assert.equal(out.text, longMsg);
+    assert.equal(out.cardContent.fields.length, 5);
+    assert.equal(out.cardContent.fields[0].value, "Test bUser/b");
+    assert.equal(out.cardContent.fields[3].value, "https://duttaanubhab777-code.github.io/My-Portfolio/contact.html");
+    assert.equal(out.cardContent.fields[4].value, "203.0.113.42");
+});

@@ -1529,3 +1529,47 @@
 .sync-bizmsg-card.has-page-theme.has-fonts .sync-card-headline,
 .sync-bizmsg-card.has-page-theme.has-fonts .sync-bizmsg-title { font-family: var(--t-font-head); }
 .sync-bizmsg-card.has-page-theme.has-fonts .sync-otpcard-code { font-family: var(--t-font-code); }
+
+/* Contact Form / Lead metadata table inside BusinessCard (Sender, Email, Subject, Source, IP) */
+.sync-bizmsg-fields {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--t-border, rgba(148, 163, 184, 0.28));
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--t-card-bg, rgba(15, 23, 42, 0.04));
+}
+.sync-bizmsg-card.is-layout-brutal .sync-bizmsg-fields {
+    border: 2px solid var(--t-border, #111111);
+    border-radius: 4px;
+}
+.sync-bizmsg-field-row {
+    display: grid;
+    grid-template-columns: 74px 1fr;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--t-border, rgba(148, 163, 184, 0.2));
+    font-size: 0.78rem;
+    line-height: 1.4;
+}
+.sync-bizmsg-field-row:last-child {
+    border-bottom: none;
+}
+.sync-bizmsg-field-label {
+    font-weight: 800;
+    font-size: 0.68rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--t-muted-text, #64748b);
+    padding-top: 1px;
+}
+.sync-bizmsg-field-val {
+    color: var(--t-card-text, #0f172a);
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+.sync-bizmsg-field-val a {
+    color: var(--t-accent, #2563eb);
+    text-decoration: underline;
+    word-break: break-all;
+}

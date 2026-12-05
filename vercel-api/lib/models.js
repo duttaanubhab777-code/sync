@@ -95,6 +95,7 @@ const messageSchema = new Schema(
             headline: String,
             intro: String,
             codeLabel: String,
+            fields: [{ label: String, value: String, _id: false }],
             footerNote: String,
             cta: { label: String, url: String },
             code: String,

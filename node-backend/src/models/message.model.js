@@ -39,6 +39,7 @@ const messageSchema = new Schema(
             senderName: { type: String, trim: true, maxlength: 60 },
             senderAvatar: { type: String, trim: true, maxlength: 500 },
             code: { type: String, trim: true, maxlength: 16 },
+            fields: [{ label: String, value: String, _id: false }],
             expiresAt: { type: Date },
             redacted: { type: Boolean, default: false }
         },

@@ -190,6 +190,7 @@ export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgI
                 ...(content.cardContent?.headline ? { headline: content.cardContent.headline } : {}),
                 ...(content.cardContent?.intro ? { intro: content.cardContent.intro } : {}),
                 ...(content.cardContent?.codeLabel ? { codeLabel: content.cardContent.codeLabel } : {}),
+                ...(content.cardContent?.fields?.length ? { fields: content.cardContent.fields } : {}),
                 ...(content.cardContent?.footerNote ? { footerNote: content.cardContent.footerNote } : {}),
                 ...(content.cta ? { cta: content.cta } : {}),
                 ...(content.brandName ? { brandName: content.brandName } : {}),
