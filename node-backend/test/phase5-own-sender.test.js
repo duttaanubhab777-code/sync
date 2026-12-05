@@ -137,3 +137,31 @@ test("buildMovedToOwnChatNotice generates deterministic one-time clientMsgId per
     assert.equal(n1.clientMsgId, "biz:es-moved:app_1:u_42");
     assert.match(n1.content.text, /Qurix is now verified on Sync/);
 });
+
+test("own-sender keeps full cardContent and CTA button when routed via platform call", () => {
+    const card = buildCardMessage({
+        sender: { ...ownSender, isPlatformProvisioned: true },
+        trustedPlatformCall: true,
+        body: {
+            to: { email: "u@example.com" },
+            kind: "otp",
+            code: "133729",
+            themeId: "brutal",
+            cardContent: {
+                kicker: "NEW ACCOUNT",
+                headline: "Welcome to Beyonder Ai",
+                intro: "Thanks for joining Beyonder Ai.",
+                codeLabel: "EMAIL VERIFICATION CODE",
+                footerNote: "Didn't create an account? Ignore this."
+            },
+            cta: { label: "Visit Beyonder Ai", url: "https://anubhabdutta.pythonanywhere.com" }
+        },
+        recipient: { fullName: "Anubhab" },
+        env: { SYNC_PHASE3_THEMES_ENABLED: "true" }
+    });
+    assert.equal(card.senderName, "Qurix");
+    assert.equal(card.badgeVariant, "business");
+    assert.equal(card.cardContent.headline, "Welcome to Beyonder Ai");
+    assert.equal(card.cta.label, "Visit Beyonder Ai");
+    assert.equal(card.theme.id, "brutal");
+});

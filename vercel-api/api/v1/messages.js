@@ -55,7 +55,7 @@ export default async function handler(req, res) {
         }
 
         const effectiveBody = routedToOwnSender ? { ...body, brand: undefined } : body;
-        const content = await buildMessageContent(activeSender, effectiveBody, recipient);
+        const content = await buildMessageContent(activeSender, effectiveBody, recipient, { trustedPlatformCall: routedToOwnSender });
 
         const rawIdem = String(req.headers?.["idempotency-key"] || "").trim().slice(0, 80);
         const clientMsgId = `biz:${rawIdem || randomUUID()}`;

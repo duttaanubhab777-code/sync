@@ -39,6 +39,25 @@ let cachedThemes = null;
 let cachedThemesAt = 0;
 const loadMergedThemeCatalogue = async () => {
     if (cachedThemes && Date.now() - cachedThemesAt < 60_000) return cachedThemes;
+    const remoteUrl = String(process.env.THEME_SERVICE_URL || "").trim().replace(/\/+$/, "");
+    if (remoteUrl) {
+        try {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 3000);
+            const r = await fetch(`${remoteUrl}/api/themes`, { signal: ctrl.signal });
+            clearTimeout(t);
+            if (r.ok) {
+                const j = await r.json().catch(() => null);
+                if (Array.isArray(j?.data?.themes) && j.data.themes.length) {
+                    cachedThemes = j.data.themes;
+                    cachedThemesAt = Date.now();
+                    return cachedThemes;
+                }
+            }
+        } catch {
+            // fallback to DB + built-in
+        }
+    }
     try {
         const rows = await CardTheme.find().lean();
         cachedThemes = mergeThemeCatalogue(rows, { includeDeprecated: true });
@@ -49,7 +68,7 @@ const loadMergedThemeCatalogue = async () => {
     }
 };
 
-export const buildMessageContent = async (sender, body, recipient) => {
+export const buildMessageContent = async (sender, body, recipient, { trustedPlatformCall = false } = {}) => {
     const isOtp = body.kind === "otp";
 
     // কাস্টম অনুমোদিত টেমপ্লেট দেওয়া থাকলে সেটা লোড করা
@@ -71,6 +90,7 @@ export const buildMessageContent = async (sender, body, recipient) => {
         recipient,
         customTpl,
         tplKey,
+        trustedPlatformCall,
         ...(themeCatalogue ? { themeCatalogue } : {})
     });
 };

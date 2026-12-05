@@ -96,9 +96,9 @@ export const sanitizeCardContent = raw => {
     };
 };
 
-export const sanitizeCardCta = (raw, sender, env = process.env) => {
+export const sanitizeCardCta = (raw, sender, env = process.env, trustedPlatformCall = false) => {
     if (!raw || typeof raw !== "object") return null;
-    if (!isFirstPartySender(sender, env)) return null;
+    if (!trustedPlatformCall && !sender?.isPlatformProvisioned && !isFirstPartySender(sender, env)) return null;
     const label = cleanPlainText(raw.label || "", 40);
     const url = sanitizeSafeHttpsUrl(raw.url || "");
     if (!label || !url) return null;
@@ -196,6 +196,7 @@ export const buildCardMessage = ({
     customTpl = null,
     tplKey = "",
     themeCatalogue = BUILTIN_CARD_THEMES,
+    trustedPlatformCall = false,
     env = process.env,
     logger = console
 }) => {
@@ -253,10 +254,9 @@ export const buildCardMessage = ({
         };
     }
 
-    const cardContent = isFirstPartySender(sender, env)
-        ? sanitizeCardContent(body.cardContent)
-        : null;
-    const cta = sanitizeCardCta(body.cta, sender, env);
+    const isTrusted = Boolean(trustedPlatformCall || sender?.isPlatformProvisioned || isFirstPartySender(sender, env));
+    const cardContent = isTrusted ? sanitizeCardContent(body.cardContent) : null;
+    const cta = sanitizeCardCta(body.cta, sender, env, isTrusted);
 
     if (isOtp) {
         const minutes = Math.ceil(ttlSeconds / 60);
