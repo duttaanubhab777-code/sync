@@ -4,7 +4,7 @@ import {
     DEFAULT_CARD_THEME_ID,
     computeCatalogueEtag,
     mergeThemeCatalogue
-} from "../../shared/card-themes.js";
+} from "../../../shared/card-themes.js";
 
 // GET /api/v1/themes — ভার্সনযুক্ত Sync কার্ড থিম ক্যাটালগ (ETag + 304 সাপোর্ট, কোনো সিক্রেট নেই)
 export default async function handler(req, res) {
