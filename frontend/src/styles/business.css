@@ -1487,3 +1487,30 @@
     border-radius: 2px;
     box-shadow: 3px 3px 0 0 var(--t-header-bg);
 }
+
+/* Education & Campus (Notebook): নোটবুকের লাল মার্জিন লাইন + কাঠের ফ্রেমের সবুজ চকবোর্ড কোড বক্স */
+.sync-bizmsg-card.has-page-theme.is-layout-notebook .sync-otpcard-page-body,
+.sync-bizmsg-card.has-page-theme.is-layout-notebook .sync-bizmsg-page-body {
+    border-left: 3px solid #fca5a5;
+    padding-left: 14px;
+}
+.sync-bizmsg-card.has-page-theme.is-layout-notebook .sync-card-headline {
+    font-family: Georgia, "Times New Roman", serif;
+}
+.sync-bizmsg-card.has-page-theme.is-layout-notebook .sync-card-code-box {
+    border: 4px solid #92400e;
+    border-radius: 8px;
+    box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.35);
+}
+.sync-bizmsg-card.has-page-theme.is-layout-notebook .sync-otpcard-copy:not(.is-copied) {
+    background: #fef9c3;
+    color: #14532d;
+}
+/* Editorial / Research / Legal / Real Estate: সেরিফ হেডলাইন + ডাবল রুল বর্ডার */
+.sync-bizmsg-card.has-page-theme.is-layout-editorial .sync-card-headline {
+    font-family: Georgia, "Times New Roman", serif;
+}
+.sync-bizmsg-card.has-page-theme.is-layout-editorial .sync-card-code-box {
+    border-style: double;
+    border-width: 3px;
+}

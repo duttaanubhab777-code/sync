@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { cleanPlainText, validateTemplate } from "./templates.js";
 
 // Sync + Email Sender একক থিম রেজিস্ট্রি (Single Source of Truth)
-// এখানে নতুন থিম যোগ করলেই Sync কার্ড ও Email Sender OTP Studio—দুটোতেই অটোমেটিক চলে আসবে।
+// প্রতিটি থিমের হেক্স রঙ Email Sender-এর emailThemes.js ও leadEmailThemes.js থেকে হুবহু মিলিয়ে নেওয়া।
 // নিরাপত্তা: শুধু whitelisted #RRGGBB রঙ ও enum টোকেন — কখনো কোনো raw HTML বা CSS নয়।
 export const DEFAULT_CARD_THEME_ID = "modern";
 
@@ -38,54 +38,54 @@ export const ALLOWED_LAYOUT_VARIANTS = new Set([
     "ticket",
     "editorial",
     "neon",
-    "brutal"
+    "brutal",
+    "notebook"
 ]);
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const THEME_ID_RE = /^[a-z0-9_-]{2,40}$/;
 
 export const DEFAULT_PALETTE = Object.freeze({
-    cardBg: "#0f172a",
-    cardText: "#f1f5f9",
-    mutedText: "#94a3b8",
-    headerBg: "#4f46e5",
-    headerBg2: "#7c3aed",
+    cardBg: "#ffffff",
+    cardText: "#0b1a33",
+    mutedText: "#526480",
+    headerBg: "#1a6dff",
+    headerBg2: "#19c3ff",
     headerText: "#ffffff",
-    codeBoxBg: "#1e293b",
-    codeBoxBorder: "#6366f1",
-    codeText: "#ffffff",
-    accentColor: "#6366f1",
+    codeBoxBg: "#eef4ff",
+    codeBoxBorder: "#93c5fd",
+    codeText: "#0b1a33",
+    accentColor: "#1a6dff",
     accentText: "#ffffff",
-    noticeBg: "#1e1b4b",
-    noticeBorder: "#4338ca",
-    noticeText: "#c7d2fe",
-    borderColor: "#4f46e5"
+    noticeBg: "#fff8f1",
+    noticeBorder: "#fed7aa",
+    noticeText: "#9a3412",
+    borderColor: "#dbe4f3"
 });
 
 const PALETTE_KEYS = Object.keys(DEFAULT_PALETTE);
 
-export const sanitizeHexColor = (raw, fallback = "#6366f1") => {
+export const sanitizeHexColor = (raw, fallback = "#1a6dff") => {
     const s = String(raw || "").trim();
     return HEX_RE.test(s) ? s.toLowerCase() : fallback;
 };
 
-export const sanitizePalette = (rawPalette = {}, fallbackAccent = "#6366f1") => {
+export const sanitizePalette = (rawPalette = {}, fallbackAccent = "#1a6dff") => {
     const src = rawPalette && typeof rawPalette === "object" ? rawPalette : {};
     const accent = sanitizeHexColor(src.accentColor || fallbackAccent, DEFAULT_PALETTE.accentColor);
     const out = {};
     for (const k of PALETTE_KEYS) {
-        const fb = k === "accentColor" || k === "borderColor" || k === "codeBoxBorder" ? accent : DEFAULT_PALETTE[k];
+        const fb = k === "accentColor" ? accent : DEFAULT_PALETTE[k];
         out[k] = sanitizeHexColor(src[k], fb);
     }
     return out;
 };
 
-// ছোট হেল্পার: পেজ-স্টাইল থিম তৈরি করতে
 const makeTheme = (id, label, tag, desc, icon, layoutVariant, palette) => {
     const p = sanitizePalette(palette, palette.accentColor);
     return {
         id,
-        version: 2,
+        version: 3,
         status: "active",
         label,
         tag,
@@ -98,7 +98,7 @@ const makeTheme = (id, label, tag, desc, icon, layoutVariant, palette) => {
     };
 };
 
-// Email Sender + Sync ২৪টি পেজ-স্টাইল কার্ড থিম (এক জায়গায়)
+// Email Sender-এর emailThemes.js ও leadEmailThemes.js-এর সাথে হুবহু রঙ মিলিয়ে ২৫টি পেজ-স্টাইল থিম
 export const BUILTIN_CARD_THEMES = Object.freeze([
     makeTheme("classic", "Email Sender Classic", "Default Signature", "Signature deep-navy card with blue-to-orange gradient header", "mail", "standard", {
         cardBg: "#0f172a", cardText: "#f8fafc", mutedText: "#94a3b8",
@@ -108,196 +108,196 @@ export const BUILTIN_CARD_THEMES = Object.freeze([
         noticeBg: "#1e293b", noticeBorder: "#334155", noticeText: "#cbd5e1",
         borderColor: "#3b82f6"
     }),
-    makeTheme("modern", "Modern SaaS", "SaaS & Startups", "Gradient hero header & floating verification box", "sparkles", "standard", {
-        cardBg: "#ffffff", cardText: "#0f172a", mutedText: "#475569",
-        headerBg: "#4f46e5", headerBg2: "#7c3aed", headerText: "#ffffff",
-        codeBoxBg: "#eef2ff", codeBoxBorder: "#6366f1", codeText: "#1e1b4b",
-        accentColor: "#4f46e5", accentText: "#ffffff",
-        noticeBg: "#f1f5f9", noticeBorder: "#cbd5e1", noticeText: "#334155",
-        borderColor: "#6366f1"
+    makeTheme("modern", "Modern SaaS", "SaaS & Startups", "Vibrant blue-cyan-orange gradient hero & crisp white card", "sparkles", "standard", {
+        cardBg: "#ffffff", cardText: "#0b1a33", mutedText: "#526480",
+        headerBg: "#1a6dff", headerBg2: "#19c3ff", headerText: "#ffffff",
+        codeBoxBg: "#eef4ff", codeBoxBorder: "#93c5fd", codeText: "#0b1a33",
+        accentColor: "#1a6dff", accentText: "#ffffff",
+        noticeBg: "#fff8f1", noticeBorder: "#fed7aa", noticeText: "#9a3412",
+        borderColor: "#dbe4f3"
     }),
-    makeTheme("minimal", "Minimal Clean", "Productivity & Docs", "Crisp Swiss paper layout & hairline rules", "layers", "compact", {
-        cardBg: "#ffffff", cardText: "#111827", mutedText: "#6b7280",
-        headerBg: "#f8fafc", headerBg2: "#f1f5f9", headerText: "#0f172a",
-        codeBoxBg: "#f9fafb", codeBoxBorder: "#10b981", codeText: "#065f46",
+    makeTheme("minimal", "Minimal Clean", "Productivity & Docs", "Crisp Swiss paper layout, hairline rules & calm typography", "layers", "compact", {
+        cardBg: "#ffffff", cardText: "#111827", mutedText: "#4b5563",
+        headerBg: "#ffffff", headerBg2: "#f9fafb", headerText: "#111827",
+        codeBoxBg: "#f9fafb", codeBoxBorder: "#10b981", codeText: "#111827",
         accentColor: "#10b981", accentText: "#ffffff",
-        noticeBg: "#ecfdf5", noticeBorder: "#a7f3d0", noticeText: "#065f46",
+        noticeBg: "#fafafa", noticeBorder: "#e5e7eb", noticeText: "#374151",
+        borderColor: "#e5e7eb"
+    }),
+    makeTheme("corporate", "Corporate Executive", "Enterprise & B2B", "Executive navy crest, gold trim & ruled vault box", "shield", "vault", {
+        cardBg: "#ffffff", cardText: "#091b34", mutedText: "#47566e",
+        headerBg: "#071426", headerBg2: "#0f294d", headerText: "#ffffff",
+        codeBoxBg: "#f8fafd", codeBoxBorder: "#c9d5e6", codeText: "#091b34",
+        accentColor: "#091b34", accentText: "#ffffff",
+        noticeBg: "#f4f7fc", noticeBorder: "#dce5f2", noticeText: "#3d4e66",
+        borderColor: "#c9d5e6"
+    }),
+    makeTheme("dark", "Dark Obsidian", "Developer & Night", "Deep obsidian slate, luminous accent & warm amber notice", "moon", "standard", {
+        cardBg: "#0b1222", cardText: "#ffffff", mutedText: "#9bb0d1",
+        headerBg: "#0f182d", headerBg2: "#1b2a47", headerText: "#f1f6ff",
+        codeBoxBg: "#060b16", codeBoxBorder: "#283c63", codeText: "#19c3ff",
+        accentColor: "#19c3ff", accentText: "#04070e",
+        noticeBg: "#271809", noticeBorder: "#6b3d12", noticeText: "#fdba74",
+        borderColor: "#1e2d4d"
+    }),
+    makeTheme("tech", "Tech & Software", "Software & Cloud", "IDE tab header, 200 OK strip & cyan code matrix", "cpu", "terminal", {
+        cardBg: "#0f172a", cardText: "#f8fafc", mutedText: "#94a3b8",
+        headerBg: "#0b1120", headerBg2: "#1e293b", headerText: "#38bdf8",
+        codeBoxBg: "#081022", codeBoxBorder: "#1e3a5f", codeText: "#38bdf8",
+        accentColor: "#38bdf8", accentText: "#070b14",
+        noticeBg: "#0b1120", noticeBorder: "#1e293b", noticeText: "#94a3b8",
+        borderColor: "#1e293b"
+    }),
+    makeTheme("chat", "Real-Time Chat", "Chat & Messaging", "Live chat bubbles, online dot & emerald accent", "send", "compact", {
+        cardBg: "#f2f6fb", cardText: "#0f172a", mutedText: "#475569",
+        headerBg: "#ffffff", headerBg2: "#f8fafc", headerText: "#0f172a",
+        codeBoxBg: "#10b981", codeBoxBorder: "#059669", codeText: "#ffffff",
+        accentColor: "#10b981", accentText: "#ffffff",
+        noticeBg: "#ffffff", noticeBorder: "#dbe4f0", noticeText: "#334155",
+        borderColor: "#d7e2ee"
+    }),
+    makeTheme("banking", "Banking & FinTech", "Finance & Wallets", "Navy-gold security vault, anti-phishing shield & audit bar", "lock", "vault", {
+        cardBg: "#ffffff", cardText: "#06192e", mutedText: "#475569",
+        headerBg: "#06192e", headerBg2: "#0b2545", headerText: "#c89b3c",
+        codeBoxBg: "#f4f7fb", codeBoxBorder: "#06192e", codeText: "#06192e",
+        accentColor: "#06192e", accentText: "#ffffff",
+        noticeBg: "#fef9ec", noticeBorder: "#edd99e", noticeText: "#744f0d",
+        borderColor: "#c6d3e1"
+    }),
+    makeTheme("ecommerce", "E-Commerce Store", "Shops & Retail", "Thermal store receipt layout & jet-black code box", "award", "ticket", {
+        cardBg: "#ffffff", cardText: "#18181b", mutedText: "#52525b",
+        headerBg: "#18181b", headerBg2: "#27272a", headerText: "#ffffff",
+        codeBoxBg: "#18181b", codeBoxBorder: "#52525b", codeText: "#ffffff",
+        accentColor: "#18181b", accentText: "#ffffff",
+        noticeBg: "#faf8f5", noticeBorder: "#e5ddd3", noticeText: "#52525b",
+        borderColor: "#e5ddd3"
+    }),
+    makeTheme("education", "Education & Campus", "EdTech & Schools", "Cream notebook paper, dark green chalkboard with wood frame & sticky-note notice", "fileText", "notebook", {
+        cardBg: "#fffef8", cardText: "#1c1917", mutedText: "#44403c",
+        headerBg: "#14532d", headerBg2: "#166534", headerText: "#fef9c3",
+        codeBoxBg: "#14532d", codeBoxBorder: "#92400e", codeText: "#fef9c3",
+        accentColor: "#14532d", accentText: "#ffffff",
+        noticeBg: "#fefce8", noticeBorder: "#fde047", noticeText: "#854d0e",
+        borderColor: "#d9d6c7"
+    }),
+    makeTheme("research", "Research & Science", "Labs & Journals", "Academic monograph rules, TABLE 1 box & serif typography", "database", "editorial", {
+        cardBg: "#ffffff", cardText: "#0f172a", mutedText: "#475569",
+        headerBg: "#0f172a", headerBg2: "#1e293b", headerText: "#f8fafc",
+        codeBoxBg: "#f8fafc", codeBoxBorder: "#cbd5e1", codeText: "#0f172a",
+        accentColor: "#0f172a", accentText: "#ffffff",
+        noticeBg: "#f8fafc", noticeBorder: "#e2e8f0", noticeText: "#334155",
         borderColor: "#cbd5e1"
     }),
-    makeTheme("corporate", "Corporate Executive", "Enterprise & B2B", "Executive navy header & ruled vault box", "shield", "vault", {
-        cardBg: "#f8fafc", cardText: "#0f172a", mutedText: "#475569",
-        headerBg: "#0f172a", headerBg2: "#1e3a8a", headerText: "#ffffff",
-        codeBoxBg: "#ffffff", codeBoxBorder: "#1e40af", codeText: "#0f172a",
-        accentColor: "#1d4ed8", accentText: "#ffffff",
-        noticeBg: "#eff6ff", noticeBorder: "#bfdbfe", noticeText: "#1e3a8a",
-        borderColor: "#1e3a8a"
-    }),
-    makeTheme("dark", "Dark Obsidian", "Developer & Night", "Deep obsidian slate & amber glow digits", "moon", "standard", {
-        cardBg: "#0f172a", cardText: "#f1f5f9", mutedText: "#94a3b8",
-        headerBg: "#1e293b", headerBg2: "#0f172a", headerText: "#fbbf24",
-        codeBoxBg: "#020617", codeBoxBorder: "#f59e0b", codeText: "#fde68a",
-        accentColor: "#f59e0b", accentText: "#111827",
-        noticeBg: "#1e293b", noticeBorder: "#334155", noticeText: "#cbd5e1",
-        borderColor: "#f59e0b"
-    }),
-    makeTheme("tech", "Tech & Software", "Software & Cloud", "Blueprint header & cyan code matrix", "cpu", "terminal", {
-        cardBg: "#0b1120", cardText: "#e2e8f0", mutedText: "#94a3b8",
-        headerBg: "#083344", headerBg2: "#0e7490", headerText: "#ecfeff",
-        codeBoxBg: "#020617", codeBoxBorder: "#06b6d4", codeText: "#67e8f9",
-        accentColor: "#06b6d4", accentText: "#083344",
-        noticeBg: "#082f49", noticeBorder: "#0284c7", noticeText: "#bae6fd",
-        borderColor: "#06b6d4"
-    }),
-    makeTheme("chat", "Real-Time Chat", "Chat & Messaging", "Fresh emerald messaging card", "send", "compact", {
-        cardBg: "#f0fdf4", cardText: "#052e16", mutedText: "#166534",
-        headerBg: "#16a34a", headerBg2: "#15803d", headerText: "#ffffff",
-        codeBoxBg: "#ffffff", codeBoxBorder: "#22c55e", codeText: "#14532d",
-        accentColor: "#16a34a", accentText: "#ffffff",
-        noticeBg: "#dcfce7", noticeBorder: "#86efac", noticeText: "#166534",
-        borderColor: "#22c55e"
-    }),
-    makeTheme("banking", "Banking & FinTech", "Finance & Wallets", "Navy-gold security vault & audit strip", "lock", "vault", {
-        cardBg: "#0b132b", cardText: "#f8fafc", mutedText: "#cbd5e1",
-        headerBg: "#1c2541", headerBg2: "#0b132b", headerText: "#fbbf24",
-        codeBoxBg: "#111827", codeBoxBorder: "#eab308", codeText: "#fef08a",
-        accentColor: "#eab308", accentText: "#111827",
-        noticeBg: "#1e293b", noticeBorder: "#ca8a04", noticeText: "#fef08a",
-        borderColor: "#eab308"
-    }),
-    makeTheme("ecommerce", "E-Commerce Store", "Shops & Retail", "Warm orange storefront & receipt box", "award", "ticket", {
-        cardBg: "#fff7ed", cardText: "#431407", mutedText: "#9a3412",
-        headerBg: "#ea580c", headerBg2: "#f97316", headerText: "#ffffff",
-        codeBoxBg: "#ffffff", codeBoxBorder: "#f97316", codeText: "#9a3412",
-        accentColor: "#ea580c", accentText: "#ffffff",
-        noticeBg: "#ffedd5", noticeBorder: "#fdba74", noticeText: "#9a3412",
-        borderColor: "#f97316"
-    }),
-    makeTheme("education", "Education & Campus", "EdTech & Schools", "Academic teal crest & notebook card", "fileText", "standard", {
-        cardBg: "#f0fdfa", cardText: "#134e4a", mutedText: "#0f766e",
-        headerBg: "#0d9488", headerBg2: "#14b8a6", headerText: "#ffffff",
-        codeBoxBg: "#ffffff", codeBoxBorder: "#14b8a6", codeText: "#115e59",
+    makeTheme("healthcare", "Healthcare & Clinic", "Medical & Wellness", "Calm clinical teal header, patient-trust badge & crisp code", "activity", "compact", {
+        cardBg: "#ffffff", cardText: "#134e4a", mutedText: "#475569",
+        headerBg: "#0d9488", headerBg2: "#0f766e", headerText: "#ffffff",
+        codeBoxBg: "#f0fdfa", codeBoxBorder: "#5eead4", codeText: "#0f766e",
         accentColor: "#0d9488", accentText: "#ffffff",
-        noticeBg: "#ccfbf1", noticeBorder: "#5eead4", noticeText: "#115e59",
-        borderColor: "#14b8a6"
+        noticeBg: "#f8fafc", noticeBorder: "#cbd5e1", noticeText: "#334155",
+        borderColor: "#cde9e5"
     }),
-    makeTheme("research", "Research & Science", "Labs & Journals", "Structured indigo monograph feel", "database", "editorial", {
-        cardBg: "#f8fafc", cardText: "#1e1b4b", mutedText: "#4338ca",
-        headerBg: "#312e81", headerBg2: "#4338ca", headerText: "#eef2ff",
-        codeBoxBg: "#eef2ff", codeBoxBorder: "#6366f1", codeText: "#1e1b4b",
-        accentColor: "#4f46e5", accentText: "#ffffff",
-        noticeBg: "#e0e7ff", noticeBorder: "#a5b4fc", noticeText: "#312e81",
-        borderColor: "#4338ca"
+    makeTheme("gaming", "Gaming & Esports", "Games & Streams", "HUD energy frame, hot-pink trim & yellow cyber digits", "flame", "neon", {
+        cardBg: "#110b22", cardText: "#ffffff", mutedText: "#c4b5fd",
+        headerBg: "#1e1038", headerBg2: "#4c1d95", headerText: "#fde047",
+        codeBoxBg: "#1f123d", codeBoxBorder: "#f43f5e", codeText: "#fde047",
+        accentColor: "#f43f5e", accentText: "#ffffff",
+        noticeBg: "#260f1c", noticeBorder: "#881337", noticeText: "#fb7185",
+        borderColor: "#4c1d95"
     }),
-    makeTheme("healthcare", "Healthcare & Clinic", "Medical & Wellness", "Calm clinical teal patient-trust card", "activity", "compact", {
-        cardBg: "#ffffff", cardText: "#0f172a", mutedText: "#0f766e",
-        headerBg: "#0f766e", headerBg2: "#0d9488", headerText: "#ffffff",
-        codeBoxBg: "#f0fdfa", codeBoxBorder: "#0d9488", codeText: "#115e59",
-        accentColor: "#0d9488", accentText: "#ffffff",
-        noticeBg: "#ecfeff", noticeBorder: "#67e8f9", noticeText: "#155e75",
-        borderColor: "#0d9488"
-    }),
-    makeTheme("gaming", "Gaming & Esports", "Games & Streams", "HUD energy frame & crimson cyber digits", "flame", "neon", {
-        cardBg: "#09090b", cardText: "#fafafa", mutedText: "#a1a1aa",
-        headerBg: "#991b1b", headerBg2: "#dc2626", headerText: "#ffffff",
-        codeBoxBg: "#18181b", codeBoxBorder: "#ef4444", codeText: "#fca5a5",
-        accentColor: "#ef4444", accentText: "#ffffff",
-        noticeBg: "#450a0a", noticeBorder: "#b91c1c", noticeText: "#fecaca",
-        borderColor: "#ef4444"
-    }),
-    makeTheme("crypto", "Crypto & Web3", "Web3 & Exchanges", "Emerald-noir ledger & hex cells", "key", "vault", {
-        cardBg: "#020617", cardText: "#ecfdf5", mutedText: "#6ee7b7",
-        headerBg: "#064e3b", headerBg2: "#047857", headerText: "#a7f3d0",
-        codeBoxBg: "#064e3b", codeBoxBorder: "#10b981", codeText: "#6ee7b7",
+    makeTheme("crypto", "Crypto & Web3", "Web3 & Exchanges", "Emerald-noir ledger bar & mint hex verification cells", "key", "vault", {
+        cardBg: "#06120f", cardText: "#ecfdf5", mutedText: "#86b8a8",
+        headerBg: "#091d18", headerBg2: "#0e3a2e", headerText: "#34d399",
+        codeBoxBg: "#031712", codeBoxBorder: "#134e3e", codeText: "#6ee7b7",
         accentColor: "#10b981", accentText: "#022c22",
-        noticeBg: "#052e16", noticeBorder: "#15803d", noticeText: "#bbf7d0",
-        borderColor: "#10b981"
+        noticeBg: "#171406", noticeBorder: "#854d0e", noticeText: "#fde047",
+        borderColor: "#134e3e"
     }),
-    makeTheme("food", "Food & Delivery", "Restaurants & Food", "Warm artisan menu & kitchen-ticket card", "sun", "ticket", {
-        cardBg: "#fffbeb", cardText: "#451a03", mutedText: "#92400e",
-        headerBg: "#d97706", headerBg2: "#f59e0b", headerText: "#ffffff",
-        codeBoxBg: "#fef3c7", codeBoxBorder: "#d97706", codeText: "#78350f",
-        accentColor: "#d97706", accentText: "#ffffff",
-        noticeBg: "#fde68a", noticeBorder: "#f59e0b", noticeText: "#78350f",
-        borderColor: "#d97706"
+    makeTheme("food", "Food & Delivery", "Restaurants & Food", "Warm artisan cream menu card & orange kitchen-ticket frame", "sun", "ticket", {
+        cardBg: "#fffdf9", cardText: "#431407", mutedText: "#7c2d12",
+        headerBg: "#c2410c", headerBg2: "#ea580c", headerText: "#ffffff",
+        codeBoxBg: "#fff7ed", codeBoxBorder: "#fb923c", codeText: "#431407",
+        accentColor: "#ea580c", accentText: "#ffffff",
+        noticeBg: "#fef2f2", noticeBorder: "#fecaca", noticeText: "#991b1b",
+        borderColor: "#ea580c"
     }),
-    makeTheme("realestate", "Real Estate & Luxury", "Property & Hotels", "Champagne gold luxury frame", "home", "editorial", {
-        cardBg: "#1c1917", cardText: "#fafaf9", mutedText: "#d6d3d1",
-        headerBg: "#292524", headerBg2: "#44403c", headerText: "#fcd34d",
-        codeBoxBg: "#0c0a09", codeBoxBorder: "#d97706", codeText: "#fde68a",
-        accentColor: "#d97706", accentText: "#1c1917",
-        noticeBg: "#292524", noticeBorder: "#78716c", noticeText: "#e7e5e4",
-        borderColor: "#d97706"
+    makeTheme("realestate", "Real Estate & Luxury", "Property & Hotels", "Obsidian charcoal & champagne-gold concierge frame", "home", "editorial", {
+        cardBg: "#171513", cardText: "#ffffff", mutedText: "#b8b0a4",
+        headerBg: "#110f0d", headerBg2: "#221e1a", headerText: "#c5a059",
+        codeBoxBg: "#110f0d", codeBoxBorder: "#c5a059", codeText: "#f5ebd6",
+        accentColor: "#c5a059", accentText: "#110f0d",
+        noticeBg: "#221e1a", noticeBorder: "#c5a059", noticeText: "#d6cec0",
+        borderColor: "#c5a059"
     }),
-    makeTheme("legal", "Legal & Gov Portal", "Law & Compliance", "Official parchment seal & formal rules", "shieldCheck", "editorial", {
-        cardBg: "#f8fafc", cardText: "#0f172a", mutedText: "#475569",
-        headerBg: "#334155", headerBg2: "#1e293b", headerText: "#f8fafc",
-        codeBoxBg: "#ffffff", codeBoxBorder: "#475569", codeText: "#0f172a",
-        accentColor: "#334155", accentText: "#ffffff",
-        noticeBg: "#e2e8f0", noticeBorder: "#94a3b8", noticeText: "#1e293b",
-        borderColor: "#475569"
+    makeTheme("legal", "Legal & Gov Portal", "Law & Compliance", "Official dossier frame, slate header & mandatory notice", "shieldCheck", "editorial", {
+        cardBg: "#ffffff", cardText: "#1e293b", mutedText: "#334155",
+        headerBg: "#1e293b", headerBg2: "#334155", headerText: "#f8fafc",
+        codeBoxBg: "#f8fafc", codeBoxBorder: "#1e293b", codeText: "#1e293b",
+        accentColor: "#1e293b", accentText: "#ffffff",
+        noticeBg: "#f1f5f9", noticeBorder: "#94a3b8", noticeText: "#1e293b",
+        borderColor: "#1e293b"
     }),
-    makeTheme("terminal", "Terminal Hacker", "CLI & DevTools", "Console window & phosphor green code", "terminal", "terminal", {
-        cardBg: "#050a07", cardText: "#dcfce7", mutedText: "#4ade80",
-        headerBg: "#052e16", headerBg2: "#14532d", headerText: "#4ade80",
-        codeBoxBg: "#020604", codeBoxBorder: "#22c55e", codeText: "#4ade80",
-        accentColor: "#22c55e", accentText: "#052e16",
-        noticeBg: "#052e16", noticeBorder: "#166534", noticeText: "#86efac",
-        borderColor: "#22c55e"
+    makeTheme("terminal", "Terminal Hacker", "CLI & DevTools", "macOS console window, $ verify.sh prompt & phosphor green", "terminal", "terminal", {
+        cardBg: "#0d1117", cardText: "#f0f6fc", mutedText: "#8b949e",
+        headerBg: "#161b22", headerBg2: "#0d1117", headerText: "#3fb950",
+        codeBoxBg: "#0b2d16", codeBoxBorder: "#238636", codeText: "#56d364",
+        accentColor: "#238636", accentText: "#ffffff",
+        noticeBg: "#1c1708", noticeBorder: "#6e5a1a", noticeText: "#ffbd2e",
+        borderColor: "#30363d"
     }),
-    makeTheme("editorial", "Editorial News", "News, Media & Blogs", "Classic broadsheet serif & ink rules", "fileText", "editorial", {
-        cardBg: "#fafaf9", cardText: "#1c1917", mutedText: "#57534e",
-        headerBg: "#1c1917", headerBg2: "#292524", headerText: "#fafaf9",
-        codeBoxBg: "#f5f5f4", codeBoxBorder: "#1c1917", codeText: "#1c1917",
-        accentColor: "#1c1917", accentText: "#fafaf9",
-        noticeBg: "#e7e5e4", noticeBorder: "#a8a29e", noticeText: "#292524",
-        borderColor: "#1c1917"
+    makeTheme("editorial", "Editorial News", "News, Media & Blogs", "Classic cream broadsheet letter, double rule & warm ink", "fileText", "editorial", {
+        cardBg: "#fffdf8", cardText: "#2a2118", mutedText: "#4a3f32",
+        headerBg: "#2a2118", headerBg2: "#4a3f32", headerText: "#fffdf8",
+        codeBoxBg: "#f8f1e0", codeBoxBorder: "#cbbd9f", codeText: "#2a2118",
+        accentColor: "#2a2118", accentText: "#fffdf8",
+        noticeBg: "#f8f1e0", noticeBorder: "#e3d6b8", noticeText: "#6b5a3a",
+        borderColor: "#d8ccb4"
     }),
-    makeTheme("aurora", "Aurora AI", "AI & Creative Apps", "Violet-to-cyan gradient sky & glowing digits", "globe", "neon", {
-        cardBg: "#0f0720", cardText: "#f5f3ff", mutedText: "#c4b5fd",
-        headerBg: "#7c3aed", headerBg2: "#06b6d4", headerText: "#ffffff",
-        codeBoxBg: "#1e1038", codeBoxBorder: "#a855f7", codeText: "#e9d5ff",
-        accentColor: "#8b5cf6", accentText: "#ffffff",
-        noticeBg: "#2e1065", noticeBorder: "#7c3aed", noticeText: "#ddd6fe",
-        borderColor: "#8b5cf6"
+    makeTheme("aurora", "Aurora AI", "AI & Creative Apps", "Violet-to-cyan gradient sky, lavender digit box & crisp white card", "globe", "neon", {
+        cardBg: "#ffffff", cardText: "#1e1b4b", mutedText: "#4b5563",
+        headerBg: "#7c3aed", headerBg2: "#22d3ee", headerText: "#ffffff",
+        codeBoxBg: "#f5f3ff", codeBoxBorder: "#c4b5fd", codeText: "#4c1d95",
+        accentColor: "#7c3aed", accentText: "#ffffff",
+        noticeBg: "#faf5ff", noticeBorder: "#e9d5ff", noticeText: "#6b21a8",
+        borderColor: "#c4b5fd"
     }),
-    makeTheme("sunset", "Sunset Social", "Creators & Lifestyle", "Warm coral-violet wave & bold code pill", "sun", "standard", {
-        cardBg: "#fff1f2", cardText: "#4c0519", mutedText: "#9f1239",
-        headerBg: "#e11d48", headerBg2: "#f97316", headerText: "#ffffff",
-        codeBoxBg: "#ffffff", codeBoxBorder: "#f43f5e", codeText: "#881337",
-        accentColor: "#e11d48", accentText: "#ffffff",
-        noticeBg: "#ffe4e6", noticeBorder: "#fda4af", noticeText: "#881337",
-        borderColor: "#f43f5e"
+    makeTheme("sunset", "Sunset Social", "Creators & Lifestyle", "Warm orange-coral-violet gradient & crisp white card", "sun", "standard", {
+        cardBg: "#ffffff", cardText: "#2b1b17", mutedText: "#6b5a55",
+        headerBg: "#ff7a1a", headerBg2: "#ff3d71", headerText: "#ffffff",
+        codeBoxBg: "#fff6ef", codeBoxBorder: "#ffd9bf", codeText: "#e8590c",
+        accentColor: "#ff3d71", accentText: "#ffffff",
+        noticeBg: "#fff6ef", noticeBorder: "#ffd9bf", noticeText: "#9a3d12",
+        borderColor: "#ffd9bf"
     }),
-    makeTheme("neon", "Neon Cyber", "Cyber & Nightlife", "Pitch-black card & laser-lit lime digits", "bolt", "neon", {
-        cardBg: "#030712", cardText: "#f7fee7", mutedText: "#bef264",
-        headerBg: "#1a2e05", headerBg2: "#365314", headerText: "#bef264",
-        codeBoxBg: "#0a0f02", codeBoxBorder: "#84cc16", codeText: "#d9f99d",
-        accentColor: "#84cc16", accentText: "#052e16",
-        noticeBg: "#1a2e05", noticeBorder: "#65a30d", noticeText: "#ecfccb",
-        borderColor: "#84cc16"
+    makeTheme("neon", "Neon Cyber", "Cyber & Nightlife", "Pitch-black card, glowing border & luminous digits", "bolt", "neon", {
+        cardBg: "#07070d", cardText: "#ffffff", mutedText: "#a3a3bd",
+        headerBg: "#0d0d18", headerBg2: "#1c1c2e", headerText: "#22d3ee",
+        codeBoxBg: "#0d0d18", codeBoxBorder: "#22d3ee", codeText: "#22d3ee",
+        accentColor: "#22d3ee", accentText: "#07070d",
+        noticeBg: "#14100a", noticeBorder: "#6b4a10", noticeText: "#fbbf24",
+        borderColor: "#22d3ee"
     }),
-    makeTheme("ticket", "Ticket Pass", "Events & Travel", "Boarding-pass stub with dashed perforation", "award", "ticket", {
-        cardBg: "#fdf2f8", cardText: "#500724", mutedText: "#9d174d",
-        headerBg: "#db2777", headerBg2: "#9333ea", headerText: "#ffffff",
-        codeBoxBg: "#ffffff", codeBoxBorder: "#ec4899", codeText: "#831843",
-        accentColor: "#db2777", accentText: "#ffffff",
-        noticeBg: "#fce7f3", noticeBorder: "#f9a8d4", noticeText: "#831843",
-        borderColor: "#ec4899"
+    makeTheme("ticket", "Ticket Pass", "Events & Travel", "Access-pass stub with dashed perforation & crisp white body", "award", "ticket", {
+        cardBg: "#ffffff", cardText: "#111827", mutedText: "#4b5563",
+        headerBg: "#f97316", headerBg2: "#ea580c", headerText: "#ffffff",
+        codeBoxBg: "#fff7ed", codeBoxBorder: "#f97316", codeText: "#9a3412",
+        accentColor: "#f97316", accentText: "#ffffff",
+        noticeBg: "#fff7ed", noticeBorder: "#fed7aa", noticeText: "#9a3412",
+        borderColor: "#d3d8e0"
     }),
-    makeTheme("soft", "Soft Pastel", "Community & Calm", "Dreamy sky pastel header & calm frame", "mail", "compact", {
-        cardBg: "#f0f9ff", cardText: "#0c4a6e", mutedText: "#0369a1",
-        headerBg: "#0284c7", headerBg2: "#38bdf8", headerText: "#ffffff",
-        codeBoxBg: "#ffffff", codeBoxBorder: "#38bdf8", codeText: "#075985",
-        accentColor: "#0284c7", accentText: "#ffffff",
-        noticeBg: "#e0f2fe", noticeBorder: "#7dd3fc", noticeText: "#075985",
-        borderColor: "#38bdf8"
+    makeTheme("soft", "Soft Pastel", "Community & Calm", "Dreamy lavender-pink pastel header & warm yellow notice", "mail", "compact", {
+        cardBg: "#ffffff", cardText: "#1e1b4b", mutedText: "#5b6176",
+        headerBg: "#e0e7ff", headerBg2: "#fce7f3", headerText: "#1e1b4b",
+        codeBoxBg: "#eef2ff", codeBoxBorder: "#6366f1", codeText: "#1e1b4b",
+        accentColor: "#6366f1", accentText: "#ffffff",
+        noticeBg: "#fffbeb", noticeBorder: "#fde68a", noticeText: "#92400e",
+        borderColor: "#e0e7ff"
     }),
-    makeTheme("brutal", "Brutal Bold", "Design & Indie", "Neo-brutalist purple header, yellow code box & pink notice", "grid", "brutal", {
-        cardBg: "#ffffff", cardText: "#111111", mutedText: "#374151",
+    makeTheme("brutal", "Brutal Bold", "Design & Indie", "Neo-brutalist thick black borders, hard offset shadow, #ffe66d yellow box & #ff90e8 pink notice", "grid", "brutal", {
+        cardBg: "#ffffff", cardText: "#111111", mutedText: "#222222",
         headerBg: "#c026d3", headerBg2: "#a21caf", headerText: "#ffffff",
-        codeBoxBg: "#fde047", codeBoxBorder: "#111111", codeText: "#111111",
+        codeBoxBg: "#ffe66d", codeBoxBorder: "#111111", codeText: "#111111",
         accentColor: "#111111", accentText: "#ffffff",
-        noticeBg: "#f9a8d4", noticeBorder: "#111111", noticeText: "#111111",
+        noticeBg: "#ff90e8", noticeBorder: "#111111", noticeText: "#111111",
         borderColor: "#111111"
     })
 ]);
@@ -308,7 +308,6 @@ export const sanitizeThemeId = raw => {
     return THEME_ID_RE.test(s) ? s : "";
 };
 
-// নতুন/আপডেট করা থিমের টোকেন যাচাই (কোনো HTML/CSS ইনজেকশন অসম্ভব)
 export const validateThemeTokens = raw => {
     const errors = [];
     const id = sanitizeThemeId(raw?.id);
@@ -341,7 +340,7 @@ export const validateThemeTokens = raw => {
         errors.push(...tplErrors);
     }
 
-    const palette = sanitizePalette(raw?.palette || {}, accentColor || "#6366f1");
+    const palette = sanitizePalette(raw?.palette || {}, accentColor || "#1a6dff");
 
     return {
         errors,
@@ -359,7 +358,6 @@ export const validateThemeTokens = raw => {
     };
 };
 
-// Built-in ডিফল্ট + DB ওভাররাইড মার্জ (deleted বাদ দিয়ে, deprecated ইচ্ছামতো রাখা/বাদ দেওয়া যায়)
 export const mergeThemeCatalogue = (dbOverrides = [], { includeDeprecated = false } = {}) => {
     const byId = new Map();
     for (const t of BUILTIN_CARD_THEMES) {
@@ -373,7 +371,7 @@ export const mergeThemeCatalogue = (dbOverrides = [], { includeDeprecated = fals
             continue;
         }
         const prev = byId.get(id) || {};
-        const accent = sanitizeHexColor(row.accentColor || prev.accentColor, "#6366f1");
+        const accent = sanitizeHexColor(row.accentColor || prev.accentColor, "#1a6dff");
         const palette = sanitizePalette(
             { ...(prev.palette || {}), ...(row.palette || {}), accentColor: accent },
             accent
@@ -390,6 +388,7 @@ export const mergeThemeCatalogue = (dbOverrides = [], { includeDeprecated = fals
             layoutVariant: ALLOWED_LAYOUT_VARIANTS.has(row.layoutVariant)
                 ? row.layoutVariant
                 : prev.layoutVariant || "standard",
+            scopes: ["otp", "notification", "email_lead"],
             palette,
             ...(row.otpTemplate ? { otpTemplate: row.otpTemplate } : {}),
             ...(row.deprecatedAt ? { deprecatedAt: row.deprecatedAt } : {})
@@ -412,14 +411,14 @@ export const computeCatalogueEtag = themes => {
             t.layoutVariant,
             t.label,
             t.palette?.headerBg,
-            t.palette?.codeBoxBg
+            t.palette?.codeBoxBg,
+            t.palette?.noticeBg
         ])
     );
     const hash = createHash("sha256").update(canonical).digest("hex").slice(0, 16);
     return `W/"themes-${hash}"`;
 };
 
-// মেসেজের জন্য থিম রিজলভ + ভার্সন পিন স্ন্যাপশট (অজানা/ডিলিট হওয়া থিম ⇒ ডিফল্ট থিমে fallback, কখনো 400 নয়!)
 export const resolveCardTheme = ({
     themeId,
     catalogue = BUILTIN_CARD_THEMES,

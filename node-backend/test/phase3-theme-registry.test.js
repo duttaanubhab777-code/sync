@@ -68,9 +68,9 @@ test("resolveCardTheme falls back to modern on unknown or deleted theme without 
 
     const valid = resolveCardTheme({ themeId: "aurora", catalogue: BUILTIN_CARD_THEMES, logger });
     assert.equal(valid.id, "aurora");
-    assert.equal(valid.version, 2);
+    assert.equal(valid.version, 3);
     assert.equal(valid.palette.headerBg, '#7c3aed');
-    assert.equal(valid.accentColor, "#8b5cf6");
+    assert.equal(valid.accentColor, "#7c3aed");
     assert.equal(valid.fallbackFrom, undefined);
 });
 
@@ -115,8 +115,8 @@ test("buildCardMessage pins theme snapshot on card only when SYNC_PHASE3_THEMES_
         env: { SYNC_ENABLE_PER_MESSAGE_BRAND: "true", SYNC_PHASE3_THEMES_ENABLED: "true" }
     });
     assert.equal(on.theme.id, "aurora");
-    assert.equal(on.theme.version, 2);
+    assert.equal(on.theme.version, 3);
     assert.equal(on.theme.palette.headerBg, '#7c3aed');
-    assert.equal(on.theme.accentColor, "#8b5cf6");
+    assert.equal(on.theme.accentColor, "#7c3aed");
     assert.equal(on.theme.layoutVariant, "neon");
 });

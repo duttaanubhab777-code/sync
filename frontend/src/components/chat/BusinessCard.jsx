@@ -4,7 +4,7 @@ import Avatar from "../Avatar.jsx";
 import VerifiedBadge from "../VerifiedBadge.jsx";
 
 const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
-const SAFE_LAYOUTS = new Set(["standard", "compact", "vault", "terminal", "ticket", "editorial", "neon", "brutal"]);
+const SAFE_LAYOUTS = new Set(["standard", "compact", "vault", "terminal", "ticket", "editorial", "neon", "brutal", "notebook"]);
 
 const safeHex = v => (SAFE_HEX_RE.test(String(v || "")) ? String(v) : "");
 const safeHttpsUrl = raw => {
