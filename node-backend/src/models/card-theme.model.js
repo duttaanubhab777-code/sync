@@ -30,6 +30,7 @@ const cardThemeSchema = new mongoose.Schema(
         icon: { type: String, default: "sparkles", maxlength: 30 },
         layoutVariant: { type: String, default: "standard", maxlength: 30 },
         palette: { type: mongoose.Schema.Types.Mixed, default: null },
+        fonts: { type: mongoose.Schema.Types.Mixed, default: null },
         otpTemplate: { type: String, default: "", maxlength: 400 },
         deprecatedAt: { type: Date, default: null },
         deletedAt: { type: Date, default: null },

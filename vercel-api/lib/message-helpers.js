@@ -250,6 +250,7 @@ export const buildCardMessage = ({
             icon: resolved.icon,
             layoutVariant: resolved.layoutVariant,
             palette: resolved.palette,
+            ...(resolved.fonts ? { fonts: resolved.fonts } : {}),
             ...(resolved.fallbackFrom ? { fallbackFrom: resolved.fallbackFrom } : {})
         };
     }

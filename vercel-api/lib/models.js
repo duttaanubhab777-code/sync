@@ -88,6 +88,7 @@ const messageSchema = new Schema(
                 icon: String,
                 layoutVariant: String,
                 palette: Schema.Types.Mixed,
+                fonts: Schema.Types.Mixed,
                 fallbackFrom: String
             },
             kicker: String,
@@ -182,6 +183,7 @@ const cardThemeSchema = new Schema(
         icon: String,
         layoutVariant: String,
         palette: Schema.Types.Mixed,
+        fonts: Schema.Types.Mixed,
         otpTemplate: String,
         deprecatedAt: Date,
         deletedAt: Date

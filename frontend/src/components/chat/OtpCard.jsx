@@ -6,6 +6,15 @@ import VerifiedBadge from "../VerifiedBadge.jsx";
 const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const SAFE_LAYOUTS = new Set(["standard", "compact", "vault", "terminal", "ticket", "editorial", "neon", "brutal", "notebook"]);
 
+
+// Email/Gmail থিমের আসল ফন্ট (শুধু whitelisted টোকেন → নির্দিষ্ট ফন্ট-স্ট্যাক; কখনো raw CSS নয়)
+const FONT_STACKS = {
+    sans: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    serif: "Georgia, 'Times New Roman', Times, serif",
+    mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Courier New', monospace"
+};
+const fontStack = k => FONT_STACKS[k] || "";
+
 const safeHex = v => (SAFE_HEX_RE.test(String(v || "")) ? String(v) : "");
 const safeHttpsUrl = raw => {
     try {
@@ -42,6 +51,9 @@ export default function OtpCard({ card, sender }) {
     const ctaUrl = safeHttpsUrl(card?.cta?.url);
     const ctaLabel = card?.cta?.label ? String(card.cta.label).trim() : "";
 
+    const fonts = card?.theme?.fonts && typeof card.theme.fonts === "object" ? card.theme.fonts : {};
+    const hasFonts = Boolean(fontStack(fonts.body) || fontStack(fonts.head) || fontStack(fonts.code));
+
     const themeStyle = hasRichPalette
         ? {
               "--t-card-bg": safeHex(pal.cardBg),
@@ -59,7 +71,14 @@ export default function OtpCard({ card, sender }) {
               "--t-notice-border": safeHex(pal.noticeBorder),
               "--t-notice-text": safeHex(pal.noticeText),
               "--t-border": safeHex(pal.borderColor || pal.accentColor),
-              "--card-accent": accent
+              "--card-accent": accent,
+              ...(hasFonts
+                  ? {
+                        "--t-font-body": fontStack(fonts.body),
+                        "--t-font-head": fontStack(fonts.head),
+                        "--t-font-code": fontStack(fonts.code)
+                    }
+                  : {})
           }
         : accent
           ? { "--card-accent": accent }
@@ -99,6 +118,7 @@ export default function OtpCard({ card, sender }) {
         expired ? "is-expired" : "",
         accent ? "has-theme" : "",
         hasRichPalette ? "has-page-theme" : "",
+        hasRichPalette && hasFonts ? "has-fonts" : "",
         layout ? `is-layout-${layout}` : ""
     ]
         .filter(Boolean)

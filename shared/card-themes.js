@@ -81,6 +81,143 @@ export const sanitizePalette = (rawPalette = {}, fallbackAccent = "#1a6dff") => 
     return out;
 };
 
+// ফন্ট টোকেন (Email Sender-এর Gmail/Email থিমের আসল ফন্ট) — শুধু enum, কখনো raw CSS নয়
+export const ALLOWED_FONT_TOKENS = new Set(["sans", "serif", "mono"]);
+const DEFAULT_FONTS = Object.freeze({ body: "sans", head: "sans", code: "sans" });
+export const sanitizeFonts = (raw, fallback = DEFAULT_FONTS) => {
+    const src = raw && typeof raw === "object" ? raw : {};
+    const fb = fallback && typeof fallback === "object" ? fallback : DEFAULT_FONTS;
+    const pick = (k) => (ALLOWED_FONT_TOKENS.has(src[k]) ? src[k] : ALLOWED_FONT_TOKENS.has(fb[k]) ? fb[k] : "sans");
+    return { body: pick("body"), head: pick("head"), code: pick("code") };
+};
+const THEME_FONTS = Object.freeze({
+    "modern": {
+        "body": "sans",
+        "head": "sans",
+        "code": "sans"
+    },
+    "minimal": {
+        "body": "sans",
+        "head": "sans",
+        "code": "mono"
+    },
+    "corporate": {
+        "body": "sans",
+        "head": "sans",
+        "code": "mono"
+    },
+    "dark": {
+        "body": "sans",
+        "head": "sans",
+        "code": "sans"
+    },
+    "tech": {
+        "body": "sans",
+        "head": "sans",
+        "code": "mono"
+    },
+    "chat": {
+        "body": "sans",
+        "head": "sans",
+        "code": "mono"
+    },
+    "banking": {
+        "body": "sans",
+        "head": "sans",
+        "code": "sans"
+    },
+    "ecommerce": {
+        "body": "sans",
+        "head": "sans",
+        "code": "mono"
+    },
+    "education": {
+        "body": "sans",
+        "head": "serif",
+        "code": "mono"
+    },
+    "research": {
+        "body": "serif",
+        "head": "serif",
+        "code": "mono"
+    },
+    "healthcare": {
+        "body": "sans",
+        "head": "sans",
+        "code": "sans"
+    },
+    "gaming": {
+        "body": "sans",
+        "head": "sans",
+        "code": "sans"
+    },
+    "crypto": {
+        "body": "mono",
+        "head": "sans",
+        "code": "mono"
+    },
+    "food": {
+        "body": "sans",
+        "head": "serif",
+        "code": "sans"
+    },
+    "realestate": {
+        "body": "serif",
+        "head": "serif",
+        "code": "serif"
+    },
+    "legal": {
+        "body": "serif",
+        "head": "serif",
+        "code": "mono"
+    },
+    "terminal": {
+        "body": "mono",
+        "head": "mono",
+        "code": "mono"
+    },
+    "editorial": {
+        "body": "serif",
+        "head": "serif",
+        "code": "serif"
+    },
+    "aurora": {
+        "body": "sans",
+        "head": "sans",
+        "code": "sans"
+    },
+    "sunset": {
+        "body": "sans",
+        "head": "sans",
+        "code": "sans"
+    },
+    "neon": {
+        "body": "mono",
+        "head": "sans",
+        "code": "mono"
+    },
+    "ticket": {
+        "body": "sans",
+        "head": "sans",
+        "code": "mono"
+    },
+    "soft": {
+        "body": "sans",
+        "head": "sans",
+        "code": "sans"
+    },
+    "brutal": {
+        "body": "sans",
+        "head": "sans",
+        "code": "mono"
+    },
+    "classic": {
+        "body": "sans",
+        "head": "sans",
+        "code": "sans"
+    }
+});
+
 const makeTheme = (id, label, tag, desc, icon, layoutVariant, palette) => {
     const p = sanitizePalette(palette, palette.accentColor);
     return {
@@ -93,6 +230,7 @@ const makeTheme = (id, label, tag, desc, icon, layoutVariant, palette) => {
         accentColor: p.accentColor,
         icon,
         layoutVariant,
+        fonts: sanitizeFonts(THEME_FONTS[id], DEFAULT_FONTS),
         scopes: ["otp", "notification", "email_lead"],
         palette: p
     };
@@ -353,6 +491,7 @@ export const validateThemeTokens = raw => {
             icon,
             layoutVariant,
             palette,
+            fonts: sanitizeFonts(raw?.fonts, DEFAULT_FONTS),
             ...(otpTemplate ? { otpTemplate } : {})
         }
     };
@@ -361,7 +500,7 @@ export const validateThemeTokens = raw => {
 export const mergeThemeCatalogue = (dbOverrides = [], { includeDeprecated = false } = {}) => {
     const byId = new Map();
     for (const t of BUILTIN_CARD_THEMES) {
-        byId.set(t.id, { ...t, palette: { ...t.palette } });
+        byId.set(t.id, { ...t, palette: { ...t.palette }, fonts: { ...(t.fonts || DEFAULT_FONTS) } });
     }
     for (const row of dbOverrides || []) {
         const id = sanitizeThemeId(row?.id);
@@ -390,6 +529,7 @@ export const mergeThemeCatalogue = (dbOverrides = [], { includeDeprecated = fals
                 : prev.layoutVariant || "standard",
             scopes: ["otp", "notification", "email_lead"],
             palette,
+            fonts: sanitizeFonts(row.fonts, prev.fonts || DEFAULT_FONTS),
             ...(row.otpTemplate ? { otpTemplate: row.otpTemplate } : {}),
             ...(row.deprecatedAt ? { deprecatedAt: row.deprecatedAt } : {})
         });
@@ -410,6 +550,9 @@ export const computeCatalogueEtag = themes => {
             t.icon,
             t.layoutVariant,
             t.label,
+            t.fonts?.body,
+            t.fonts?.head,
+            t.fonts?.code,
             t.palette?.headerBg,
             t.palette?.codeBoxBg,
             t.palette?.noticeBg
@@ -436,6 +579,7 @@ export const resolveCardTheme = ({
             icon: fallback.icon,
             layoutVariant: fallback.layoutVariant,
             palette: sanitizePalette(fallback.palette, fallback.accentColor),
+            fonts: sanitizeFonts(fallback.fonts),
             otpTemplate: fallback.otpTemplate || ""
         };
     }
@@ -452,6 +596,7 @@ export const resolveCardTheme = ({
             icon: fallback.icon,
             layoutVariant: fallback.layoutVariant,
             palette: sanitizePalette(fallback.palette, fallback.accentColor),
+            fonts: sanitizeFonts(fallback.fonts),
             otpTemplate: fallback.otpTemplate || "",
             fallbackFrom: rawId.slice(0, 40)
         };
@@ -464,6 +609,7 @@ export const resolveCardTheme = ({
         icon: found.icon,
         layoutVariant: found.layoutVariant,
         palette: sanitizePalette(found.palette, found.accentColor),
+        fonts: sanitizeFonts(found.fonts),
         otpTemplate: found.otpTemplate || "",
         ...(found.status === "deprecated" ? { deprecated: true } : {})
     };

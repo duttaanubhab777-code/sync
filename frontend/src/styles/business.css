@@ -1514,3 +1514,18 @@
     border-style: double;
     border-width: 3px;
 }
+
+/* Email/Gmail থিমের হুবহু ফন্ট (body / headline / OTP কোড) — theme.fonts টোকেন থেকে */
+.sync-bizmsg-card.has-page-theme.has-fonts { font-family: var(--t-font-body); }
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-bizmsg-head,
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-card-kicker-pill,
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-card-intro,
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-otpcard-kicker,
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-otpcard-meta,
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-otpcard-copy,
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-card-cta-btn,
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-otpcard-warn,
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-bizmsg-body { font-family: var(--t-font-body); }
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-card-headline,
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-bizmsg-title { font-family: var(--t-font-head); }
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-otpcard-code { font-family: var(--t-font-code); }
