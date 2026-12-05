@@ -32,7 +32,8 @@ import {
     approveBusinessTemplate,
     rejectBusinessTemplate,
     listAllBusinessSenders,
-    setSenderFirstParty
+    setSenderFirstParty,
+    listBusinessAuditLogs
 } from "../controllers/businessAdmin.controller.js";
 import { createNotice, listNotices, deleteNotice } from "../controllers/notice.controller.js";
 import {
@@ -104,6 +105,7 @@ router.get("/app-links", listAdminAppLinks);
 router.post("/app-links/:id/approve", approveAdminAppLink);
 router.post("/app-links/:id/reject", rejectAdminAppLink);
 router.post("/app-links/:id/revoke", revokeAdminAppLink);
+router.get("/business-audit-logs", listBusinessAuditLogs);
 
 router.get("/media", listMedia);
 router.delete("/media/chat/:id", removeChatMedia);

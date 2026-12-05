@@ -512,3 +512,36 @@ export const setSenderFirstParty = asyncHandler(async (req, res) => {
         )
     );
 });
+
+
+// GET /api/v1/admin/business-audit-logs?targetType=sender|app_link|template&limit=50
+export const listBusinessAuditLogs = asyncHandler(async (req, res) => {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
+    const filter = {};
+    const targetType = String(req.query.targetType || "").trim();
+    if (["sender", "business_user", "template", "app_link"].includes(targetType)) {
+        filter.targetType = targetType;
+    }
+    const rows = await BusinessAuditLog.find(filter)
+        .populate("actor", "username fullName email")
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .lean();
+
+    res.status(200).json(
+        new ApiResponse(200, {
+            count: rows.length,
+            logs: rows.map(r => ({
+                id: String(r._id),
+                action: r.action,
+                targetType: r.targetType,
+                targetId: String(r.targetId),
+                actor: r.actor ? { id: String(r.actor._id), username: r.actor.username } : null,
+                before: r.before,
+                after: r.after,
+                note: r.note || "",
+                createdAt: r.createdAt
+            }))
+        })
+    );
+});
