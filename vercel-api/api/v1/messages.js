@@ -1,7 +1,8 @@
 import { randomUUID, createHash } from "node:crypto";
 import { waitUntil } from "@vercel/functions";
-import { authenticateSender, httpError, sendApiError } from "../../lib/auth.js";
+import { authenticateSender, sendApiError } from "../../lib/auth.js";
 import { enforceMessageLimits } from "../../lib/limits.js";
+import { validateMessageBody } from "../../lib/message-helpers.js";
 import {
     buildMessageContent,
     deliverToSyncUser,
@@ -10,65 +11,13 @@ import {
     writeDeliveryLog
 } from "../../lib/deliver.js";
 
-const CODE_RE = /^[A-Za-z0-9]{4,10}$/;
-
-const validateBody = raw => {
-    let parsed = raw;
-    if (typeof parsed === "string") {
-        try { parsed = JSON.parse(parsed); } catch { parsed = {}; }
-    }
-    const body = parsed && typeof parsed === "object" ? parsed : {};
-    const to = body.to && typeof body.to === "object" ? body.to : null;
-    if (!to || (!to.email && !to.phone && !to.username)) {
-        throw httpError(400, "'to' must include email, phone, or username");
-    }
-
-    const kind = body.kind === "otp" ? "otp" : body.kind === "notification" ? "notification" : null;
-    if (!kind) {
-        throw httpError(400, "'kind' must be 'otp' or 'notification'");
-    }
-
-    if (kind === "otp") {
-        if (body.text) {
-            throw httpError(400, "Free text is not allowed when kind is 'otp'");
-        }
-        if (!CODE_RE.test(String(body.code ?? ""))) {
-            throw httpError(
-                400,
-                "'code' must be a 4–10 character alphanumeric OTP code"
-            );
-        }
-    } else {
-        const hasTpl = Boolean(String(body.template || "").trim());
-        const text = String(body.text || body.vars?.message || "").trim();
-        if (!hasTpl && (!text || text.length > 500)) {
-            throw httpError(
-                400,
-                "'text' (or an approved 'template') is required and must be 1–500 characters"
-            );
-        }
-    }
-
-    return {
-        to,
-        kind,
-        code: body.code ? String(body.code) : undefined,
-        ttlSeconds: body.ttlSeconds,
-        title: body.title,
-        text: body.text,
-        tag: body.tag,
-        template: body.template,
-        vars: body.vars && typeof body.vars === "object" ? body.vars : undefined
-    };
-};
-
 // POST /api/v1/messages — OTP ও যেকোনো Business Alert/Notification পাঠানোর একটাই দ্রুত এন্ডপয়েন্ট
 export default async function handler(req, res) {
     try {
         if (req.method !== "POST") return res.status(405).end();
 
         const sender = await authenticateSender(req);
-        const body = validateBody(req.body);
+        const body = validateMessageBody(req.body);
 
         const recipientKeyRaw =
             body.to.email || body.to.phone || body.to.username || "";

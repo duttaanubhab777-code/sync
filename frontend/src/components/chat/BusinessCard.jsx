@@ -7,6 +7,8 @@ import VerifiedBadge from "../VerifiedBadge.jsx";
 export default function BusinessCard({ card, sender }) {
     const senderName = card?.senderName || sender?.fullName || "Business";
     const senderAvatar = card?.senderAvatar || sender?.avatar || "";
+    const deliveredBy =
+        card?.deliveredBy && card.deliveredBy !== senderName ? card.deliveredBy : "";
     const title = card?.title || "";
     const body = card?.body || "";
     const tag = card?.tag || "Business";
@@ -19,6 +21,11 @@ export default function BusinessCard({ card, sender }) {
                     <span className="sync-bizmsg-name">
                         {senderName}
                         <VerifiedBadge variant="business" size={14} />
+                        {deliveredBy && (
+                            <span style={{ fontSize: "11px", opacity: 0.72, fontWeight: 400, marginLeft: 4 }}>
+                                via {deliveredBy}
+                            </span>
+                        )}
                     </span>
                 </div>
                 <span className="sync-bizmsg-tag">

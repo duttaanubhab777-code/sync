@@ -1,6 +1,7 @@
 import { connectDb } from "../../lib/db.js";
+import { parseBoolFlag } from "../../lib/message-helpers.js";
 
-// GET /api/v1/health — Atlas সংযোগ ও Vercel রিজিয়ন যাচাই
+// GET /api/v1/health — Atlas সংযোগ, Vercel রিজিয়ন ও Phase 1 ফিচার ফ্ল্যাগ যাচাই (কোনো সিক্রেট নয়)
 export default async function handler(req, res) {
     if (req.method !== "GET") return res.status(405).end();
     try {
@@ -10,6 +11,14 @@ export default async function handler(req, res) {
             service: "sync-business-api",
             dbConnected: true,
             region: process.env.VERCEL_REGION || "local",
+            features: {
+                perMessageBrand: parseBoolFlag(process.env.SYNC_ENABLE_PER_MESSAGE_BRAND, false),
+                brandLogo: parseBoolFlag(process.env.SYNC_ENABLE_BRAND_LOGO, false),
+                templateFallback: parseBoolFlag(process.env.SYNC_TEMPLATE_FALLBACK_ENABLED, false),
+                firstPartyConfigured: Boolean(
+                    String(process.env.SYNC_FIRST_PARTY_KEY_PREFIXES || "").trim()
+                )
+            },
             timestamp: new Date().toISOString()
         });
     } catch (err) {

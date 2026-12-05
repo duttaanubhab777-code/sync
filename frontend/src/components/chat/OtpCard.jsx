@@ -14,6 +14,8 @@ const fmtCountdown = seconds => {
 export default function OtpCard({ card, sender }) {
     const senderName = card?.senderName || sender?.fullName || "Business";
     const senderAvatar = card?.senderAvatar || sender?.avatar || "";
+    const deliveredBy =
+        card?.deliveredBy && card.deliveredBy !== senderName ? card.deliveredBy : "";
     const expiresMs = card?.expiresAt ? new Date(card.expiresAt).getTime() : 0;
 
     const [now, setNow] = useState(() => Date.now());
@@ -53,6 +55,11 @@ export default function OtpCard({ card, sender }) {
                     <span className="sync-bizmsg-name">
                         {senderName}
                         <VerifiedBadge variant="business" size={14} />
+                        {deliveredBy && (
+                            <span style={{ fontSize: "11px", opacity: 0.72, fontWeight: 400, marginLeft: 4 }}>
+                                via {deliveredBy}
+                            </span>
+                        )}
                     </span>
                 </div>
                 <span className="sync-bizmsg-tag is-otp">

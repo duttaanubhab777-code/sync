@@ -31,6 +31,7 @@ const senderSchema = new Schema(
         keyHash: String,
         status: String,
         emailFallback: Boolean,
+        isFirstParty: Boolean,
         dailyQuota: Number,
         lastUsedAt: Date
     },
@@ -71,6 +72,9 @@ const messageSchema = new Schema(
             tag: String,
             senderName: String,
             senderAvatar: String,
+            brandName: String,
+            deliveredBy: String,
+            templateFallbackFrom: String,
             code: String,
             expiresAt: Date,
             redacted: { type: Boolean, default: false }

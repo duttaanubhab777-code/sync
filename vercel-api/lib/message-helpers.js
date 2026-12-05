@@ -1,0 +1,248 @@
+import {
+    DEFAULT_OTP_TEMPLATE,
+    cleanPlainText,
+    renderTemplate
+} from "../../shared/templates.js";
+
+const CODE_RE = /^[A-Za-z0-9]{4,10}$/;
+
+export const parseBoolFlag = (val, defaultValue = false) => {
+    if (val === undefined || val === null || val === "") return defaultValue;
+    const s = String(val).trim().toLowerCase();
+    if (["1", "true", "yes", "on"].includes(s)) return true;
+    if (["0", "false", "no", "off"].includes(s)) return false;
+    return defaultValue;
+};
+
+// First-party কলার শুধু সার্ভার কনফিগ (SYNC_FIRST_PARTY_KEY_PREFIXES) বা DB-র isFirstParty ফ্ল্যাগ থেকে নির্ধারিত হয়।
+// কখনোই রিকোয়েস্ট বডি থেকে এটি সেট করা যায় না।
+export const isFirstPartySender = (sender, env = process.env) => {
+    if (!sender) return false;
+    if (sender.isFirstParty === true) return true;
+    const prefix = String(sender.keyPrefix || "").trim();
+    if (!prefix) return false;
+    const allowed = String(env.SYNC_FIRST_PARTY_KEY_PREFIXES || "")
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean);
+    return allowed.includes(prefix);
+};
+
+// নিরাপদ HTTPS লোগো URL যাচাই (javascript:, data:, http: সব বাতিল)
+export const sanitizeBrandLogoUrl = rawUrl => {
+    const s = String(rawUrl || "").trim();
+    if (!s || s.length > 300) return "";
+    try {
+        const u = new URL(s);
+        if (u.protocol !== "https:") return "";
+        if (u.username || u.password) return "";
+        return u.toString();
+    } catch {
+        return "";
+    }
+};
+
+// Per-message brand শুধু first-party কলারের জন্য ও feature flag চালু থাকলেই কার্যকর হবে।
+// অন্য যেকোনো কলারের জন্য brand সম্পূর্ণ বাদ (strip) করা হয়।
+export const resolveMessageBrand = (sender, rawBrand, env = process.env) => {
+    if (!parseBoolFlag(env.SYNC_ENABLE_PER_MESSAGE_BRAND, false)) return null;
+    if (!isFirstPartySender(sender, env)) return null;
+    if (!rawBrand || typeof rawBrand !== "object") return null;
+
+    const name = cleanPlainText(rawBrand.name || "", 40);
+    if (!name) return null;
+
+    // নিরাপত্তার নিয়ম (Section 3.2 & 4): অনুমোদনের আগে লোগো ডিফল্টভাবে বন্ধ থাকবে,
+    // আলাদা করে SYNC_ENABLE_BRAND_LOGO=true না করা পর্যন্ত।
+    const allowLogo = parseBoolFlag(env.SYNC_ENABLE_BRAND_LOGO, false);
+    const logoUrl = allowLogo ? sanitizeBrandLogoUrl(rawBrand.logoUrl) : "";
+
+    return {
+        name,
+        logoUrl,
+        deliveredBy: cleanPlainText(sender.name || "Email Sender", 40)
+    };
+};
+
+export const makeHttpError = (status, message, extra = {}) => {
+    const err = new Error(message);
+    err.status = status;
+    Object.assign(err, extra);
+    return err;
+};
+
+export const validateMessageBody = raw => {
+    let parsed = raw;
+    if (typeof parsed === "string") {
+        try {
+            parsed = JSON.parse(parsed);
+        } catch {
+            parsed = {};
+        }
+    }
+    const body = parsed && typeof parsed === "object" ? parsed : {};
+    const to = body.to && typeof body.to === "object" ? body.to : null;
+    if (!to || (!to.email && !to.phone && !to.username)) {
+        throw makeHttpError(400, "'to' must include email, phone, or username");
+    }
+
+    const kind =
+        body.kind === "otp"
+            ? "otp"
+            : body.kind === "notification"
+              ? "notification"
+              : null;
+    if (!kind) {
+        throw makeHttpError(400, "'kind' must be 'otp' or 'notification'");
+    }
+
+    if (kind === "otp") {
+        if (body.text) {
+            throw makeHttpError(400, "Free text is not allowed when kind is 'otp'");
+        }
+        if (!CODE_RE.test(String(body.code ?? ""))) {
+            throw makeHttpError(
+                400,
+                "'code' must be a 4–10 character alphanumeric OTP code"
+            );
+        }
+    } else {
+        const hasTpl = Boolean(String(body.template || "").trim());
+        const text = String(body.text || body.vars?.message || "").trim();
+        if (!hasTpl && (!text || text.length > 500)) {
+            throw makeHttpError(
+                400,
+                "'text' (or an approved 'template') is required and must be 1–500 characters"
+            );
+        }
+    }
+
+    return {
+        to,
+        kind,
+        code: body.code ? String(body.code) : undefined,
+        ttlSeconds: body.ttlSeconds,
+        title: body.title,
+        text: body.text,
+        tag: body.tag,
+        template: body.template,
+        vars: body.vars && typeof body.vars === "object" ? body.vars : undefined,
+        brand: body.brand && typeof body.brand === "object" ? body.brand : undefined,
+        esAppId:
+            typeof body.esAppId === "string" && body.esAppId.trim()
+                ? body.esAppId.trim().slice(0, 64)
+                : undefined
+    };
+};
+
+// Pure content builder (unit-testable, DB lookup বাইরে থেকে customTpl হিসেবে আসে)
+export const buildCardMessage = ({
+    sender,
+    body,
+    recipient,
+    customTpl = null,
+    tplKey = "",
+    env = process.env,
+    logger = console
+}) => {
+    const isOtp = body.kind === "otp";
+    const ttlSeconds = isOtp
+        ? Math.min(Math.max(Number(body.ttlSeconds) || 300, 60), 900)
+        : 0;
+    const firstName =
+        String(recipient?.fullName || "").trim().split(/\s+/)[0] || "there";
+
+    let templateFallbackFrom = "";
+    const needsCustomTpl =
+        Boolean(tplKey) && tplKey !== "default_otp" && tplKey !== "default_notice";
+
+    if (needsCustomTpl && !customTpl) {
+        const fallbackEnabled = parseBoolFlag(
+            env.SYNC_TEMPLATE_FALLBACK_ENABLED,
+            false
+        );
+        if (!fallbackEnabled) {
+            throw makeHttpError(
+                400,
+                `Template '${tplKey}' not found or not approved yet`
+            );
+        }
+        templateFallbackFrom = tplKey;
+        logger.warn("[Sync Template Fallback]", {
+            senderId: String(sender?._id || ""),
+            templateKey: tplKey,
+            kind: isOtp ? "otp" : "notification"
+        });
+    }
+
+    const brand = resolveMessageBrand(sender, body.brand, env);
+    const effectiveName = brand?.name || sender.name || "Business";
+    const effectiveAvatar = brand?.logoUrl || sender.identityUser?.avatar || "";
+    const deliveredBy = brand ? brand.deliveredBy : "";
+
+    if (isOtp) {
+        const minutes = Math.ceil(ttlSeconds / 60);
+        const tplBody = customTpl?.body || DEFAULT_OTP_TEMPLATE;
+        const text = renderTemplate(tplBody, {
+            code: body.code,
+            business: effectiveName,
+            minutes,
+            name: firstName,
+            vars: body.vars || {}
+        });
+        return {
+            kind: "otp",
+            templateKey: customTpl ? customTpl.key : "default_otp",
+            ...(templateFallbackFrom ? { templateFallbackFrom } : {}),
+            title: cleanPlainText(
+                customTpl?.title || `${effectiveName} Verification Code`,
+                80
+            ),
+            text,
+            code: String(body.code),
+            tag: "OTP",
+            expiresAt: new Date(Date.now() + ttlSeconds * 1000),
+            senderName: effectiveName,
+            senderAvatar: effectiveAvatar,
+            ...(brand ? { brandName: brand.name, deliveredBy } : {})
+        };
+    }
+
+    const fallbackNoticeText =
+        cleanPlainText(
+            body.text || body.vars?.message || body.title || "You have a new update.",
+            500
+        ) || "You have a new update.";
+
+    const renderedText = customTpl
+        ? renderTemplate(customTpl.body, {
+              business: effectiveName,
+              name: firstName,
+              vars: body.vars || {}
+          })
+        : fallbackNoticeText;
+
+    const title = cleanPlainText(
+        body.title || customTpl?.title || effectiveName,
+        80
+    );
+    const tag = cleanPlainText(body.tag || "Update", 30) || "Update";
+
+    return {
+        kind: "business",
+        templateKey: customTpl
+            ? customTpl.key
+            : templateFallbackFrom
+              ? "default_notice"
+              : "",
+        ...(templateFallbackFrom ? { templateFallbackFrom } : {}),
+        title,
+        text: renderedText,
+        code: undefined,
+        tag,
+        expiresAt: undefined,
+        senderName: effectiveName,
+        senderAvatar: effectiveAvatar,
+        ...(brand ? { brandName: brand.name, deliveredBy } : {})
+    };
+};

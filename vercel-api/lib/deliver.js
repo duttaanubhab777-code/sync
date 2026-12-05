@@ -1,11 +1,7 @@
 import webpush from "web-push";
 import admin from "firebase-admin";
 import { BusinessDeliveryLog, Conversation, Message, PushSubscription, SenderTemplate, User } from "./models.js";
-import {
-    DEFAULT_OTP_TEMPLATE,
-    cleanPlainText,
-    renderTemplate
-} from "../../shared/templates.js";
+import { buildCardMessage } from "./message-helpers.js";
 
 const normalizePhone = value => {
     let v = String(value || "").replace(/[\s\-()]/g, "");
@@ -39,11 +35,6 @@ export const findSyncRecipient = async to => {
 
 export const buildMessageContent = async (sender, body, recipient) => {
     const isOtp = body.kind === "otp";
-    const ttlSeconds = isOtp
-        ? Math.min(Math.max(Number(body.ttlSeconds) || 300, 60), 900)
-        : 0;
-    const firstName =
-        String(recipient?.fullName || "").trim().split(/\s+/)[0] || "there";
 
     // কাস্টম অনুমোদিত টেমপ্লেট দেওয়া থাকলে সেটা লোড করা
     let customTpl = null;
@@ -55,52 +46,15 @@ export const buildMessageContent = async (sender, body, recipient) => {
             kind: isOtp ? "otp" : "notification",
             status: "approved"
         }).lean();
-        if (!customTpl) {
-            const err = new Error(`Template '${tplKey}' not found or not approved yet`);
-            err.status = 400;
-            throw err;
-        }
     }
 
-    if (isOtp) {
-        const minutes = Math.ceil(ttlSeconds / 60);
-        const tplBody = customTpl?.body || DEFAULT_OTP_TEMPLATE;
-        const text = renderTemplate(tplBody, {
-            code: body.code,
-            business: sender.name,
-            minutes,
-            name: firstName,
-            vars: body.vars || {}
-        });
-        return {
-            kind: "otp",
-            templateKey: customTpl ? customTpl.key : "default_otp",
-            title: cleanPlainText(customTpl?.title || `${sender.name} Verification Code`, 80),
-            text,
-            code: String(body.code),
-            tag: "OTP",
-            expiresAt: new Date(Date.now() + ttlSeconds * 1000)
-        };
-    }
-
-    const renderedText = customTpl
-        ? renderTemplate(customTpl.body, {
-              business: sender.name,
-              name: firstName,
-              vars: body.vars || {}
-          })
-        : cleanPlainText(body.text || body.vars?.message || "", 500);
-    const title = cleanPlainText(body.title || customTpl?.title || sender.name, 80);
-    const tag = cleanPlainText(body.tag || "Update", 30) || "Update";
-    return {
-        kind: "business",
-        templateKey: customTpl ? customTpl.key : "",
-        title,
-        text: renderedText,
-        code: undefined,
-        tag,
-        expiresAt: undefined
-    };
+    return buildCardMessage({
+        sender,
+        body,
+        recipient,
+        customTpl,
+        tplKey
+    });
 };
 
 const maskTarget = raw => {
@@ -126,7 +80,7 @@ export const writeDeliveryLog = async ({
         await BusinessDeliveryLog.create({
             owner: sender.owner?._id || sender.owner,
             sender: sender._id,
-            senderName: sender.name || "",
+            senderName: content.senderName || sender.name || "",
             requestId,
             kind: content.kind === "otp" ? "otp" : "business",
             templateKey: content.templateKey || "",
@@ -168,6 +122,12 @@ export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgI
         }
     }
 
+    const effectiveSenderName = content.senderName || sender.name;
+    const effectiveSenderAvatar =
+        content.senderAvatar !== undefined
+            ? content.senderAvatar
+            : sender.identityUser?.avatar || "";
+
     let msg;
     try {
         msg = await Message.create({
@@ -181,8 +141,13 @@ export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgI
                 title: content.title,
                 body: content.text,
                 tag: content.tag,
-                senderName: sender.name,
-                senderAvatar: sender.identityUser?.avatar || "",
+                senderName: effectiveSenderName,
+                senderAvatar: effectiveSenderAvatar,
+                ...(content.brandName ? { brandName: content.brandName } : {}),
+                ...(content.deliveredBy ? { deliveredBy: content.deliveredBy } : {}),
+                ...(content.templateFallbackFrom
+                    ? { templateFallbackFrom: content.templateFallbackFrom }
+                    : {}),
                 ...(content.code ? { code: content.code } : {}),
                 ...(content.expiresAt ? { expiresAt: content.expiresAt } : {}),
                 redacted: false
@@ -198,7 +163,7 @@ export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgI
     // চ্যাট লিস্টের প্রিভিউতে কখনো OTP কোড ফাঁস নয়
     const preview =
         content.kind === "otp"
-            ? `Verification code from ${sender.name}`
+            ? `Verification code from ${effectiveSenderName}`
             : `${content.title}: ${content.text}`.slice(0, 100);
 
     await Conversation.updateOne(
@@ -259,10 +224,11 @@ export const pushToSyncUser = async ({ recipient, sender, content, conversationI
     const subs = await PushSubscription.find({ user: recipient._id }).lean();
     if (!subs.length) return;
 
-    const title = sender.name;
+    const effectiveName = content.senderName || sender.name;
+    const title = effectiveName;
     const body =
         content.kind === "otp"
-            ? `${content.code} is your ${sender.name} verification code`
+            ? `${content.code} is your ${effectiveName} verification code`
             : content.text.slice(0, 140);
     const url = `/chats/${conversationId}`;
 
@@ -278,7 +244,7 @@ export const pushToSyncUser = async ({ recipient, sender, content, conversationI
                         type: "message",
                         title,
                         body,
-                        senderName: sender.name,
+                        senderName: effectiveName,
                         conversationId: String(conversationId),
                         url
                     },
@@ -293,7 +259,7 @@ export const pushToSyncUser = async ({ recipient, sender, content, conversationI
         const payload = JSON.stringify({
             title,
             body,
-            icon: sender.identityUser?.avatar || "/icons/icon-192.png",
+            icon: content.senderAvatar || sender.identityUser?.avatar || "/icons/icon-192.png",
             tag: `conversation-${conversationId}`,
             data: { url, conversationId: String(conversationId) }
         });
