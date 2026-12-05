@@ -185,3 +185,29 @@ const cardThemeSchema = new Schema(
     { timestamps: true, strict: false }
 );
 export const CardTheme = getModel("CardTheme", cardThemeSchema, "cardthemes");
+
+const appLinkSchema = new Schema(
+    {
+        esAppId: { type: String, required: true, unique: true },
+        esOwnerId: { type: String, required: true },
+        esOwnerEmail: String,
+        name: String,
+        domain: String,
+        logoUrl: String,
+        websiteUrl: String,
+        syncDeliveryEnabled: { type: Boolean, default: false },
+        verification: { type: String, default: "auto_approved" },
+        domainVerifyToken: String,
+        domainVerified: { type: Boolean, default: false },
+        domainVerifiedAt: Date,
+        domainVerifyMethod: { type: String, default: "none" },
+        nameConflictWithSender: { type: Schema.Types.ObjectId, ref: "BusinessSender", default: null },
+        linkedSender: { type: Schema.Types.ObjectId, ref: "BusinessSender", default: null },
+        reviewNote: String,
+        reviewedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+        reviewedAt: Date,
+        requestedAt: Date
+    },
+    { timestamps: true, strict: false }
+);
+export const AppLink = getModel("AppLink", appLinkSchema, "applinks");

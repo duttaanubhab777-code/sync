@@ -36,6 +36,12 @@ import {
 } from "../controllers/businessAdmin.controller.js";
 import { createNotice, listNotices, deleteNotice } from "../controllers/notice.controller.js";
 import {
+    listAdminAppLinks,
+    approveAdminAppLink,
+    rejectAdminAppLink,
+    revokeAdminAppLink
+} from "../controllers/appLinkAdmin.controller.js";
+import {
     listAdminCardThemes,
     upsertAdminCardTheme,
     deprecateAdminCardTheme,
@@ -92,6 +98,12 @@ router.get("/card-themes", listAdminCardThemes);
 router.put("/card-themes/:id", upsertAdminCardTheme);
 router.post("/card-themes/:id/deprecate", deprecateAdminCardTheme);
 router.delete("/card-themes/:id", deleteAdminCardTheme);
+
+// Email Sender OTP Studio অ্যাপ ভেরিফিকেশন কিউ (শেয়ার্ড অ্যাডমিন কিউ)
+router.get("/app-links", listAdminAppLinks);
+router.post("/app-links/:id/approve", approveAdminAppLink);
+router.post("/app-links/:id/reject", rejectAdminAppLink);
+router.post("/app-links/:id/revoke", revokeAdminAppLink);
 
 router.get("/media", listMedia);
 router.delete("/media/chat/:id", removeChatMedia);

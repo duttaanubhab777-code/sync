@@ -5,6 +5,7 @@ const DEFAULT_RESERVED = [
     "sync",
     "syncapp",
     "syncofficial",
+    "emailsender",
     "admin",
     "administrator",
     "superadmin",
