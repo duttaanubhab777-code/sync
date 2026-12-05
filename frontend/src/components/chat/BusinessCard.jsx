@@ -6,7 +6,10 @@ import VerifiedBadge from "../VerifiedBadge.jsx";
 const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const SAFE_LAYOUTS = new Set(["standard", "compact", "vault", "terminal", "ticket", "editorial", "neon", "brutal"]);
 
-// Business Official Sender থেকে পাঠানো অর্ডার আপডেট, অ্যালার্ট বা নোটিফিকেশন কার্ড
+const safeHex = v => (SAFE_HEX_RE.test(String(v || "")) ? String(v) : "");
+
+// পেজ-স্টাইল থিমযুক্ত Business / Contact Form / Alert / ভবিষ্যতের যেকোনো নোটিফিকেশন কার্ড
+// (শুধু নিরাপদ #RRGGBB টোকেন, কখনো raw HTML/CSS নয়)
 export default function BusinessCard({ card, sender }) {
     const senderName = card?.senderName || sender?.fullName || "Business";
     const senderAvatar = card?.senderAvatar || sender?.avatar || "";
@@ -17,16 +20,40 @@ export default function BusinessCard({ card, sender }) {
     const body = card?.body || "";
     const tag = card?.tag || "Business";
 
-    const accent = SAFE_HEX_RE.test(String(card?.theme?.accentColor || ""))
-        ? card.theme.accentColor
-        : "";
+    const pal = card?.theme?.palette && typeof card.theme.palette === "object" ? card.theme.palette : null;
+    const accent = safeHex(pal?.accentColor || card?.theme?.accentColor);
+    const hasRichPalette = Boolean(pal && safeHex(pal.cardBg) && safeHex(pal.headerBg));
     const layout = SAFE_LAYOUTS.has(card?.theme?.layoutVariant)
         ? card.theme.layoutVariant
         : "";
 
+    const themeStyle = hasRichPalette
+        ? {
+              "--t-card-bg": safeHex(pal.cardBg),
+              "--t-card-text": safeHex(pal.cardText),
+              "--t-muted-text": safeHex(pal.mutedText),
+              "--t-header-bg": safeHex(pal.headerBg),
+              "--t-header-bg2": safeHex(pal.headerBg2 || pal.headerBg),
+              "--t-header-text": safeHex(pal.headerText),
+              "--t-code-bg": safeHex(pal.codeBoxBg),
+              "--t-code-border": safeHex(pal.codeBoxBorder),
+              "--t-code-text": safeHex(pal.codeText),
+              "--t-accent": safeHex(pal.accentColor),
+              "--t-accent-text": safeHex(pal.accentText),
+              "--t-notice-bg": safeHex(pal.noticeBg),
+              "--t-notice-border": safeHex(pal.noticeBorder),
+              "--t-notice-text": safeHex(pal.noticeText),
+              "--t-border": safeHex(pal.borderColor || pal.accentColor),
+              "--card-accent": accent
+          }
+        : accent
+          ? { "--card-accent": accent }
+          : undefined;
+
     const cardClass = [
         "sync-bizmsg-card",
         accent ? "has-theme" : "",
+        hasRichPalette ? "has-page-theme" : "",
         layout ? `is-layout-${layout}` : ""
     ]
         .filter(Boolean)
@@ -35,7 +62,7 @@ export default function BusinessCard({ card, sender }) {
     return (
         <div
             className={cardClass}
-            style={accent ? { "--card-accent": accent } : undefined}
+            style={themeStyle}
             data-theme-id={card?.theme?.id || undefined}
             data-theme-ver={card?.theme?.version || undefined}
         >
@@ -57,10 +84,13 @@ export default function BusinessCard({ card, sender }) {
                     {tag}
                 </span>
             </div>
-            {title && title !== senderName && (
-                <h4 className="sync-bizmsg-title">{title}</h4>
-            )}
-            {body && <p className="sync-bizmsg-body">{body}</p>}
+
+            <div className="sync-bizmsg-page-body">
+                {title && title !== senderName && (
+                    <h4 className="sync-bizmsg-title">{title}</h4>
+                )}
+                {body && <p className="sync-bizmsg-body">{body}</p>}
+            </div>
         </div>
     );
 }

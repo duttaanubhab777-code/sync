@@ -1277,3 +1277,134 @@
 .sync-bizmsg-card.is-layout-brutal {
     border-width: 2px;
 }
+
+/* পেজ-স্টাইল থিম কার্ড (Brutal Bold, Aurora, Terminal, Modern ইত্যাদি হুবহু পেজের মতো লুক, ১০০% নিরাপদ CSS ভ্যারিয়েবল) */
+.sync-bizmsg-card.has-page-theme {
+    padding: 0;
+    overflow: hidden;
+    background: var(--t-card-bg);
+    color: var(--t-card-text);
+    border: 1.5px solid var(--t-border);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+.sync-bizmsg-card.has-page-theme .sync-bizmsg-head {
+    padding: 10px 12px;
+    margin: 0;
+    background: linear-gradient(135deg, var(--t-header-bg), var(--t-header-bg2));
+    color: var(--t-header-text);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+.sync-bizmsg-card.has-page-theme .sync-bizmsg-name,
+.sync-bizmsg-card.has-page-theme .sync-bizmsg-via {
+    color: var(--t-header-text);
+}
+.sync-bizmsg-card.has-page-theme .sync-bizmsg-tag.is-otp {
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--t-header-text);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.sync-bizmsg-card.has-page-theme .sync-otpcard-page-body {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+.sync-otpcard-kicker {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--t-muted-text);
+}
+.sync-bizmsg-card.has-page-theme .sync-otpcard-code-row {
+    margin: 0;
+    padding: 11px 12px;
+    border-radius: 10px;
+    background: var(--t-code-bg);
+    border: 1.5px solid var(--t-code-border);
+}
+.sync-bizmsg-card.has-page-theme .sync-otpcard-code {
+    color: var(--t-code-text);
+    font-weight: 800;
+}
+.sync-bizmsg-card.has-page-theme .sync-otpcard-copy:not(.is-copied) {
+    background: var(--t-accent);
+    color: var(--t-accent-text);
+    font-weight: 700;
+}
+.sync-bizmsg-card.has-page-theme .sync-bizmsg-body {
+    color: var(--t-card-text);
+    margin: 0;
+}
+.sync-bizmsg-card.has-page-theme .sync-otpcard-meta {
+    color: var(--t-muted-text);
+    margin: 0;
+}
+.sync-bizmsg-card.has-page-theme .sync-otpcard-warn {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--t-notice-bg);
+    border: 1px solid var(--t-notice-border);
+    color: var(--t-notice-text);
+    font-size: 11.5px;
+    line-height: 1.35;
+}
+/* Neo-Brutalist (Brutal Bold): মোটা কালো বর্ডার + হার্ড অফসেট শ্যাডো */
+.sync-bizmsg-card.has-page-theme.is-layout-brutal {
+    border-width: 2.5px;
+    border-radius: 8px;
+    box-shadow: 4px 4px 0 0 var(--t-border);
+}
+.sync-bizmsg-card.has-page-theme.is-layout-brutal .sync-bizmsg-head {
+    border-bottom: 2.5px solid var(--t-border);
+}
+.sync-bizmsg-card.has-page-theme.is-layout-brutal .sync-otpcard-code-row {
+    border-width: 2px;
+    border-radius: 4px;
+    box-shadow: 3px 3px 0 0 var(--t-code-border);
+}
+.sync-bizmsg-card.has-page-theme.is-layout-brutal .sync-otpcard-warn {
+    border-width: 2px;
+    border-radius: 4px;
+}
+/* Neon / Aurora গ্লো */
+.sync-bizmsg-card.has-page-theme.is-layout-neon {
+    box-shadow: 0 0 18px color-mix(in srgb, var(--t-accent) 35%, transparent);
+}
+/* Ticket ড্যাশড পারফোরেশন */
+.sync-bizmsg-card.has-page-theme.is-layout-ticket .sync-otpcard-code-row {
+    border-style: dashed;
+    border-width: 2px;
+}
+
+/* BusinessCard (Contact Form / Alerts / ভবিষ্যতের যেকোনো মেইল কার্ড) পেজ-স্টাইল থিম */
+.sync-bizmsg-card.has-page-theme .sync-bizmsg-tag {
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--t-header-text);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.sync-bizmsg-card.has-page-theme .sync-bizmsg-page-body {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.sync-bizmsg-card.has-page-theme .sync-bizmsg-title {
+    margin: 0;
+    color: var(--t-card-text);
+    font-weight: 700;
+}
+.sync-bizmsg-card.has-page-theme .sync-bizmsg-page-body .sync-bizmsg-body {
+    margin: 0;
+    padding: 9px 11px;
+    border-radius: 8px;
+    background: var(--t-code-bg);
+    border: 1px solid var(--t-code-border);
+    color: var(--t-code-text);
+}
+.sync-bizmsg-card.has-page-theme.is-layout-brutal .sync-bizmsg-page-body .sync-bizmsg-body {
+    border-width: 2px;
+    border-radius: 4px;
+    box-shadow: 3px 3px 0 0 var(--t-code-border);
+}
