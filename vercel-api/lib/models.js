@@ -31,6 +31,8 @@ const senderSchema = new Schema(
         keyHash: String,
         status: String,
         emailFallback: Boolean,
+        esAppId: String,
+        isPlatformProvisioned: Boolean,
         isFirstParty: Boolean,
         safetyDailyCeiling: Number,
         dailyQuota: Number,
@@ -46,6 +48,8 @@ const conversationSchema = new Schema(
         pairKey: String,
         createdBy: { type: Schema.Types.ObjectId, ref: "User" },
         oneWay: { type: Boolean, default: false },
+        messageRequest: { type: Boolean, default: false },
+        messageRequestAcceptedAt: { type: Date, default: null },
         mutedBy: [{ type: Schema.Types.ObjectId, ref: "User" }],
         lastMessage: {
             messageId: { type: Schema.Types.ObjectId, ref: "Message" },

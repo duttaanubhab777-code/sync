@@ -125,6 +125,27 @@ export default async function handler(req, res) {
             return res.status(400).json({ success: false, message: "esAppId is required" });
         }
 
+        // ---- ACTION: REVOKE ON APP DELETE (চ্যাট ইতিহাস read-only থেকে যাবে) ----
+        if (action === "revoke_on_delete") {
+            const link = await AppLink.findOne({ esAppId });
+            if (!link) {
+                return res.status(200).json({ success: true, data: { revoked: false, found: false } });
+            }
+            link.verification = "revoked";
+            link.reviewNote = "Revoked because source app was deleted in Email Sender";
+            await link.save();
+            if (link.linkedSender) {
+                await BusinessSender.updateOne(
+                    { _id: link.linkedSender },
+                    { $set: { status: "revoked" } }
+                ).catch(() => {});
+            }
+            return res.status(200).json({
+                success: true,
+                data: { revoked: true, esAppId, linkedSenderRevoked: Boolean(link.linkedSender) }
+            });
+        }
+
         // ---- ACTION: VERIFY DOMAIN (.well-known বা dns_txt) ----
         if (action === "verify_domain") {
             const link = await AppLink.findOne({ esAppId });

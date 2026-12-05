@@ -116,7 +116,7 @@ export const writeDeliveryLog = async ({
 };
 
 // MongoDB-তে সরাসরি oneWay DM ও Message লেখা (Render ঘুমন্ত থাকলেও সাথে সাথে সেভ হয়)
-export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgId }) => {
+export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgId, markAsMessageRequest = false }) => {
     const sid = sender.identityUser?._id || sender.identityUser || sender.owner?._id || sender.owner;
     if (!sid) {
         const err = new Error("Sender identity user is missing");
@@ -134,7 +134,8 @@ export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgI
                 members: [sid, uid],
                 pairKey,
                 createdBy: sid,
-                oneWay: true
+                oneWay: true,
+                ...(markAsMessageRequest ? { messageRequest: true } : {})
             });
         } catch (err) {
             if (err?.code !== 11000) throw err;

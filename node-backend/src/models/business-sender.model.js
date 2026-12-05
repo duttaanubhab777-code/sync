@@ -62,6 +62,17 @@ const businessSenderSchema = new mongoose.Schema(
             default: false
         },
         // First-party প্ল্যাটফর্ম ফ্ল্যাগ (যেমন Email Sender) — শুধু Super Admin বা সার্ভার কনফিগ বদলাতে পারবে, কখনোই পাবলিক API দিয়ে নয়
+        // Email Sender OTP Studio অ্যাপের ইউনিক আইডি (Phase 5 — idempotent 1-to-1 লিংক)
+        esAppId: {
+            type: String,
+            trim: true,
+            maxlength: 64,
+            default: null
+        },
+        isPlatformProvisioned: {
+            type: Boolean,
+            default: false
+        },
         isFirstParty: {
             type: Boolean,
             default: false,
@@ -89,6 +100,7 @@ const businessSenderSchema = new mongoose.Schema(
 );
 
 businessSenderSchema.index({ owner: 1, status: 1, createdAt: -1 });
+businessSenderSchema.index({ esAppId: 1 }, { unique: true, sparse: true });
 
 export const BusinessSender = mongoose.model(
     "BusinessSender",

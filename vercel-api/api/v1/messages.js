@@ -3,6 +3,8 @@ import { waitUntil } from "@vercel/functions";
 import { authenticateSender, sendApiError } from "../../lib/auth.js";
 import { enforceMessageLimits } from "../../lib/limits.js";
 import { validateMessageBody } from "../../lib/message-helpers.js";
+import { AppLink, BusinessSender, Conversation } from "../../lib/models.js";
+import { buildMovedToOwnChatNotice, shouldRouteToOwnSender } from "../../lib/own-sender-helpers.js";
 import {
     buildMessageContent,
     deliverToSyncUser,
@@ -33,7 +35,27 @@ export default async function handler(req, res) {
             id => String(id) === String(sender.identityUser?._id)
         );
 
-        const content = await buildMessageContent(sender, body, recipient);
+        // Phase 5: অনুমোদিত অ্যাপের জন্য নিজস্ব Sync সেন্ডার ও আলাদা চ্যাটে রাউটিং (ব্যর্থ হলে নিরাপদে Email Sender চ্যাটে fallback)
+        let activeSender = sender;
+        let routedToOwnSender = false;
+        if (body.esAppId) {
+            try {
+                const appLink = await AppLink.findOne({ esAppId: body.esAppId }).lean();
+                const linkedSender = appLink?.linkedSender
+                    ? await BusinessSender.findById(appLink.linkedSender).populate("identityUser owner").lean()
+                    : null;
+                const decision = shouldRouteToOwnSender({ sender, appLink, linkedSender });
+                if (decision.useOwnSender) {
+                    activeSender = decision.targetSender;
+                    routedToOwnSender = true;
+                }
+            } catch (routeErr) {
+                console.warn("[Sync OwnSender Route] falling back to platform sender:", routeErr?.message || routeErr);
+            }
+        }
+
+        const effectiveBody = routedToOwnSender ? { ...body, brand: undefined } : body;
+        const content = await buildMessageContent(activeSender, effectiveBody, recipient);
 
         const rawIdem = String(req.headers?.["idempotency-key"] || "").trim().slice(0, 80);
         const clientMsgId = `biz:${rawIdem || randomUUID()}`;
@@ -41,12 +63,20 @@ export default async function handler(req, res) {
         let delivery = null;
         let channel = "none";
 
-        if (recipient && !blocked && !recipient.isBlocked) {
+        const targetBlocked =
+            blocked ||
+            (routedToOwnSender &&
+                recipient?.blockedUser?.some(
+                    id => String(id) === String(activeSender.identityUser?._id)
+                ));
+
+        if (recipient && !targetBlocked && !recipient.isBlocked) {
             delivery = await deliverToSyncUser({
-                sender,
+                sender: activeSender,
                 recipient,
                 content,
-                clientMsgId
+                clientMsgId,
+                markAsMessageRequest: routedToOwnSender
             });
             channel = "sync";
         }
@@ -59,10 +89,33 @@ export default async function handler(req, res) {
                 await Promise.allSettled([
                     pushToSyncUser({
                         recipient,
-                        sender,
+                        sender: activeSender,
                         content,
                         conversationId: delivery.conversation._id
                     }),
+                    // পুরনো Email Sender চ্যাটে একবারের নোটিশ (শুধু প্রথমবার, idempotent clientMsgId দিয়ে)
+                    ...(routedToOwnSender && body.esAppId
+                        ? [
+                              (async () => {
+                                  const platSid = sender.identityUser?._id || sender.identityUser;
+                                  if (!platSid) return;
+                                  const platPair = [String(platSid), String(recipient._id)].sort().join("_");
+                                  const hasPlatChat = await Conversation.exists({ pairKey: platPair });
+                                  if (!hasPlatChat) return;
+                                  const notice = buildMovedToOwnChatNotice({
+                                      appName: activeSender.name,
+                                      esAppId: body.esAppId,
+                                      recipientId: recipient._id
+                                  });
+                                  await deliverToSyncUser({
+                                      sender,
+                                      recipient,
+                                      content: notice.content,
+                                      clientMsgId: notice.clientMsgId
+                                  });
+                              })().catch(() => {})
+                          ]
+                        : []),
                     writeDeliveryLog({
                         sender,
                         requestId: clientMsgId,

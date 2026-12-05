@@ -1,4 +1,6 @@
 import { AppLink } from "../models/app-link.model.js";
+import { BusinessSender } from "../models/business-sender.model.js";
+import { provisionOrAdoptSenderForAppLink } from "../services/sender.service.js";
 import { BusinessAuditLog } from "../models/business-audit-log.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
@@ -92,6 +94,21 @@ export const approveAdminAppLink = asyncHandler(async (req, res) => {
     link.reviewNote = note;
     link.reviewedBy = req.user._id;
     link.reviewedAt = new Date();
+    let provisionedInfo = null;
+    if (String(process.env.SYNC_PHASE5_OWN_SENDER_ENABLED || "false").toLowerCase() === "true") {
+        const prov = await provisionOrAdoptSenderForAppLink({
+            appLink: link,
+            fallbackOwner: req.user
+        });
+        if (prov.conflict) {
+            link.nameConflictWithSender = prov.conflictSenderId;
+            await link.save();
+            throw new ApiError(409, prov.reason);
+        }
+        link.linkedSender = prov.sender._id;
+        link.nameConflictWithSender = null;
+        provisionedInfo = { action: prov.action, senderId: String(prov.sender._id) };
+    }
     await link.save();
 
     await BusinessAuditLog.create({
@@ -100,12 +117,25 @@ export const approveAdminAppLink = asyncHandler(async (req, res) => {
         targetId: link._id,
         action: "approve_app_link",
         before,
-        after: { verification: "approved", domainVerified: link.domainVerified },
+        after: {
+            verification: "approved",
+            domainVerified: link.domainVerified,
+            ...(provisionedInfo ? { linkedSender: provisionedInfo.senderId, provisionAction: provisionedInfo.action } : {})
+        },
         note: note || `esAppId:${link.esAppId}`
     });
 
     res.status(200).json(
-        new ApiResponse(200, { id: String(link._id), esAppId: link.esAppId, verification: "approved" }, "App approved")
+        new ApiResponse(
+            200,
+            {
+                id: String(link._id),
+                esAppId: link.esAppId,
+                verification: "approved",
+                ...(provisionedInfo ? { provisionedSender: provisionedInfo } : {})
+            },
+            "App approved"
+        )
     );
 });
 
@@ -151,6 +181,13 @@ export const revokeAdminAppLink = asyncHandler(async (req, res) => {
     link.reviewedBy = req.user._id;
     link.reviewedAt = new Date();
     await link.save();
+
+    if (link.linkedSender) {
+        await BusinessSender.updateOne(
+            { _id: link.linkedSender },
+            { $set: { status: "revoked" } }
+        ).catch(() => {});
+    }
 
     await BusinessAuditLog.create({
         actor: req.user._id,

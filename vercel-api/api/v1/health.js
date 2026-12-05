@@ -18,6 +18,7 @@ export default async function handler(req, res) {
                 platformLimits: parseBoolFlag(process.env.SYNC_PHASE2_PLATFORM_LIMITS_ENABLED, false),
                 themes: parseBoolFlag(process.env.SYNC_PHASE3_THEMES_ENABLED, false),
                 appLinks: parseBoolFlag(process.env.SYNC_PHASE4_APP_LINKS_ENABLED, false),
+                ownSender: parseBoolFlag(process.env.SYNC_PHASE5_OWN_SENDER_ENABLED, false),
                 provisioningConfigured: Boolean(String(process.env.SYNC_PROVISIONING_KEY || "").trim()),
                 firstPartyConfigured: Boolean(
                     String(process.env.SYNC_FIRST_PARTY_KEY_PREFIXES || "").trim()

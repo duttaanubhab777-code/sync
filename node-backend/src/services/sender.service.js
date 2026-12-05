@@ -5,6 +5,7 @@ import { BusinessSender } from "../models/business-sender.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { encryptApiKey, generateApiKey } from "../utils/apiKey.js";
 import { assertBusinessNameAllowed } from "../utils/businessName.js";
+import { decideSenderProvisioning } from "../../../vercel-api/lib/own-sender-helpers.js";
 
 // ডোমেইন নরমালাইজেশন ("https://Shop.Acme.com/path" -> "shop.acme.com")
 export const normalizeSenderDomain = raw => {
@@ -161,4 +162,108 @@ export const createSender = async ({
     await sender.populate("identityUser", "username fullName avatar");
     // apiKey শুধু এই একবার ফেরত যায়, আর কখনো দেখানো হয় না
     return { sender: serializeSender(sender), apiKey: key };
+};
+
+
+// Phase 5: Approved AppLink-এর জন্য প্ল্যাটফর্ম-মালিকানাধীন নিজস্ব BusinessSender তৈরি বা idempotent অ্যাডপ্ট
+export const provisionOrAdoptSenderForAppLink = async ({ appLink, fallbackOwner }) => {
+    // ১. প্ল্যাটফর্ম মালিক খুঁজে বের করা (SYNC_PLATFORM_OWNER_ID -> প্রথম active isFirstParty সেন্ডারের মালিক -> fallbackOwner)
+    let platformOwner = null;
+    const envOwnerId = String(process.env.SYNC_PLATFORM_OWNER_ID || "").trim();
+    if (envOwnerId && mongoose.isValidObjectId(envOwnerId)) {
+        platformOwner = await User.findById(envOwnerId);
+    }
+    if (!platformOwner) {
+        const fp = await BusinessSender.findOne({ isFirstParty: true, status: "active" })
+            .select("owner")
+            .lean();
+        if (fp?.owner) platformOwner = await User.findById(fp.owner);
+    }
+    if (!platformOwner) platformOwner = fallbackOwner;
+    if (!platformOwner) {
+        throw new ApiError(500, "Platform owner account not found for sender provisioning");
+    }
+
+    const existingByEsAppId = await BusinessSender.findOne({ esAppId: appLink.esAppId });
+    const escapedName = String(appLink.name || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const existingByName = existingByEsAppId
+        ? null
+        : await BusinessSender.findOne({
+              name: new RegExp(`^${escapedName}$`, "i"),
+              status: { $ne: "revoked" }
+          });
+
+    const decision = decideSenderProvisioning({
+        appLink,
+        existingByEsAppId,
+        existingByName,
+        platformOwnerId: platformOwner._id
+    });
+
+    if (decision.action === "conflict") {
+        return { conflict: true, conflictSenderId: decision.conflictSenderId, reason: decision.reason };
+    }
+
+    if (decision.action === "reuse" || decision.action === "adopt") {
+        const doc = decision.sender;
+        doc.esAppId = appLink.esAppId;
+        doc.isPlatformProvisioned = true;
+        if (appLink.domain) doc.domain = appLink.domain;
+        if (doc.status === "suspended") doc.status = "active";
+        await doc.save();
+        if (appLink.logoUrl && doc.identityUser) {
+            await User.updateOne(
+                { _id: doc.identityUser },
+                { $set: { fullName: appLink.name, businessName: appLink.name, avatar: appLink.logoUrl } }
+            ).catch(() => {});
+        }
+        return { conflict: false, action: decision.action, sender: doc };
+    }
+
+    // নতুন প্ল্যাটফর্ম-মালিকানাধীন সেন্ডার তৈরি (নিজস্ব identityUser + লোগো + নাম)
+    const cleanName = assertBusinessNameAllowed(appLink.name).slice(0, 40);
+    const cleanDomain = normalizeSenderDomain(appLink.domain);
+    const cleanAvatar = appLink.logoUrl || platformOwner.avatar || "";
+    const username = await generateUniqueSenderUsername(cleanName);
+
+    const identity = await User.create({
+        username,
+        fullName: cleanName,
+        avatar: cleanAvatar,
+        email: `${new mongoose.Types.ObjectId()}@sender.invalid`,
+        password: randomBytes(32).toString("hex"),
+        about: `Verified messages from ${cleanName}`,
+        accountType: "sender",
+        businessStatus: "approved",
+        businessName: cleanName,
+        ownerBusiness: platformOwner._id,
+        isOfficial: false
+    });
+
+    const { key, prefix, hash } = generateApiKey();
+    let created;
+    try {
+        created = await BusinessSender.create({
+            owner: platformOwner._id,
+            identityUser: identity._id,
+            name: cleanName,
+            domain: cleanDomain,
+            keyPrefix: prefix,
+            keyHash: hash,
+            keyEncrypted: encryptApiKey(key),
+            status: "active",
+            emailFallback: false,
+            esAppId: appLink.esAppId,
+            isPlatformProvisioned: true
+        });
+    } catch (err) {
+        await User.deleteOne({ _id: identity._id }).catch(() => {});
+        if (err?.code === 11000) {
+            const race = await BusinessSender.findOne({ esAppId: appLink.esAppId });
+            if (race) return { conflict: false, action: "reuse", sender: race };
+        }
+        throw err;
+    }
+
+    return { conflict: false, action: "create", sender: created };
 };
