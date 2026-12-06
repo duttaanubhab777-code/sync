@@ -266,23 +266,30 @@ export default async function handler(req, res) {
             existing.domainVerifyMethod = "none";
             existing.domainVerifyToken = generateDomainVerifyToken();
         }
+        const wasPending = existing.verification === "pending";
+        let newlyRequested = false;
+        let reReviewTriggered = false;
+
         if (diff.changed && existing.verification === "approved") {
             existing.verification = "pending";
             existing.reviewNote = `Re-review triggered due to change in: ${diff.fields.join(", ")}`;
             existing.requestedAt = new Date();
+            reReviewTriggered = true;
         } else if (
             action === "request_verification" &&
-            ["auto_approved", "rejected", "pending"].includes(existing.verification)
+            ["auto_approved", "rejected"].includes(existing.verification)
         ) {
+            // একবার pending হয়ে গেলে বা approved থাকলে আবার রিকোয়েস্ট/নোটিফিকেশন যাবে না
             existing.verification = "pending";
             existing.requestedAt = new Date();
+            newlyRequested = true;
         }
 
         await existing.save();
 
-        if (action === "request_verification" || (diff.changed && existing.verification === "pending")) {
+        if (reReviewTriggered || (newlyRequested && !wasPending)) {
             const bg = notifySyncAdmins({
-                title: diff.changed ? "OTP App Re-Review Required" : "New OTP App Verification Request",
+                title: reReviewTriggered ? "OTP App Re-Review Required" : "New OTP App Verification Request",
                 body: `${existing.name} (${existing.domain}) is waiting in Admin → Business → OTP Apps.`
             });
             try { waitUntil(bg); } catch {}
