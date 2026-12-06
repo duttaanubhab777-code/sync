@@ -33,6 +33,7 @@ import { loadWallpapers } from "../services/wallpaper.js";
 import { clearAppBadge } from "../services/appBadge.js";
 import { useAppUpdates, isAndroidApp } from "../services/appUpdate.js";
 import { takePendingPath } from "../utils/qrLink.js";
+import { api } from "../services/api.js";
 
 export default function AppLayout() {
     const dispatch = useDispatch();
@@ -65,6 +66,40 @@ export default function AppLayout() {
     }, [isAuthenticated]);
 
     const isAdmin = isPlatformAdmin(user);
+    const [adminPendingCount, setAdminPendingCount] = useState(0);
+
+    useEffect(() => {
+        if (!isAdmin) {
+            setAdminPendingCount(0);
+            return undefined;
+        }
+        let alive = true;
+        const loadPending = () => {
+            api.get("/api/v1/admin/stats")
+                .then(res => {
+                    const n = Number(res?.data?.data?.business?.pending || 0);
+                    if (alive) setAdminPendingCount(Number.isFinite(n) ? n : 0);
+                })
+                .catch(() => {});
+        };
+        loadPending();
+        const timer = setInterval(loadPending, 60000);
+        const onRefresh = e => {
+            if (typeof e?.detail?.pending === "number") {
+                setAdminPendingCount(e.detail.pending);
+            } else {
+                loadPending();
+            }
+        };
+        window.addEventListener("sync:admin-badge-refresh", onRefresh);
+        window.addEventListener("focus", loadPending);
+        return () => {
+            alive = false;
+            clearInterval(timer);
+            window.removeEventListener("sync:admin-badge-refresh", onRefresh);
+            window.removeEventListener("focus", loadPending);
+        };
+    }, [isAdmin]);
     const isSuperAdmin = Boolean(
         user?.isSuperAdmin || user?.role === "superAdmin"
     );
@@ -197,7 +232,13 @@ export default function AppLayout() {
                                     ) : (
                                         <ShieldCheck size={23} />
                                     )}
-                                    <span className="sync-nav-dot admin-dot" />
+                                    {adminPendingCount > 0 ? (
+                                        <span className="sync-nav-badge">
+                                            {adminPendingCount > 99 ? "99+" : adminPendingCount}
+                                        </span>
+                                    ) : (
+                                        <span className="sync-nav-dot admin-dot" />
+                                    )}
                                 </div>
                                 <span className="sync-nav-label">
                                     {isSuperAdmin ? "Super" : "Admin"}

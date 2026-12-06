@@ -5,6 +5,8 @@ import { Message } from "../models/message.model.js";
 import { Story } from "../models/story.model.js";
 import { Notice } from "../models/notice.model.js";
 import { BusinessRequest } from "../models/business-request.model.js";
+import { AppLink } from "../models/app-link.model.js";
+import { SenderTemplate } from "../models/sender-template.model.js";
 import { PushSubscription } from "../models/push-subscription.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
@@ -122,6 +124,8 @@ export const getStats = asyncHandler(async (req, res) => {
         pushDevices,
         approvedBusinesses,
         pendingBusinessRequests,
+        pendingTemplates,
+        pendingAppLinks,
         suspendedBusinesses,
         trends
     ] = await Promise.all([
@@ -140,6 +144,8 @@ export const getStats = asyncHandler(async (req, res) => {
         PushSubscription.estimatedDocumentCount(),
         User.countDocuments({ accountType: "business", businessStatus: "approved" }),
         BusinessRequest.countDocuments({ status: "pending" }),
+        SenderTemplate.countDocuments({ status: "pending" }),
+        AppLink.countDocuments({ verification: "pending" }),
         User.countDocuments({ businessStatus: "suspended" }),
         buildTrends().catch(() => null) // ট্রেন্ড ফেইল করলেও বাকি ড্যাশবোর্ড চলবে
     ]);
@@ -164,7 +170,10 @@ export const getStats = asyncHandler(async (req, res) => {
             notices: { active: activeNotices, pushDevices },
             business: {
                 approved: approvedBusinesses,
-                pending: pendingBusinessRequests,
+                pending: pendingBusinessRequests + pendingTemplates + pendingAppLinks,
+                pendingAccounts: pendingBusinessRequests,
+                pendingTemplates,
+                pendingOtpApps: pendingAppLinks,
                 suspended: suspendedBusinesses
             },
             trends

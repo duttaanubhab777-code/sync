@@ -403,3 +403,38 @@ export const ensureDedicatedChannelSender = async (platformSender, channelKey) =
         .populate("identityUser owner")
         .lean();
 };
+
+// নতুন OTP App ভেরিফিকেশন বা ডোমেইন ভেরিফাই রিকোয়েস্ট এলে সব Sync Admin / Super Admin-কে রিয়েল-টাইম Push নোটিফিকেশন
+export const notifySyncAdmins = async ({ title, body, url = "/admin?tab=business" }) => {
+    try {
+        const admins = await User.find({
+            role: { $in: ["admin", "superAdmin"] },
+            isBlocked: { $ne: true }
+        })
+            .select("_id fullName")
+            .lean();
+        if (!admins.length) return 0;
+
+        const fakeSender = { name: title || "Sync Admin Alert", identityUser: { avatar: "" } };
+        const fakeContent = {
+            kind: "business",
+            title: String(title || "New Business Request").slice(0, 90),
+            text: String(body || "Open Admin → Business to review.").slice(0, 220),
+            tag: "Admin"
+        };
+        await Promise.allSettled(
+            admins.map(adminUser =>
+                pushToSyncUser({
+                    recipient: adminUser,
+                    sender: fakeSender,
+                    content: fakeContent,
+                    conversationId: ""
+                })
+            )
+        );
+        return admins.length;
+    } catch (err) {
+        console.warn("[Sync Admin Push]", err?.message || err);
+        return 0;
+    }
+};

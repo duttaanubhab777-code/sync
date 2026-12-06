@@ -1,6 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { connectDb } from "../../lib/db.js";
+import { waitUntil } from "@vercel/functions";
 import { AppLink, BusinessSender, RateCounter } from "../../lib/models.js";
+import { notifySyncAdmins } from "../../lib/deliver.js";
 import { parseBoolFlag, sanitizeSafeHttpsUrl } from "../../lib/message-helpers.js";
 import {
     checkAppNameAllowed,
@@ -167,6 +169,11 @@ export default async function handler(req, res) {
                 link.domainVerifiedAt = new Date();
                 link.domainVerifyMethod = result.method;
                 await link.save();
+                const bg = notifySyncAdmins({
+                    title: "Domain Verified — Ready to Approve",
+                    body: `${link.name} verified ${link.domain}. Review in Admin → Business → OTP Apps.`
+                });
+                try { waitUntil(bg); } catch {}
             }
 
             return res.status(200).json({
@@ -224,6 +231,13 @@ export default async function handler(req, res) {
                 nameConflictWithSender: sameNameSender?._id || null,
                 requestedAt: action === "request_verification" ? new Date() : null
             });
+            if (action === "request_verification") {
+                const bg = notifySyncAdmins({
+                    title: "New OTP App Verification Request",
+                    body: `${nameCheck.clean} (${domain}) requested Sync verification.`
+                });
+                try { waitUntil(bg); } catch {}
+            }
             return res.status(201).json({
                 success: true,
                 data: { linked: true, created: true, ...serializeLink(existing) }
@@ -265,6 +279,14 @@ export default async function handler(req, res) {
         }
 
         await existing.save();
+
+        if (action === "request_verification" || (diff.changed && existing.verification === "pending")) {
+            const bg = notifySyncAdmins({
+                title: diff.changed ? "OTP App Re-Review Required" : "New OTP App Verification Request",
+                body: `${existing.name} (${existing.domain}) is waiting in Admin → Business → OTP Apps.`
+            });
+            try { waitUntil(bg); } catch {}
+        }
 
         return res.status(200).json({
             success: true,

@@ -229,6 +229,17 @@ export default function BusinessRequestsAdmin({
         load();
     }, [load]);
 
+    useEffect(() => {
+        const totalPending =
+            Number(counts.pending || 0) +
+            Number(tplCounts.pending || 0) +
+            Number(appCounts.pending || 0);
+        onCountsChange?.({ pending: totalPending });
+        window.dispatchEvent(
+            new CustomEvent("sync:admin-badge-refresh", { detail: { pending: totalPending } })
+        );
+    }, [counts.pending, tplCounts.pending, appCounts.pending, onCountsChange]);
+
     const act = async (row, path, okMessage, body) => {
         setBusyId(row.id);
         try {
@@ -285,7 +296,12 @@ export default function BusinessRequestsAdmin({
                     onClick={() => setAdminSubTab("accounts")}
                 >
                     <Building2 size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />
-                    Business Accounts ({counts.pending})
+                    Business Accounts
+                    {counts.pending > 0 && (
+                        <span style={{ marginLeft: 6, padding: "1px 7px", borderRadius: 999, fontSize: 11, fontWeight: 800, background: "#ef4444", color: "#fff" }}>
+                            {counts.pending}
+                        </span>
+                    )}
                 </button>
                 <button
                     type="button"
@@ -295,7 +311,12 @@ export default function BusinessRequestsAdmin({
                     onClick={() => setAdminSubTab("templates")}
                 >
                     <LayoutTemplate size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />
-                    Templates ({tplCounts.pending})
+                    Templates
+                    {tplCounts.pending > 0 && (
+                        <span style={{ marginLeft: 6, padding: "1px 7px", borderRadius: 999, fontSize: 11, fontWeight: 800, background: "#ef4444", color: "#fff" }}>
+                            {tplCounts.pending}
+                        </span>
+                    )}
                 </button>
                 <button
                     type="button"
@@ -305,7 +326,12 @@ export default function BusinessRequestsAdmin({
                     onClick={() => setAdminSubTab("apps")}
                 >
                     <Mail size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />
-                    OTP Apps ({appCounts.pending ?? 0})
+                    OTP Apps
+                    {(appCounts.pending ?? 0) > 0 && (
+                        <span style={{ marginLeft: 6, padding: "1px 7px", borderRadius: 999, fontSize: 11, fontWeight: 800, background: "#ef4444", color: "#fff" }}>
+                            {appCounts.pending}
+                        </span>
+                    )}
                 </button>
             </div>
 
