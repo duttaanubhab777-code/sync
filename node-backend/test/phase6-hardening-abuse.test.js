@@ -185,3 +185,23 @@ test("Contact Form cardContent.fields preserves Sender, Email, Subject, Source, 
     assert.equal(out.cardContent.fields[3].value, "https://duttaanubhab777-code.github.io/My-Portfolio/contact.html");
     assert.equal(out.cardContent.fields[4].value, "203.0.113.42");
 });
+
+test("validateMessageBody accepts dedicatedChannel='contact_form' and ignores arbitrary channel strings", () => {
+    const ok = validateMessageBody({
+        to: { email: "owner@example.com" },
+        kind: "notification",
+        title: "New lead",
+        text: "Hello from contact form",
+        dedicatedChannel: "contact_form"
+    });
+    assert.equal(ok.dedicatedChannel, "contact_form");
+
+    const bad = validateMessageBody({
+        to: { email: "owner@example.com" },
+        kind: "notification",
+        title: "New lead",
+        text: "Hello",
+        dedicatedChannel: "arbitrary_spoof"
+    });
+    assert.equal(bad.dedicatedChannel, undefined);
+});

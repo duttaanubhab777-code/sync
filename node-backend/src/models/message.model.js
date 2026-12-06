@@ -41,8 +41,11 @@ const messageSchema = new Schema(
             code: { type: String, trim: true, maxlength: 16 },
             fields: [{ label: String, value: String, _id: false }],
             expiresAt: { type: Date },
+            disappearsAfterHours: { type: Number },
             redacted: { type: Boolean, default: false }
         },
+        // শুধু OTP মেসেজেই বসে — MongoDB TTL index ২৪ ঘণ্টা পর অটোমেটিক পুরো OTP মেসেজ মুছে দেয় (কোনো cronjob নেই)
+        otpExpireAt: { type: Date },
         // গ্রুপ পোলের প্রশ্ন ও অপশনগুলো
         poll: {
             question: { type: String, trim: true, maxlength: 200 },
@@ -195,5 +198,7 @@ messageSchema.index(
 
 // একই মেসেজ দুবার সেভ না হওয়ার (idempotency) ইউনিক ইনডেক্স
 messageSchema.index({ sender: 1, clientMsgId: 1 }, { unique: true });
+
+messageSchema.index({ otpExpireAt: 1 }, { expireAfterSeconds: 0 });
 
 export const Message = mongoose.model("Message", messageSchema);

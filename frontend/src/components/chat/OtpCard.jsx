@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Check, Clock, Copy, ExternalLink, ShieldCheck } from "lucide-react";
+import { Check, Clock, Copy, ExternalLink, ShieldCheck, Timer } from "lucide-react";
 import Avatar from "../Avatar.jsx";
 import VerifiedBadge from "../VerifiedBadge.jsx";
 
@@ -148,10 +148,19 @@ export default function OtpCard({ card, sender }) {
                         )}
                     </div>
                 </div>
-                <span className="sync-bizmsg-tag is-otp">
-                    <ShieldCheck size={11} />
-                    OTP
-                </span>
+                <div className="sync-otp-head-pills">
+                    <span
+                        className="sync-otp-24h-pill"
+                        title="Disappears automatically after 24 hours"
+                    >
+                        <Timer size={11} />
+                        24h
+                    </span>
+                    <span className="sync-bizmsg-tag is-otp">
+                        <ShieldCheck size={11} />
+                        OTP
+                    </span>
+                </div>
             </div>
 
             <div className="sync-otpcard-page-body">
@@ -194,10 +203,10 @@ export default function OtpCard({ card, sender }) {
                     <Clock size={12} />
                     <span>
                         {expired
-                            ? "Code expired"
+                            ? "Code expired · auto-clears in 24h"
                             : secondsLeft > 0
-                              ? `Expires in ${fmtCountdown(secondsLeft)} · single use`
-                              : "Verification code"}
+                              ? `Expires in ${fmtCountdown(secondsLeft)} · auto-clears in 24h`
+                              : "Verification code · auto-clears in 24h"}
                     </span>
                 </div>
 

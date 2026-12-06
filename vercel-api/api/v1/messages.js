@@ -2,12 +2,13 @@ import { randomUUID, createHash } from "node:crypto";
 import { waitUntil } from "@vercel/functions";
 import { authenticateSender, sendApiError } from "../../lib/auth.js";
 import { enforceMessageLimits } from "../../lib/limits.js";
-import { validateMessageBody } from "../../lib/message-helpers.js";
+import { isFirstPartySender, validateMessageBody } from "../../lib/message-helpers.js";
 import { AppLink, BusinessSender, Conversation } from "../../lib/models.js";
 import { buildMovedToOwnChatNotice, shouldRouteToOwnSender } from "../../lib/own-sender-helpers.js";
 import {
     buildMessageContent,
     deliverToSyncUser,
+    ensureDedicatedChannelSender,
     findSyncRecipient,
     pushToSyncUser,
     writeDeliveryLog
@@ -54,8 +55,23 @@ export default async function handler(req, res) {
             }
         }
 
-        const effectiveBody = routedToOwnSender ? { ...body, brand: undefined } : body;
-        const content = await buildMessageContent(activeSender, effectiveBody, recipient, { trustedPlatformCall: routedToOwnSender });
+        let routedToDedicatedChannel = false;
+        if (!routedToOwnSender && body.kind === "notification" && body.dedicatedChannel === "contact_form" && isFirstPartySender(sender)) {
+            try {
+                const contactSender = await ensureDedicatedChannelSender(sender, "contact_form");
+                if (contactSender?.identityUser) {
+                    activeSender = contactSender;
+                    routedToDedicatedChannel = true;
+                }
+            } catch (cfErr) {
+                console.warn("[Sync ContactForms Route] falling back to platform sender:", cfErr?.message || cfErr);
+            }
+        }
+
+        const effectiveBody = routedToOwnSender || routedToDedicatedChannel ? { ...body, brand: undefined } : body;
+        const content = await buildMessageContent(activeSender, effectiveBody, recipient, {
+            trustedPlatformCall: routedToOwnSender || routedToDedicatedChannel
+        });
 
         const rawIdem = String(req.headers?.["idempotency-key"] || "").trim().slice(0, 80);
         const clientMsgId = `biz:${rawIdem || randomUUID()}`;

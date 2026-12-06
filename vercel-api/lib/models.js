@@ -32,6 +32,7 @@ const senderSchema = new Schema(
         status: String,
         emailFallback: Boolean,
         esAppId: String,
+        platformChannel: String,
         isPlatformProvisioned: Boolean,
         isFirstParty: Boolean,
         safetyDailyCeiling: Number,
@@ -100,13 +101,16 @@ const messageSchema = new Schema(
             cta: { label: String, url: String },
             code: String,
             expiresAt: Date,
+            disappearsAfterHours: Number,
             redacted: { type: Boolean, default: false }
         },
+        otpExpireAt: { type: Date },
         status: { type: String, default: "sent" },
         deletedForEveryone: { type: Boolean, default: false }
     },
     { timestamps: true, strict: false }
 );
+messageSchema.index({ otpExpireAt: 1 }, { expireAfterSeconds: 0 });
 
 const pushSubSchema = new Schema(
     {

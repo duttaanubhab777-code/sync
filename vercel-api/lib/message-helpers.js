@@ -191,6 +191,10 @@ export const validateMessageBody = raw => {
             body.cardContent && typeof body.cardContent === "object"
                 ? body.cardContent
                 : undefined,
+        dedicatedChannel:
+            typeof body.dedicatedChannel === "string" && body.dedicatedChannel.trim().toLowerCase() === "contact_form"
+                ? "contact_form"
+                : undefined,
         cta:
             body.cta && typeof body.cta === "object"
                 ? body.cta

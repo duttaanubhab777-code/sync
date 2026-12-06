@@ -64,10 +64,32 @@ export const listConversations = asyncHandler(async (req, res) => {
         .limit(limit)
         .populate(POPULATE_MEMBERS);
 
+    // ২৪ ঘণ্টা পর OTP মেসেজ MongoDB TTL-এ মুছে গেলে ফাঁকা oneWay বিজনেস চ্যাট লিস্ট থেকেও অটোমেটিক সরে যাবে
+    const oneWayIds = convs.filter(c => c.oneWay).map(c => c._id);
+    let visibleConvs = convs;
+    if (oneWayIds.length > 0) {
+        const nonEmptyIds = new Set(
+            (
+                await Message.distinct("conversationId", {
+                    conversationId: { $in: oneWayIds },
+                    deletedForEveryone: { $ne: true }
+                })
+            ).map(String)
+        );
+        const emptyOneWayIds = oneWayIds.filter(id => !nonEmptyIds.has(String(id)));
+        if (emptyOneWayIds.length > 0) {
+            visibleConvs = convs.filter(c => !c.oneWay || nonEmptyIds.has(String(c._id)));
+            Conversation.updateMany(
+                { _id: { $in: emptyOneWayIds } },
+                { $unset: { lastMessage: 1 } }
+            ).catch(() => {});
+        }
+    }
+
     send(
         res,
         200,
-        convs.map(c => serializeConversation(c, me))
+        visibleConvs.map(c => serializeConversation(c, me))
     );
 });
 

@@ -1587,3 +1587,25 @@
 .sync-bizmsg-card.has-page-theme.has-fonts.is-layout-editorial .sync-card-headline {
     font-style: italic;
 }
+
+/* 24h Auto-Disappearing OTP timer badge */
+.sync-otp-head-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+.sync-otp-24h-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 7px;
+    border-radius: 999px;
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    background: rgba(0, 0, 0, 0.22);
+    color: var(--t-header-text, #ffffff);
+    border: 1px dashed rgba(255, 255, 255, 0.38);
+    white-space: nowrap;
+}

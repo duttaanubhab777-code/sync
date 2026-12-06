@@ -1,6 +1,6 @@
 import webpush from "web-push";
 import admin from "firebase-admin";
-import { BusinessDeliveryLog, CardTheme, Conversation, Message, PushSubscription, SenderTemplate, User } from "./models.js";
+import { BusinessDeliveryLog, BusinessSender, CardTheme, Conversation, Message, PushSubscription, SenderTemplate, User } from "./models.js";
 import { mergeThemeCatalogue } from "../../shared/card-themes.js";
 import { buildCardMessage } from "./message-helpers.js";
 
@@ -200,8 +200,12 @@ export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgI
                     : {}),
                 ...(content.code ? { code: content.code } : {}),
                 ...(content.expiresAt ? { expiresAt: content.expiresAt } : {}),
+                ...(content.kind === "otp" ? { disappearsAfterHours: 24 } : {}),
                 redacted: false
             },
+            ...(content.kind === "otp"
+                ? { otpExpireAt: new Date(Date.now() + 24 * 60 * 60 * 1000) }
+                : {}),
             status: "sent"
         });
     } catch (err) {
@@ -326,4 +330,76 @@ export const pushToSyncUser = async ({ recipient, sender, content, conversationI
     }
 
     await Promise.allSettled(tasks);
+};
+
+// Contact Form মেসেজের জন্য আলাদা ভেরিফায়েড Sync চ্যাট ("Contact Forms") — প্রথমবার অটো তৈরি হয়, তারপর রিইউজ হয়
+const DEDICATED_CHANNELS = {
+    contact_form: {
+        name: "Contact Forms",
+        username: "contact_forms_sync",
+        email: "contact-forms@sync-business.internal",
+        domain: "email-sender-vercel-receiver.vercel.app"
+    }
+};
+
+export const ensureDedicatedChannelSender = async (platformSender, channelKey) => {
+    const spec = DEDICATED_CHANNELS[channelKey];
+    if (!spec) return null;
+
+    let existing = await BusinessSender.findOne({
+        platformChannel: channelKey,
+        status: "approved"
+    })
+        .populate("identityUser owner")
+        .lean();
+    if (existing?.identityUser) return existing;
+
+    const ownerId = platformSender.owner?._id || platformSender.owner || platformSender.identityUser?._id;
+    const avatar = platformSender.identityUser?.avatar || "";
+
+    let identityUser = await User.findOne({ username: spec.username });
+    if (!identityUser) {
+        try {
+            identityUser = await User.create({
+                username: spec.username,
+                fullName: spec.name,
+                email: spec.email,
+                avatar,
+                accountType: "business",
+                businessStatus: "approved",
+                businessName: spec.name,
+                isOfficial: true
+            });
+        } catch (err) {
+            if (err?.code !== 11000) throw err;
+            identityUser = await User.findOne({ username: spec.username });
+        }
+    }
+    if (!identityUser) return null;
+
+    try {
+        await BusinessSender.findOneAndUpdate(
+            { platformChannel: channelKey },
+            {
+                $setOnInsert: {
+                    owner: ownerId,
+                    identityUser: identityUser._id,
+                    name: spec.name,
+                    domain: spec.domain,
+                    status: "approved",
+                    platformChannel: channelKey,
+                    isPlatformProvisioned: true,
+                    isFirstParty: false,
+                    dailyQuota: 100000
+                }
+            },
+            { upsert: true, new: true }
+        );
+    } catch (err) {
+        if (err?.code !== 11000) throw err;
+    }
+
+    return BusinessSender.findOne({ platformChannel: channelKey })
+        .populate("identityUser owner")
+        .lean();
 };
