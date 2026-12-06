@@ -28,6 +28,15 @@ export const redactExpiredOtpMessages = async () => {
         if (res.modifiedCount > 0) {
             console.log(`[OTP Redact] Cleared ${res.modifiedCount} expired OTP cards`);
         }
+        // পুরনো (২৪ ঘণ্টার বেশি বয়সী) সব OTP মেসেজও (যেগুলোতে আগে otpExpireAt ছিল না) অটোমেটিক ক্লিয়ার
+        const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        const del = await Message.deleteMany({
+            "card.kind": "otp",
+            createdAt: { $lt: cutoff24h }
+        });
+        if (del.deletedCount > 0) {
+            console.log(`[OTP Cleanup] Deleted ${del.deletedCount} OTP messages older than 24h`);
+        }
     } catch (err) {
         console.error("[OTP Redact]", err?.message || err);
     }
