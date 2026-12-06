@@ -1573,3 +1573,17 @@
     text-decoration: underline;
     word-break: break-all;
 }
+
+/* Extended 6-family typography polish (handwriting, editorial italic serif, metadata fields) */
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-bizmsg-fields,
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-bizmsg-field-label,
+.sync-bizmsg-card.has-page-theme.has-fonts .sync-bizmsg-field-val { font-family: var(--t-font-body); }
+.sync-bizmsg-card.has-page-theme.has-fonts[data-head-font="hand"] .sync-card-headline {
+    font-size: 1.32rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.15;
+}
+.sync-bizmsg-card.has-page-theme.has-fonts.is-layout-editorial .sync-card-headline {
+    font-style: italic;
+}

@@ -9,9 +9,12 @@ const SAFE_LAYOUTS = new Set(["standard", "compact", "vault", "terminal", "ticke
 
 // Email/Gmail থিমের আসল ফন্ট (শুধু whitelisted টোকেন → নির্দিষ্ট ফন্ট-স্ট্যাক; কখনো raw CSS নয়)
 const FONT_STACKS = {
-    sans: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-    serif: "Georgia, 'Times New Roman', Times, serif",
-    mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Courier New', monospace"
+    sans: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    display: "'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    serif: "'Playfair Display', Georgia, 'Times New Roman', Times, serif",
+    hand: "'Caveat', 'Kalam', Georgia, cursive",
+    mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Courier New', monospace",
+    rounded: "'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
 };
 const fontStack = k => FONT_STACKS[k] || "";
 
@@ -95,6 +98,7 @@ export default function BusinessCard({ card, sender }) {
             style={themeStyle}
             data-theme-id={card?.theme?.id || undefined}
             data-theme-ver={card?.theme?.version || undefined}
+            data-head-font={fonts.head || undefined}
         >
             <div className="sync-bizmsg-head">
                 <div className="sync-bizmsg-brand">

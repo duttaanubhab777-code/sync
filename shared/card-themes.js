@@ -82,7 +82,7 @@ export const sanitizePalette = (rawPalette = {}, fallbackAccent = "#1a6dff") => 
 };
 
 // ফন্ট টোকেন (Email Sender-এর Gmail/Email থিমের আসল ফন্ট) — শুধু enum, কখনো raw CSS নয়
-export const ALLOWED_FONT_TOKENS = new Set(["sans", "serif", "mono"]);
+export const ALLOWED_FONT_TOKENS = new Set(["sans", "display", "serif", "hand", "mono", "rounded"]);
 const DEFAULT_FONTS = Object.freeze({ body: "sans", head: "sans", code: "sans" });
 export const sanitizeFonts = (raw, fallback = DEFAULT_FONTS) => {
     const src = raw && typeof raw === "object" ? raw : {};
@@ -91,131 +91,31 @@ export const sanitizeFonts = (raw, fallback = DEFAULT_FONTS) => {
     return { body: pick("body"), head: pick("head"), code: pick("code") };
 };
 const THEME_FONTS = Object.freeze({
-    "modern": {
-        "body": "sans",
-        "head": "sans",
-        "code": "sans"
-    },
-    "minimal": {
-        "body": "sans",
-        "head": "sans",
-        "code": "mono"
-    },
-    "corporate": {
-        "body": "sans",
-        "head": "sans",
-        "code": "mono"
-    },
-    "dark": {
-        "body": "sans",
-        "head": "sans",
-        "code": "sans"
-    },
-    "tech": {
-        "body": "sans",
-        "head": "sans",
-        "code": "mono"
-    },
-    "chat": {
-        "body": "sans",
-        "head": "sans",
-        "code": "mono"
-    },
-    "banking": {
-        "body": "sans",
-        "head": "sans",
-        "code": "sans"
-    },
-    "ecommerce": {
-        "body": "sans",
-        "head": "sans",
-        "code": "mono"
-    },
-    "education": {
-        "body": "sans",
-        "head": "serif",
-        "code": "mono"
-    },
-    "research": {
-        "body": "serif",
-        "head": "serif",
-        "code": "mono"
-    },
-    "healthcare": {
-        "body": "sans",
-        "head": "sans",
-        "code": "sans"
-    },
-    "gaming": {
-        "body": "sans",
-        "head": "sans",
-        "code": "sans"
-    },
-    "crypto": {
-        "body": "mono",
-        "head": "sans",
-        "code": "mono"
-    },
-    "food": {
-        "body": "sans",
-        "head": "serif",
-        "code": "sans"
-    },
-    "realestate": {
-        "body": "serif",
-        "head": "serif",
-        "code": "serif"
-    },
-    "legal": {
-        "body": "serif",
-        "head": "serif",
-        "code": "mono"
-    },
-    "terminal": {
-        "body": "mono",
-        "head": "mono",
-        "code": "mono"
-    },
-    "editorial": {
-        "body": "serif",
-        "head": "serif",
-        "code": "serif"
-    },
-    "aurora": {
-        "body": "sans",
-        "head": "sans",
-        "code": "sans"
-    },
-    "sunset": {
-        "body": "sans",
-        "head": "sans",
-        "code": "sans"
-    },
-    "neon": {
-        "body": "mono",
-        "head": "sans",
-        "code": "mono"
-    },
-    "ticket": {
-        "body": "sans",
-        "head": "sans",
-        "code": "mono"
-    },
-    "soft": {
-        "body": "sans",
-        "head": "sans",
-        "code": "sans"
-    },
-    "brutal": {
-        "body": "sans",
-        "head": "sans",
-        "code": "mono"
-    },
-    "classic": {
-        "body": "sans",
-        "head": "sans",
-        "code": "sans"
-    }
+    classic: { body: "sans", head: "display", code: "mono" },
+    modern: { body: "sans", head: "display", code: "mono" },
+    minimal: { body: "sans", head: "sans", code: "mono" },
+    corporate: { body: "sans", head: "serif", code: "mono" },
+    dark: { body: "sans", head: "display", code: "mono" },
+    tech: { body: "mono", head: "mono", code: "mono" },
+    chat: { body: "rounded", head: "rounded", code: "mono" },
+    banking: { body: "sans", head: "serif", code: "mono" },
+    ecommerce: { body: "sans", head: "display", code: "mono" },
+    education: { body: "serif", head: "hand", code: "mono" },
+    research: { body: "serif", head: "serif", code: "mono" },
+    healthcare: { body: "rounded", head: "rounded", code: "mono" },
+    gaming: { body: "sans", head: "display", code: "mono" },
+    crypto: { body: "mono", head: "display", code: "mono" },
+    food: { body: "rounded", head: "hand", code: "mono" },
+    realestate: { body: "serif", head: "serif", code: "serif" },
+    legal: { body: "serif", head: "serif", code: "mono" },
+    terminal: { body: "mono", head: "mono", code: "mono" },
+    editorial: { body: "serif", head: "serif", code: "serif" },
+    aurora: { body: "sans", head: "display", code: "mono" },
+    sunset: { body: "rounded", head: "display", code: "mono" },
+    neon: { body: "mono", head: "display", code: "mono" },
+    ticket: { body: "sans", head: "display", code: "mono" },
+    soft: { body: "rounded", head: "rounded", code: "rounded" },
+    brutal: { body: "sans", head: "display", code: "mono" }
 });
 
 const makeTheme = (id, label, tag, desc, icon, layoutVariant, palette) => {
