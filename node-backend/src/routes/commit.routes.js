@@ -2,6 +2,6 @@ import { Router } from "express";
 import { announceCommitMessages } from "../controllers/commitAnnounce.controller.js";
 
 const router = Router();
-// শুধু GitHub Actions ডাকে: প্রতিটা commit মেসেজ Sync DM + অফিশিয়াল গ্রুপে অ্যানাউন্সমেন্ট হয়
+// Called only by GitHub Actions: each commit message is announced via Sync DM + official group
 router.post("/announce", announceCommitMessages);
 export default router;

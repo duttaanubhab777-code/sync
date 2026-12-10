@@ -12,7 +12,7 @@ const storySchema = new Schema(
             enum: ["text", "image", "video"],
             required: true
         },
-        // টেক্সট স্ট্যাটাস বা ছবির ক্যাপশন
+        // Text status content or photo caption
 
         caption: {
             type: String,
@@ -20,7 +20,7 @@ const storySchema = new Schema(
             maxlength: 700,
             default: ""
         },
-        // টেক্সট স্ট্যাটাসের ব্যাকগ্রাউন্ড রঙ (যেমন "#0F4C3A")
+        // Background color for text status (e.g., "#0F4C3A")
         backgroundColor: {
             type: String,
             default: "#0F4C3A"
@@ -31,26 +31,26 @@ const storySchema = new Schema(
             mime: { type: String, default: "" },
             duration: { type: Number, default: 0 }
         },
-        // ডাবল-পোস্ট ঠেকানোর ইউনিক আইডি (ফ্রন্টএন্ড থেকে আসে)
+        // Unique ID to prevent double-posting (sent from frontend)
         clientStoryId: { type: String, default: undefined },
-        // কারা কারা স্ট্যাটাস দেখেছে এবং কখন দেখেছে
+        // Who viewed the status and when
         viewers: [
             {
                 user: { type: Schema.Types.ObjectId, ref: "User" },
                 viewedAt: { type: Date, default: Date.now }
             }
         ],
-        // কে কোন emoji দিয়ে react করেছে (একজন একটাই react রাখতে পারে)
+        // Who reacted with which emoji (one reaction per user)
         reactions: [
             {
                 user: { type: Schema.Types.ObjectId, ref: "User" },
                 emoji: { type: String, maxlength: 16 },
                 reactedAt: { type: Date, default: Date.now },
-                // story চলার কত মিলিসেকেন্ডের মাথায় react দেওয়া হয়েছে (লেখক সেই মুহূর্তে animation দেখেন)
+                // Millisecond offset into the story when the reaction was sent (author sees the animation at that moment)
                 offsetMs: { type: Number, min: 0 }
             }
         ],
-        // ঠিক ২৪ ঘণ্টা পরে র সময় এখা নে সে ট থা কবে
+        // Timestamp set to exactly 24 hours from creation
         expiresAt: {
             type: Date,
             required: true,
@@ -59,7 +59,7 @@ const storySchema = new Schema(
     },
     { timestamps: true }
 );
-// text স্ট্যাটাসে লেখা, image/video স্ট্যাটাসে media.url লাগবে
+// Text status requires text; image/video status requires media.url
 storySchema.pre("validate", function () {
     if (this.type === "text") {
         if (!this.caption?.trim()) {
@@ -70,10 +70,10 @@ storySchema.pre("validate", function () {
     }
 });
 
-// MongoDB TTL Index: expiresAt সময়ে পৌঁ ছা লে ই ডকুমে ন্টটি স্বয়ং ক্রি য়ভা বে মুছেমুছে যা বে !
-// TTL ১ ঘণ্টা পিছিয়ে রাখা: মেয়াদ শেষে আগে cloudinaryCleanup.service-এর sweeper মিডিয়া মোছে, তারপর ডকুমেন্ট
+// MongoDB TTL Index: automatically deletes the document once expiresAt is reached!
+// Delay TTL by 1 hour: lets cloudinaryCleanup.service sweeper delete media first after expiry, then removes the document
 storySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 3600 });
-// একই লেখকের একই clientStoryId দুবার সেভ হবে না (পুরনো story-তে এই ফিল্ড নেই, তাই partial)
+// Prevent duplicate saves of the same clientStoryId for the same author (partial since legacy stories lack this field)
 storySchema.index(
     { author: 1, clientStoryId: 1 },
     {

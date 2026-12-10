@@ -15,7 +15,7 @@ import wallpaperRoutes from "./wallpaper.routes.js";
 
 const router = Router();
 
-// Frontend page route-এর সাথে একই নাম: /chats, /stories, /updates, /admin, /business, /login → /auth/login
+// Same naming as frontend page routes: /chats, /stories, /updates, /admin, /business, /login → /auth/login
 router.use("/auth", authRoutes);
 router.use("/users", userRoutes);
 router.use("/chats", chatRoutes);

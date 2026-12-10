@@ -41,7 +41,7 @@ const fmtDate = value => {
     });
 };
 
-// একবার দেখানো API Key পপআপ (তৈরি বা rotate করার পরপরই আসে)
+// One-time API Key popup (shown right after creation or rotation)
 function ApiKeyModal({ senderName, apiKey, onClose }) {
     const [copied, setCopied] = useState(false);
 
@@ -51,7 +51,7 @@ function ApiKeyModal({ senderName, apiKey, onClose }) {
             setCopied(true);
             setTimeout(() => setCopied(false), 2200);
         } catch {
-            // fallback: সিলেক্ট করে কপি করা যাবে
+            // Fallback: user can select and copy manually
         }
     };
 
@@ -111,7 +111,7 @@ function ApiKeyModal({ senderName, apiKey, onClose }) {
     );
 }
 
-// নতুন Sender বানানো বা এডিট করার পপআপ
+// Modal for creating or editing a Sender
 function SenderFormModal({ initial, user, busy, onCancel, onSave }) {
     const isEdit = Boolean(initial);
     const [name, setName] = useState(initial?.name || "");
@@ -297,7 +297,7 @@ export default function BusinessSendersPanel({ user }) {
 
     const [formModal, setFormModal] = useState(null); // null | { mode: "create" } | { mode: "edit", sender }
     const [revealedKey, setRevealedKey] = useState(null); // { senderName, apiKey }
-    const [sessionKeys, setSessionKeys] = useState({}); // { [senderId]: fullApiKey } — শুধু এই সেশনে তৈরি/rotate করা key
+    const [sessionKeys, setSessionKeys] = useState({}); // { [senderId]: fullApiKey } — keys created/rotated in this session only
     const [copiedId, setCopiedId] = useState(null);
     const [confirm, setConfirm] = useState(null); // { kind: "rotate" | "copyRotate" | "revoke", sender }
 
@@ -417,7 +417,7 @@ export default function BusinessSendersPanel({ user }) {
                             setTimeout(() => setCopiedId(c => (c === sender.id ? null : c)), 2200);
                             flash(`New API key for ${sender.name} copied to clipboard`);
                         } catch {
-                            // clipboard বন্ধ থাকলে modal থেকেই কপি করা যাবে
+                            // If clipboard access is blocked, user can still copy from the modal
                         }
                     }
                     setRevealedKey({ senderName: sender.name, apiKey });

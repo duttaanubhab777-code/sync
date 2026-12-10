@@ -1,7 +1,7 @@
-// URL টা সত্যিই আমাদের Cloudinary অ্যাকাউন্টের কিনা যাচাই করা (নকল/ক্ষতিকর লিংক আটকাতে)
-// গ্রহণযোগ্য: https://res.cloudinary.com/<CLOUD_NAME>/(image|video|raw)/upload/...
-// Phase 1-2 পরিবর্তন: production-এ CLOUDINARY_CLOUD_NAME না থাকলে কোনো URL-ই গ্রহণ করা হয় না,
-// আর /fetch/ বা /private/ ধরনের লিংক (যেগুলো অন্য সাইটের ছবি টেনে আনতে পারে) বাদ দেওয়া হয়।
+// Verify the URL actually belongs to our Cloudinary account (blocks spoofed/malicious links)
+// Allowed: https://res.cloudinary.com/<CLOUD_NAME>/(image|video|raw)/upload/...
+// Phase 1-2 change: in production, reject all URLs if CLOUDINARY_CLOUD_NAME is not set,
+// and block /fetch/ or /private/ URLs (which could proxy images from external sites).
 const isProduction = () =>
     process.env.NODE_ENV === "production" || Boolean(process.env.RENDER);
 
@@ -16,12 +16,12 @@ export const isValidCloudinaryUrl = url => {
     if (u.protocol !== "https:" || u.hostname !== "res.cloudinary.com") {
         return false;
     }
-    // user:pass@ বা অন্য পোর্ট দিয়ে লুকানো লিংক নয়
+    // Disallow URLs with user:pass@ credentials or non-standard ports
     if (u.username || u.password || u.port) return false;
 
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
     if (!cloudName) {
-        // লোকাল ডেভেলপমেন্টে সেট না থাকলে যেকোনো Cloudinary অ্যাকাউন্ট চলবে, production-এ নয়
+        // Allow any Cloudinary account in local development if unset, never in production
         if (isProduction()) return false;
         return /^\/[^/]+\/(image|video|raw)\/upload\//.test(u.pathname);
     }
@@ -32,10 +32,10 @@ export const isValidCloudinaryUrl = url => {
         : false;
 };
 
-// ফাইলের নাম থেকে path traversal, control char ও HTML ইনজেকশন সরানো
+// Strip path traversal, control chars, and HTML injection from filenames
 export const sanitizeFileName = name => {
     if (typeof name !== "string") return "";
-    // আগে HTML ট্যাগ সরানো, তারপর পাথ থাকলে শুধু শেষের ফাইলনেম অংশ নেওয়া
+    // Strip HTML tags first, then extract only the trailing filename segment if a path is present
     const withoutTags = name.replace(/<[^>]*>/g, "");
     const base = withoutTags.split(/[\\/]/).pop() || "";
     const cleaned = base
@@ -51,7 +51,7 @@ export const sanitizeFileName = name => {
     return cleaned;
 };
 
-// client থেকে আসা media object থেকে শুধু দরকারি ফিল্ডগুলো রাখা
+// Whitelist only required fields from client-supplied media objects
 export const pickMedia = media => {
     if (!media || typeof media !== "object") return undefined;
     const out = {};

@@ -91,7 +91,7 @@ function SheetHeader({ title, icon, onBack }) {
     );
 }
 
-// ক্লিপবোর্ডে কপি: নতুন API না চললে (পুরনো WebView / non-HTTPS) textarea দিয়ে fallback
+// Copy to clipboard: fall back to a textarea when the modern API is unavailable (older WebView / non-HTTPS)
 async function copyToClipboard(text) {
     try {
         if (navigator.clipboard?.writeText && window.isSecureContext) {
@@ -99,7 +99,7 @@ async function copyToClipboard(text) {
             return true;
         }
     } catch {
-        // নিচের fallback চেষ্টা হবে
+        // Fall through to the fallback below
     }
     try {
         const ta = document.createElement("textarea");
@@ -121,7 +121,7 @@ async function copyToClipboard(text) {
     }
 }
 
-// কপি করার মত লেখা: সাধারণ মেসেজের text, অথবা ব্রডকাস্ট কার্ডের title + body
+// Copyable text: regular message text, or title + body for a broadcast card
 function getCopyableText(message) {
     if (!message || message.deletedForEveryone) return "";
     if (message.card?.kind === "broadcast") {
@@ -134,9 +134,9 @@ function getCopyableText(message) {
     return String(message.text || "").trim();
 }
 
-// মেসেজ টিপে ধরলে নিচ থেকে ওঠা মেনু:
-// রিয়্যাকশন বার (+ পূর্ণ ইমোজি পিকার) · Reply · Copy · Edit · Forward · Pin · Message info
-// · কে কী রিয়্যাক্ট করেছে · পোলে কে কোন অপশনে ভোট দিয়েছে · Delete for everyone
+// Bottom sheet menu shown on message long-press:
+// Reaction bar (+ full emoji picker) · Reply · Copy · Edit · Forward · Pin · Message info
+// · Who reacted with what · Who voted for which poll option · Delete for everyone
 export default function MessageActionSheet({
     message,
     isMine,
@@ -231,7 +231,7 @@ export default function MessageActionSheet({
     const firstDelivered = info?.deliveredTo?.[0]?.at;
     const firstSeen = info?.seenBy?.[0]?.at;
 
-    // রিয়্যাকশন ট্যাব: All + প্রতিটি ইমোজি
+    // Reaction tabs: All + each individual emoji
     const rxGroups = useMemo(() => {
         const g = new Map();
         for (const r of reactions) {

@@ -1,6 +1,6 @@
 import mongoose, { Schema } from "mongoose";
 
-// Render-এর node-backend-এর সাথে হুবহু একই কালেকশন ও ফিল্ড নাম (Vercel-এর জন্য হালকা সংজ্ঞা)
+// Exact same collection and field names as Render's node-backend (lightweight definitions for Vercel)
 const getModel = (name, schema, collection) =>
     mongoose.models[name] || mongoose.model(name, schema, collection);
 
@@ -123,7 +123,7 @@ const pushSubSchema = new Schema(
     { timestamps: true, strict: false }
 );
 
-// Vercel stateless তাই MongoDB TTL কালেকশন দিয়ে atomic rate limit গোনা হয়
+// Vercel is stateless, so atomic rate limits are tracked via a MongoDB TTL collection
 const rateCounterSchema = new Schema({
     key: { type: String, required: true, unique: true },
     count: { type: Number, default: 0 },

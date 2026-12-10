@@ -38,7 +38,7 @@ const hitWindow = async (key, limit, windowSec) => {
 
 export const enforceCheckLimits = async sender => {
     const sid = String(sender._id);
-    // recipient lookup: প্রতি সেন্ডারে মিনিটে সর্বোচ্চ ৩০ বার (scraping ঠেকাতে)
+    // recipient lookup: max 30 requests/min per sender (anti-scraping)
     await hitWindow(`chk:min:${sid}`, 30, 60);
 };
 
@@ -53,6 +53,6 @@ export const enforceMessageLimits = async (sender, recipientKey, isOtp, esAppId 
 
 export const enforceEmailFallbackQuota = async sender => {
     const sid = String(sender._id);
-    // ইমেইল fallback-এর আলাদা দৈনিক কোটা (১০০/দিন) যাতে SMTP/API সীমা শেষ না হয়
+    // Separate daily quota for email fallback (100/day) to avoid exhausting SMTP/API limits
     await hitWindow(`mail:day:${sid}`, 100, 86400);
 };

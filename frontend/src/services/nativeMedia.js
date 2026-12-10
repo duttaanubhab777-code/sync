@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 
-// Android অ্যাপে (APK) চ্যাটের ছবি/ভিডিও/ভয়েস, স্টোরি ও wallpaper ফোনের নিজস্ব Data স্টোরেজে ফাইল হিসেবে সেভ রাখা
-// (WhatsApp-এর মতো): একবার নামলে আর কখনো নেট লাগে না, অ্যাপ বন্ধ/ট্যাব ক্লিয়ার করলেও থাকে।
+// In the Android app (APK), save chat images/videos/voice, stories, and wallpapers as files in the phone's private Data storage
+// (WhatsApp-style): once downloaded, never needs network again and persists across app closes/tab clears.
 //
-// - শুধু APK-তে (@capacitor/filesystem প্লাগিন থাকলে) চলে। PWA/ওয়েবসাইটে এটা কিছুই করে না,
-//   সেখানে service worker-এর Cache Storage ব্যবহার হয় (public/service-worker.js)।
-// - ফাইল যায় অ্যাপের private Data ফোল্ডারে (Directory.Data), কোনো storage permission লাগে না।
-// - কোন URL কোন ফাইল তার তালিকা localStorage-এ থাকে।
-// - ছবি ও ভয়েস: সবসময় অটো সেভ। ভিডিও: Wi-Fi/ইথারনেটে অটো সেভ, মোবাইল ডেটায় প্লে চাপলে সেভ
-//   (যাতে ডেটা অযথা খরচ না হয়)।
+// - Runs only in the APK (when @capacitor/filesystem plugin is present). No-op on PWA/website,
+//   which uses the service worker's Cache Storage instead (public/service-worker.js).
+// - Files are stored in the app's private Data folder (Directory.Data), requiring no storage permission.
+// - Index mapping URLs to local files is stored in localStorage.
+// - Images & voice: always auto-saved. Videos: auto-saved on Wi-Fi/Ethernet, saved on play over mobile data
+//   (to avoid wasting mobile data).
 const INDEX_KEY = "sync_native_media_v1";
 const DIR = "media";
 const DATA = "DATA"; // Directory.Data
@@ -40,10 +40,10 @@ const getFs = () => {
     return pluginRef;
 };
 
-// APK-তে ও প্লাগিন আছে (পুরনো APK-তে নেই, তখন সবকিছু আগের মতো চলে)
+// Inside APK with plugin available (absent in older APKs, where everything works as before)
 export const hasNativeStore = () => Boolean(getFs());
 
-// ---------- তালিকা (url -> { f: ফাইলপাথ, u: file uri, k: ধরন, t: সময়, b: bytes }) ----------
+// ---------- Index (url -> { f: filepath, u: file uri, k: kind, t: timestamp, b: bytes }) ----------
 let index = null;
 const loadIndex = () => {
     if (index) return index;
@@ -67,7 +67,7 @@ const saveIndex = () => {
     }, 300);
 };
 
-// দুটো ভিন্ন 32-bit hash জুড়ে ফাইলের নাম (collision প্রায় অসম্ভব)
+// Combine two distinct 32-bit hashes for the filename (collisions are virtually impossible)
 const hashUrl = str => {
     let h1 = 0x811c9dc5;
     let h2 = 5381;
@@ -91,7 +91,7 @@ const extOf = (url, kind) => {
     return DEFAULT_EXT[kind] || "bin";
 };
 
-// ---------- লগ ও ডায়াগনস্টিক (Profile > "Saved media" কার্ডে দেখা যায়) ----------
+// ---------- Logs & diagnostics (shown in Profile > "Saved media" card) ----------
 const LOG_KEY = "sync_native_media_log";
 export const logMedia = msg => {
     try {
@@ -104,10 +104,10 @@ export const logMedia = msg => {
 };
 const errText = e => (e && (e.message || e.errorMessage || e.code)) || String(e);
 
-// ফোনের ফাইল WebView-তে দেখানোর দুটো উপায়:
-//  "url"  : Capacitor-এর convertFileSrc লিংক (দ্রুত, ভিডিও seek চলে)
-//  "blob" : ফাইল পড়ে blob: লিংক (convertFileSrc কাজ না করলে ফলব্যাক; বড় ভিডিওতে নয়)
-// "url" ব্যর্থ হলে নিজে থেকে "blob"-এ বদলে মনে রাখে।
+// Two ways to display a local phone file in WebView:
+//  "url"  : Capacitor's convertFileSrc link (fast, supports video seeking)
+//  "blob" : read file into a blob: URL (fallback if convertFileSrc fails; not for large videos)
+// If "url" fails, automatically switch to "blob" and remember the preference.
 const MODE_KEY = "sync_native_media_mode";
 let fileSrcMode = "url";
 try {
@@ -140,7 +140,7 @@ const toSrc = uri => {
     }
 };
 
-// এই সেশনে যাচাই হয়ে গেছে (ফাইল সত্যিই আছে) — বারবার stat করা লাগে না
+// Already verified in this session (file definitely exists) — no need to stat repeatedly
 const verified = new Map(); // url -> src
 const pending = new Map(); // url -> Promise<src>
 
@@ -162,10 +162,10 @@ const dropEntry = async (url, deleteFile = true) => {
     }
 };
 
-// ফোনের ফাইল চালাতে না পারলে (নষ্ট/URL কাজ করছে না) তালিকা থেকে বাদ দেওয়া, যাতে সরাসরি URL-এ ফিরে যায়
+// Remove from index if the local file fails to play (corrupted/URL broken) so it falls back to the direct URL
 export const dropLocalMedia = url => dropEntry(url, true);
 
-// entry থেকে দেখানোর মতো src বানানো (mode অনুযায়ী)। বড় ভিডিও blob mode-এ "" (তখন সরাসরি URL)।
+// Build a displayable src from an entry (according to mode). Returns "" for large videos in blob mode (falls back to direct URL).
 const srcFor = async (url, entry) => {
     if (fileSrcMode === "url") return toSrc(entry.u);
     const have = blobs.get(url);
@@ -179,8 +179,8 @@ const srcFor = async (url, entry) => {
     return objectUrl;
 };
 
-// ডিভাইসে সেভ করা ফাইল (থাকলে) — নেটে যায় না।
-// না থাকলে বা নষ্ট হলে "" ফেরত।
+// Locally saved file on device (if present) — no network request.
+// Returns "" if missing or corrupted.
 export const lookupLocalMedia = async url => {
     const fs = getFs();
     if (!fs || !url) return "";
@@ -208,7 +208,7 @@ export const lookupLocalMedia = async url => {
     }
 };
 
-// ---------- ডাউনলোড queue ----------
+// ---------- Download queue ----------
 const queue = [];
 let active = 0;
 const pump = () => {
@@ -227,7 +227,7 @@ const enqueue = fn =>
         pump();
     });
 
-// downloadFile Android-এ `media/` ফোল্ডার নিজে বানায় না ("open failed: ENOENT"), তাই আগে নিজে বানানো
+// downloadFile does not auto-create the `media/` folder on Android ("open failed: ENOENT"), so create it first
 let dirReady = null;
 const ensureDir = () => {
     if (!dirReady) {
@@ -235,7 +235,7 @@ const ensureDir = () => {
             .mkdir({ path: DIR, directory: DATA, recursive: true })
             .then(() => true)
             .catch(e => {
-                // ফোল্ডার আগে থেকেই থাকলে ত্রুটি আসতে পারে, সেটা সমস্যা নয়
+                // Creating may throw if the folder already exists, which is fine
                 if (!/exist/i.test(errText(e))) {
                     logMedia(`mkdir failed: ${errText(e)}`);
                     dirReady = null;
@@ -283,11 +283,11 @@ const downloadOnce = async (url, kind) => {
         logMedia(`saved but cannot open: ${errText(e)}`);
     }
     if (src) verified.set(url, src);
-    // সেভ হয়েছে কিন্তু এখন দেখানোর src নেই (বড় ভিডিও, blob mode) — সেভ সফল ধরা হয়, "ok" ফেরত
+    // Saved, but no displayable src right now (large video, blob mode) — treat save as successful and return "ok"
     return src || "saved";
 };
 
-// ডিভাইসে সেভ করা কপি দেয়; না থাকলে নামিয়ে সেভ করে। ব্যর্থ হলে "" ফেরত (তখন সরাসরি URL চলে)।
+// Returns the locally saved copy; downloads and saves it if missing. Returns "" on failure (falls back to direct URL).
 export const ensureLocalMedia = (url, kind = "image") => {
     if (!getFs() || !url || !/^https?:\/\//i.test(url)) return Promise.resolve("");
     if (pending.has(url)) return pending.get(url);
@@ -295,7 +295,7 @@ export const ensureLocalMedia = (url, kind = "image") => {
         const had = Boolean(loadIndex()[url]);
         const stored = await lookupLocalMedia(url);
         if (stored) return stored;
-        // ফাইল আছে কিন্তু এই অবস্থায় দেখানো যাচ্ছে না (যেমন বড় ভিডিও): আবার নামানো হবে না
+        // File exists but cannot be displayed in this mode (e.g., large video): do not re-download
         if (had && loadIndex()[url]) return "";
         for (let attempt = 0; attempt < 3; attempt += 1) {
             const src = await enqueue(() => downloadOnce(url, kind));
@@ -308,7 +308,7 @@ export const ensureLocalMedia = (url, kind = "image") => {
     return job;
 };
 
-// keep-এ নেই এমন (এই ধরনের) ফাইল মুছে জায়গা খালি করা। olderThanMs দিলে শুধু তার চেয়ে পুরনোগুলো।
+// Free up space by deleting files (of this kind) not in keep. If olderThanMs is given, delete only older ones.
 export const pruneLocalMedia = async (kind, keepUrls, olderThanMs = 0) => {
     if (!getFs()) return;
     const keep = keepUrls instanceof Set ? keepUrls : new Set(keepUrls || []);
@@ -323,7 +323,7 @@ export const pruneLocalMedia = async (kind, keepUrls, olderThanMs = 0) => {
     }
 };
 
-// ভিডিও অটো সেভ করা যাবে কিনা (Wi-Fi/ইথারনেট হলে)
+// Whether videos can be auto-saved (true on Wi-Fi/Ethernet)
 const onUnmetered = () => {
     try {
         const t = navigator.connection && navigator.connection.type;
@@ -333,22 +333,22 @@ const onUnmetered = () => {
     }
 };
 
-// স্টোরি ২৪ ঘণ্টায় মেয়াদ শেষ হয়, তাই ২ দিনের পুরনো স্টোরি ফাইল অ্যাপ খুললে মুছে যায়
+// Stories expire after 24 hours, so story files older than 2 days are deleted on app launch
 if (typeof window !== "undefined") {
     setTimeout(() => {
         pruneLocalMedia("story", [], 2 * 24 * 60 * 60 * 1000).catch(() => {});
     }, 8000);
 }
 
-const giveUp = new Set(); // এই সেশনে যেগুলো ফোনের ফাইল থেকে চলেনি, শুধু সেগুলোর জন্য সরাসরি URL
+const giveUp = new Set(); // Use the direct URL only for items that failed to play from local storage in this session
 
-// React hook: url দিলে দেখানোর মতো src দেয়।
-// - PWA/ওয়েবসাইট (বা পুরনো APK): সরাসরি url (service worker cache করে)
-// - APK: আগে ডিভাইসের সেভ করা ফাইল খোঁজে (কয়েক ms) — থাকলে সেটাই, নেট লাগে না।
-//   না থাকলে url দেখায় আর সেভ করে রাখে, পরের বার ফাইল থেকে চলে।
-// ফেরত: [src, saveNow, onError] — ভিডিওতে মোবাইল ডেটায় প্লে চাপলে saveNow() ডাকলে সেভ শুরু হয়।
-// onError: ফোনের ফাইল চলেনি। প্রথমে "blob" mode-এ চেষ্টা, তাও না হলে শুধু ওই ফাইলের জন্য সরাসরি URL
-// (ফাইল মুছে বারবার নামানো হয় না)।
+// React hook: takes a url and returns a displayable src.
+// - PWA/website (or older APK): direct url (cached by service worker)
+// - APK: checks locally saved file first (a few ms) — uses it if present, no network needed.
+//   If not cached, shows the url and saves it so it loads from the file next time.
+// Returns: [src, saveNow, onError] — for video on mobile data, calling saveNow() on play starts saving.
+// onError: local file failed to play. First retry in "blob" mode; if that also fails, fall back to direct URL for this file only
+// (avoids deleting and re-downloading the file repeatedly).
 export const useLocalMedia = (url, kind = "image") => {
     const native = hasNativeStore();
     const [state, setState] = useState({ url: "", src: "" });
@@ -383,7 +383,7 @@ export const useLocalMedia = (url, kind = "image") => {
     const onError = useCallback(() => {
         if (!native || !url) return;
         if (!giveUp.has(url) && state.src !== url) {
-            // ফোনের ফাইল (src) চলেনি
+            // Local file (src) failed to play
             if (fileSrcMode === "url") {
                 fileSrcMode = "blob";
                 modeSwitchedAt = Date.now();
@@ -413,7 +413,7 @@ export const useLocalMedia = (url, kind = "image") => {
     return [state.url === url ? state.src : peekLocalMedia(url), saveNow, onError];
 };
 
-// ---------- ডায়াগনস্টিক (Profile-এর "Saved media" কার্ড) ----------
+// ---------- Diagnostics (Profile "Saved media" card) ----------
 export const getMediaDiagnostics = () => {
     const idx = loadIndex();
     const urls = Object.keys(idx);
@@ -469,11 +469,11 @@ export const clearNativeMedia = async () => {
     giveUp.clear();
 };
 
-// ---------- আগে থেকে নামিয়ে রাখা (যেমন স্টোরি তালিকা আসা মাত্র) ----------
-// খুললে তাৎক্ষণিক দেখায়, দ্বিতীয়বার নেট লাগে না।
-// - APK: ফোনের Data স্টোরেজে ফাইল হিসেবে সেভ
-// - PWA/ওয়েবসাইট: fetch করলে service worker নিজে cache-এ রেখে দেয়
-// Data Saver চালু থাকলে কিছু নামায় না; ভিডিও শুধু Wi-Fi/ইথারনেটে (বা ডেস্কটপে যেখানে ধরন জানা যায় না)।
+// ---------- Pre-download in advance (e.g., as soon as the story list arrives) ----------
+// Displays instantly when opened, without needing network a second time.
+// - APK: saves as a file in the phone's Data storage
+// - PWA/website: fetching lets the service worker cache it automatically
+// Skips downloading when Data Saver is enabled; videos only on Wi-Fi/Ethernet (or desktop where connection type is unknown).
 const prefetched = new Set();
 export const prefetchMedia = items => {
     try {

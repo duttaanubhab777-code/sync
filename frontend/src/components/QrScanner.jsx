@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, ImageUp, Loader2 } from "lucide-react";
 import { parseProfileLink } from "../utils/qrLink.js";
 
-// ক্যামেরা দিয়ে QR স্ক্যান। Chrome/Android-এ ব্রাউজারের নিজস্ব BarcodeDetector (দ্রুত),
-// না থাকলে (iOS Safari, পুরনো WebView) jsQR দিয়ে। গ্যালারি থেকে ছবি বাছাইও আছে।
-// শুধু Sync-এর QR (/u/<username>) গ্রহণ করে; অন্য QR হলে জানায়।
+// Camera QR scanner. Uses the browser's native BarcodeDetector on Chrome/Android (fast),
+// falling back to jsQR elsewhere (iOS Safari, older WebViews). Also supports picking an image from the gallery.
+// Accepts only Sync QR codes (/u/<username>); notifies the user for other QR codes.
 
 let detectorPromise = null;
 const getNativeDetector = () => {
@@ -37,7 +37,7 @@ async function decodeSource(source, width, height, scratch) {
             const codes = await native.detect(source);
             if (codes?.[0]?.rawValue) return codes[0].rawValue;
         } catch {
-            /* jsQR-এ চেষ্টা করা হবে */
+            /* Will retry with jsQR */
         }
     }
     const scale = Math.min(1, 720 / Math.max(width, height));
@@ -108,7 +108,7 @@ export default function QrScanner({ onUsername, busy = false }) {
                 );
                 if (text && !stopped) handleText(text);
             } catch {
-                /* এই ফ্রেম বাদ */
+                /* Skip this frame */
             } finally {
                 inFlight = false;
             }
@@ -161,7 +161,7 @@ export default function QrScanner({ onUsername, busy = false }) {
             bmp.close?.();
             if (!text) setHint("No QR code found in this image");
             else if (!handleText(text)) {
-                /* hint আগেই বসেছে */
+                /* Hint already set */
             }
         } catch {
             setHint("Could not read this image");

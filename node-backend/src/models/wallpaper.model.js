@@ -1,8 +1,8 @@
 import mongoose, { Schema } from "mongoose";
 
-// Admin / Super Admin-এর আপলোড করা চ্যাট wallpaper।
-// "default" আলাদা কোনো collection-এ নয়, wallpaper-এর isDefault ফ্ল্যাগেই থাকে।
-// ইউজারের নিজের পছন্দ থাকে User.wallpaperChoice-এ (null মানে "default ফলো করছে")।
+// Chat wallpaper uploaded by Admin / Super Admin.
+// "default" is not in a separate collection; it lives on the wallpaper's isDefault flag.
+// User's own choice is stored in User.wallpaperChoice (null means "following default").
 const wallpaperSchema = new Schema(
     {
         name: { type: String, required: true, trim: true, maxlength: 40 },
@@ -12,10 +12,10 @@ const wallpaperSchema = new Schema(
             width: { type: Number, default: 0 },
             height: { type: Number, default: 0 }
         },
-        // কোন ক্যাটাগরিতে আছে। null মানে এখনো ক্যাটাগরি দেওয়া হয়নি (আগের আপলোড করা wallpaper-গুলো)
+        // Category reference. null means uncategorized (legacy uploaded wallpapers)
         category: { type: Schema.Types.ObjectId, ref: "WallpaperCategory", default: null, index: true },
         isDefault: { type: Boolean, default: false, index: true },
-        // কখন default করা হয়েছে, যাতে কোনো কারণে একাধিক isDefault থাকলেও সবচেয়ে নতুনটা জেতে
+        // Timestamp when set as default, so if multiple isDefault flags ever exist, the most recent one wins
         defaultSetAt: { type: Date, default: null },
         createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true }
     },

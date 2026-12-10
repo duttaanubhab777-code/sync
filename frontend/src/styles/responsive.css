@@ -152,7 +152,7 @@
     .sync-nav-brand { display: none; }
 }
 
-/* ক্যামেরা-নচ/হোম বারে সুরক্ষা */
+/* Safe area for camera notch/home bar */
 @supports (padding: max(0px)) {
     @media (max-width: 820px), (max-height: 540px) {
         .sync-chat-header { padding-top: 0; }

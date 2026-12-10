@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { VERIFICATION_STATES } from "../../../shared/app-verification.js";
 
-// Email Sender OTP Studio অ্যাপ ↔ Sync লিংক ও ভেরিফিকেশন রেকর্ড (ইউনিক esAppId দিয়ে idempotent)
+// Email Sender OTP Studio app ↔ Sync link and verification record (idempotent via unique esAppId)
 const appLinkSchema = new mongoose.Schema(
     {
         esAppId: {
@@ -51,12 +51,12 @@ const appLinkSchema = new mongoose.Schema(
             maxlength: 300,
             default: ""
         },
-        // প্রতি অ্যাপে অপ্ট-ইন টগল (ডিফল্ট off)
+        // Per-app opt-in toggle (default off)
         syncDeliveryEnabled: {
             type: Boolean,
             default: false
         },
-        // শুধু সার্ভার বা অ্যাডমিন বদলাতে পারবে — অ্যাপ মালিক কখনো সরাসরি approved করতে পারবে না
+        // Only the server or an admin can change this — app owners can never self-approve
         verification: {
             type: String,
             enum: VERIFICATION_STATES,
@@ -80,13 +80,13 @@ const appLinkSchema = new mongoose.Schema(
             enum: ["none", "well_known", "dns_txt"],
             default: "none"
         },
-        // অন্য মালিকের একই নামের সেন্ডার থাকলে অটো-মার্জ নয় — অ্যাডমিন রিভিউতে যাবে
+        // Do not auto-merge if another owner has a sender with the same name — route to admin review
         nameConflictWithSender: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "BusinessSender",
             default: null
         },
-        // Phase 5-এ approved হলে নিজস্ব BusinessSender এখানে লিংক হবে
+        // Linked to its own BusinessSender here once approved in Phase 5
         linkedSender: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "BusinessSender",

@@ -2,8 +2,8 @@ import { useEffect } from "react";
 import { useSelector } from "react-redux";
 import { setAppBadge } from "../services/appBadge.js";
 
-// সব চ্যাটের unread যোগ করে অ্যাপ আইকনে badge বসায়।
-// চ্যাট লিস্ট প্রথমবার লোড হওয়ার আগে কিছু করে না, নাহলে অ্যাপ খুললেই আগের badge ভুলে মুছে যেত।
+// Sums unread counts across all chats and sets the app icon badge.
+// No-op until the chat list loads for the first time, otherwise opening the app would prematurely clear the previous badge.
 export default function useAppBadge() {
     const conversations = useSelector(state => state.chat.conversations);
     const loaded = useSelector(state => state.chat.conversationsLoaded);

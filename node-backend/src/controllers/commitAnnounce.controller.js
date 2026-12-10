@@ -10,9 +10,9 @@ const safeEqual = (a, b) => {
     return x.length === y.length && timingSafeEqual(x, y);
 };
 
-// POST /api/v1/commits/announce   (শুধু GitHub Actions — header: x-update-secret)
+// POST /api/v1/commits/announce   (GitHub Actions only — header: x-update-secret)
 // body: { branch?, commits: [{ id, message }] }
-// প্রতিটা commit মেসেজ অফিশিয়াল Sync DM + Sync গ্রুপে অ্যানাউন্সমেন্ট হয়ে যায়।
+// Announces each commit message in official Sync DM + Sync group.
 export const announceCommitMessages = asyncHandler(async (req, res) => {
     if (String(process.env.COMMIT_ANNOUNCE || "").toLowerCase() === "off") {
         return res
@@ -37,8 +37,8 @@ export const announceCommitMessages = asyncHandler(async (req, res) => {
         throw new ApiError(400, "No commits provided");
     }
 
-    // হাজার ইউজারে DM পাঠাতে সময় লাগে, তাই সাথে সাথে 202 দিয়ে কাজটা ব্যাকগ্রাউন্ডে চলে
-    // (প্রতিটা commit idempotent, তাই workflow আবার ডাকলেও দুবার যাবে না)
+    // Sending DMs to thousands of users takes time, so respond immediately with 202 and run in the background
+    // (Each commit is idempotent, so re-running the workflow will not send duplicates)
     const io = req.app.get("io");
     announceCommits(commits, io)
         .then(r =>

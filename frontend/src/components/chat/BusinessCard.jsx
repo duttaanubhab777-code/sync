@@ -7,7 +7,7 @@ const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const SAFE_LAYOUTS = new Set(["standard", "compact", "vault", "terminal", "ticket", "editorial", "neon", "brutal", "notebook"]);
 
 
-// Email/Gmail থিমের আসল ফন্ট (শুধু whitelisted টোকেন → নির্দিষ্ট ফন্ট-স্ট্যাক; কখনো raw CSS নয়)
+// Authentic Email/Gmail theme fonts (whitelisted tokens → specific font stacks only; never raw CSS)
 const FONT_STACKS = {
     sans: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
     display: "'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
@@ -28,7 +28,7 @@ const safeHttpsUrl = raw => {
     }
 };
 
-// পেজ-স্টাইল থিমযুক্ত পূর্ণাঙ্গ Business / Contact Form / Alert / ভবিষ্যতের যেকোনো মেইল কার্ড
+// Full page-style themed Business / Contact Form / Alert / future mail card
 export default function BusinessCard({ card, sender }) {
     const senderName = card?.senderName || sender?.fullName || "Business";
     const senderAvatar = card?.senderAvatar || sender?.avatar || "";

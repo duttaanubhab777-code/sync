@@ -15,22 +15,22 @@
 
 .sync-contact-nav,.sync-contact-main{position:relative;z-index:1}
 
-/* ===== contact.html থেকে আনা অ্যানিমেশন ===== */
+/* ===== Animations imported from contact.html ===== */
 @keyframes sync-burst{0%{opacity:1;transform:rotate(var(--a)) translateY(-30px) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(-70px) scale(.3)}}
 @keyframes sync-take{0%{transform:translate(0,0)}70%{transform:translate(26px,-18px);opacity:0}71%{transform:translate(-18px,12px);opacity:0}100%{transform:translate(0,0);opacity:1}}
-/* সফল হলে চারদিকে ছিটকে যাওয়া স্পার্ক */
+/* Sparks bursting outward on success */
 .sync-cf-sparks i{left:-4px;top:-4px;width:8px;height:8px;opacity:0;animation:sync-burst .95s .55s ease-out forwards}
-/* পাঠানোর সময় প্লেন উড়ে গিয়ে আবার ফিরে আসে */
+/* Paper plane flies away and returns while sending */
 .sync-contact-card.is-busy .sync-cf-plane{animation:sync-take .9s ease-in infinite}
 .sync-contact-card.is-busy .sync-cf-send:hover .sync-cf-plane{transform:none}
-/* ফোকাস করলে লেবেল রঙ বদলায়, আইকন বড় হয়, ফিল্ড একটু উঠে আসে */
+/* On focus: label changes color, icon enlarges, field lifts slightly */
 .sync-cf-field>label{transition:color .2s}
 .sync-cf-field:focus-within>label{color:var(--mongo)}
 .sync-cf-ctl{transition:border-color .2s,box-shadow .25s,background .2s,transform .2s}
 .sync-cf-ctl:focus-within{transform:translateY(-1px)}
 .sync-cf-ctl>svg{transition:color .2s,transform .3s}
 .sync-cf-ctl:focus-within>svg{transform:scale(1.14)}
-/* Powered by ব্যাজের লোগো */
+/* Logo in Powered by badge */
 .sync-cf-badge img,.sync-cf-badge .sync-es-fallback{width:34px;height:34px;object-fit:contain;transition:transform .4s}
 .sync-cf-badge .sync-es-fallback{fill:#ff9b43}
 .sync-cf-badge:hover img,.sync-cf-badge:hover .sync-es-fallback{transform:rotate(-10deg) scale(1.12)}
@@ -69,7 +69,7 @@
     box-shadow: 0 8px 24px rgba(0, 237, 100, .09), inset 0 1px rgba(255,255,255,.06);
     animation: sync-float 5s ease-in-out infinite;
 }
- .sync-collab-link svg { width: 29px; height: 29px; } 
+ .sync-collab-link svg { width: 29px; height: 29px; }
 .sync-collab-link { width: 46px; height: 46px; flex-basis: 46px; }
 .sync-collab-link svg {
     filter: drop-shadow(0 0 7px rgba(0, 237, 100, .25));

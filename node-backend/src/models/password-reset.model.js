@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
-// "Forgot password" চলাকালীন OTP এখানে থাকে। OTP সাদা লেখায় রাখা হয় না (HMAC hash)।
-// ইমেইল-প্রতি একটাই ডকুমেন্ট; মেয়াদ শেষে MongoDB TTL নিজে মুছে ফেলে।
+// Holds the OTP during "Forgot password". Never stored in plaintext (HMAC hash).
+// One document per email; automatically deleted by MongoDB TTL on expiry.
 const passwordResetSchema = new mongoose.Schema(
     {
         email: {

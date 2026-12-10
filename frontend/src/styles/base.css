@@ -1,7 +1,7 @@
 /* ==========================================================================
    Sync — UI system
-   Brand: logo gradient (lime → leaf → teal) + MongoDB spring green (#00ED64)
-   Rules: শুধু transform/opacity অ্যানিমেট করা হয়েছে, backdrop-filter নেই → lag হয় না
+   Brand: logo gradient (lime -> leaf -> teal) + MongoDB spring green (#00ED64)
+   Rules: animates transform/opacity only, no backdrop-filter -> zero lag
    ========================================================================== */
 
 :root {
@@ -47,7 +47,7 @@
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
 
-    /* পুরনো নামগুলো (যদি কোথাও থেকে যায়) */
+    /* Legacy names (in case any remain) */
     --bg-deep: var(--bg-0);
     --bg-panel: var(--bg-1);
     --bg-elevated: var(--bg-2);
@@ -196,7 +196,7 @@ input[type="checkbox"] {
 }
 
 /* ==========================================================================
-   Keyframes (সবগুলো transform / opacity)
+   Keyframes (all transform / opacity)
    ========================================================================== */
 @keyframes sync-spin { to { transform: rotate(360deg); } }
 @keyframes sync-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -241,7 +241,7 @@ input[type="checkbox"] {
     pointer-events: none;
 }
 
-/* লোগোর পেছনে বক্স নয়, শুধু নরম আলো (ব্যাকগ্রাউন্ড ছাড়াই লোগো সুন্দর দেখায়) */
+/* Soft glow behind logo instead of a box (logo looks clean without a background) */
 .sync-brand-mark.has-glow::before {
     content: "";
     position: absolute;
@@ -426,7 +426,7 @@ input[type="checkbox"] {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
-/* glow আলাদা layer-এ, তাই hover-এ শুধু opacity বদলায় (সস্তা) */
+/* Glow on a separate layer so hover only changes opacity (cheap) */
 .sync-btn.primary::after {
     content: "";
     position: absolute;

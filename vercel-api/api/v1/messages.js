@@ -14,7 +14,7 @@ import {
     writeDeliveryLog
 } from "../../lib/deliver.js";
 
-// POST /api/v1/messages — OTP ও যেকোনো Business Alert/Notification পাঠানোর একটাই দ্রুত এন্ডপয়েন্ট
+// POST /api/v1/messages — single fast endpoint for sending OTPs and any Business Alert/Notification
 export default async function handler(req, res) {
     try {
         if (req.method !== "POST") return res.status(405).end();
@@ -36,7 +36,7 @@ export default async function handler(req, res) {
             id => String(id) === String(sender.identityUser?._id)
         );
 
-        // Phase 5: অনুমোদিত অ্যাপের জন্য নিজস্ব Sync সেন্ডার ও আলাদা চ্যাটে রাউটিং (ব্যর্থ হলে নিরাপদে Email Sender চ্যাটে fallback)
+        // Phase 5: Route approved apps via their dedicated Sync sender and separate chat (safely falls back to Email Sender chat on failure)
         let activeSender = sender;
         let routedToOwnSender = false;
         if (body.esAppId) {
@@ -96,10 +96,10 @@ export default async function handler(req, res) {
             });
             channel = "sync";
         }
-        // ইমেইল fallback সম্পূর্ণ বন্ধ: Sync অ্যাকাউন্ট না থাকলে বা ব্লক থাকলে কিছুই পাঠানো হয় না
-        // (Sync কখনো নিজের নামে Gmail/ইমেইল পাঠায় না — ইমেইল পাঠায় শুধু Email Sender)
+        // Email fallback completely disabled: nothing is sent if the user has no Sync account or has blocked the sender
+        // (Sync never sends Gmail/emails on its own behalf — only Email Sender sends emails)
 
-        // Vercel-এ waitUntil অবশ্যই res.json()-এর আগে রেজিস্টার করতে হয়
+        // On Vercel, waitUntil must be registered before calling res.json()
         const bgTask = (async () => {
             if (channel === "sync" && delivery?.message && !delivery.duplicate) {
                 await Promise.allSettled([
@@ -109,7 +109,7 @@ export default async function handler(req, res) {
                         content,
                         conversationId: delivery.conversation._id
                     }),
-                    // পুরনো Email Sender চ্যাটে একবারের নোটিশ (শুধু প্রথমবার, idempotent clientMsgId দিয়ে)
+                    // One-time notice in the legacy Email Sender chat (first time only, via idempotent clientMsgId)
                     ...(routedToOwnSender && body.esAppId
                         ? [
                               (async () => {
@@ -162,7 +162,7 @@ export default async function handler(req, res) {
             // non-Vercel local fallback
         }
 
-        // উত্তরে কখনো channel ফাঁস নয় (user enumeration ঠেকাতে সব ক্ষেত্রেই একই 202 উত্তর)
+        // Never leak channel in response (return the same 202 response in all cases to prevent user enumeration)
         return res.status(202).json({
             success: true,
             data: {

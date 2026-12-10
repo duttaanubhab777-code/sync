@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """
-Sync — Business থিম জেনারেটর
+Sync — Business Theme Generator
 =============================================================================
-src/styles/*.css-এর সব সবুজ/টিল/লাইম/সায়ান রঙ খুঁজে হলুদ পরিবারে বদলে
-src/styles/business-theme.css তৈরি করে।
+Finds all green/teal/lime/cyan colors in src/styles/*.css and remaps them to
+the yellow palette, generating src/styles/business-theme.css.
 
-থিম শুধু তখনই লাগে যখন <html data-skin="business"> থাকে (Business অ্যাকাউন্ট)।
-সাধারণ ইউজারের UI একদম আগের মতোই থাকে।
+The theme applies only when <html data-skin="business"> is set (Business accounts).
+The standard user UI remains completely unchanged.
 
-চালানোর নিয়ম (frontend ফোল্ডার থেকে):
+Usage (from the frontend directory):
     python3 scripts/build-business-theme.py
 
-নতুন সবুজ রঙ যোগ করলে বা কোনো CSS বদলালে এটা আবার চালালেই হলুদ থিম আপডেট হবে।
-কোনো রঙ হাতে ঠিক করতে চাইলে নিচের TUNING ব্লকে লিখো (ওটা সবার শেষে বসে)।
+Re-run this script whenever adding new green colors or editing CSS to update
+the yellow theme. For manual color overrides, add them to the TUNING block below
+(appended at the very end).
 """
 import colorsys
 import re
@@ -24,41 +25,41 @@ STYLES = ROOT / "src" / "styles"
 INDEX = ROOT / "src" / "index.css"
 OUT = STYLES / "business-theme.css"
 
-# business-theme.css নিজে এবং থিম-বহির্ভূত ফাইল ইনপুট থেকে বাদ
+# Exclude business-theme.css itself and non-theme files from input
 SKIP_FILES = {"business-theme.css", "light-theme.css", "light-tuning.css"}
 
 ATTR = 'data-skin="business"'
 
 # ---------------------------------------------------------------------------
-# রঙ বদলানোর নিয়ম
-#   hue 68°–205° (লাইম → সবুজ → টিল → সায়ান) ⇒ হলুদ পরিবার (≈62° → 46°)
-#   গাঢ় রঙ একটু উষ্ণ (বাদামি-কালো) দিকে যায়, যাতে ব্যাকগ্রাউন্ড ঘোলা সবুজ-হলুদ না দেখায়
+# Color mapping rules
+#   hue 68°–205° (lime → green → teal → cyan) ⇒ yellow family (≈62° → 46°)
+#   Darker shades shift slightly warmer (brown-black) so backgrounds don't look muddy greenish-yellow
 # ---------------------------------------------------------------------------
 H_MIN, H_MAX = 68.0, 205.0
 S_MIN = 0.08
 
 
 def map_rgb(r, g, b):
-    """0-255 rgb নিয়ে নতুন (r, g, b) ফেরত দেয়; সবুজ না হলে None"""
+    """Takes 0-255 rgb and returns remapped (r, g, b); returns None if not green"""
     h, l, s = colorsys.rgb_to_hls(r / 255.0, g / 255.0, b / 255.0)
     hd = h * 360.0
     if s < S_MIN or not (H_MIN <= hd <= H_MAX):
         return None
     nh = 62.0 - (hd - 70.0) * 0.12
-    nh -= 8.0 * (1.0 - min(l, 0.6) / 0.6)  # গাঢ় হলে আরও উষ্ণ
+    nh -= 8.0 * (1.0 - min(l, 0.6) / 0.6)  # Shift warmer for darker shades
     nh = max(32.0, min(62.0, nh))
-    # বর্ডার/লাইনের মিন্ট রঙ (130,255,190) সাদা-নিউট্রাল হবে, হলুদ কুয়াশা নয়
+    # Mint border/line tint (130,255,190) becomes neutral white instead of a yellow haze
     if (round(r), round(g), round(b)) == (130, 255, 190):
         return 255, 255, 255
     if l < 0.3:
-        ns = s * 0.10  # গাঢ় ব্যাকগ্রাউন্ড/প্যানেল: প্রায় নিউট্রাল কালো (চোখে লাগে না)
+        ns = s * 0.10  # Dark backgrounds/panels: near-neutral black (easy on the eyes)
         nh = 45.0
     elif l > 0.85:
-        ns = s * 0.20  # প্রায় সাদা লেখা
+        ns = s * 0.20  # Near-white text
     elif s < 0.45:
-        ns = s * 0.25  # মিউট করা ধূসর লেখা/আইকন
+        ns = s * 0.25  # Muted gray text/icons
     else:
-        ns = min(1.0, 0.35 + s * 0.65)  # উজ্জ্বল অ্যাকসেন্ট: খাঁটি হলুদ
+        ns = min(1.0, 0.35 + s * 0.65)  # Bright accent: pure yellow
     nr, ng, nb = colorsys.hls_to_rgb(nh / 360.0, l, ns)
     return round(nr * 255), round(ng * 255), round(nb * 255)
 
@@ -113,14 +114,14 @@ def map_value(v):
 
 
 # ---------------------------------------------------------------------------
-# খুব সরল CSS পার্সার (কমেন্ট, স্ট্রিং, প্রথনীসিস, নেস্টেড @media/@supports সামলায়)
+# Minimal CSS parser (handles comments, strings, parentheses, nested @media/@supports)
 # ---------------------------------------------------------------------------
 def strip_comments(css):
     return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
 
 
 def scan_until(s, i, stops):
-    """i থেকে শুরু করে depth 0-তে stops-এর কোনো অক্ষর পাওয়া পর্যন্ত যাও"""
+    """Scan from i until encountering any character in stops at depth 0"""
     depth = 0
     quote = None
     n = len(s)
@@ -145,7 +146,7 @@ def scan_until(s, i, stops):
 
 
 def match_brace(s, i):
-    """s[i] == '{' ; মিলে যাওয়া '}'-এর ইনডেক্স"""
+    """Given s[i] == '{', return the index of the matching '}'"""
     depth = 0
     quote = None
     n = len(s)
@@ -234,7 +235,7 @@ def parse_css(css, ctx=(), rules=None, frames=None):
 
 
 # ---------------------------------------------------------------------------
-# জেনারেশন
+# Generation
 # ---------------------------------------------------------------------------
 def family(prop):
     if prop.startswith("--"):
@@ -259,7 +260,7 @@ def prefix_selector(sel):
 
 def read_inputs():
     files = [p for p in sorted(STYLES.glob("*.css")) if p.name not in SKIP_FILES]
-    # ক্রম: index.css-এর @import ক্রম অনুযায়ী (পরের ফাইল আগেরটাকে ওভাররাইড করে)
+    # Order: follows index.css @import order (later files override earlier ones)
     order = re.findall(r'@import\s+"\./styles/([^"]+)"', INDEX.read_text(encoding="utf-8"))
     by_name = {p.name: p for p in files}
     ordered = [by_name[n] for n in order if n in by_name]
@@ -268,7 +269,7 @@ def read_inputs():
 
 
 # ---------------------------------------------------------------------------
-# স্ট্যাটাস/অর্থবোধক জায়গা: এগুলো আগের সবুজই থাকবে (online, success, done, copied, tick, verified ...)
+# Semantic/status selectors: keep these original green (online, success, done, copied, tick, verified ...)
 # ---------------------------------------------------------------------------
 SEMANTIC_RE = re.compile(
     r"is-online|\.online\b|presence-dot|\.success\b|is-done|sync-cf-done|sync-cf-tick|trim-done"
@@ -278,7 +279,7 @@ SEMANTIC_RE = re.compile(
 
 
 def build_restore(rules):
-    """base.css-এর :root থেকে সবুজ-ভিত্তিক ভেরিয়েবলের আসল মান"""
+    """Resolved values of green-based CSS variables from :root in base.css"""
     orig = {}
     for r in rules:
         if r.sel == ":root" and not r.ctx:
@@ -287,7 +288,7 @@ def build_restore(rules):
                     orig[k[2:]] = v
     restore = {n: v for n, v in orig.items() if map_value(v) != v or n in ("on-brand", "seen")}
     changed = True
-    while changed:  # alias (যেমন --accent: var(--mongo))
+    while changed:  # alias (e.g. --accent: var(--mongo))
         changed = False
         for n, v in orig.items():
             m = re.fullmatch(r"var\(--([\w-]+)\)", v.strip())
@@ -397,7 +398,7 @@ def main():
         all_rules += rules
         all_frames.update(frames)
 
-    # ১) কোন @keyframes-এ সবুজ রঙ আছে → নতুন নামে (name-biz) হলুদ কপি
+    # 1) For any @keyframes containing green colors → create a yellow copy renamed to name-biz
     dirty_frames = {}
     for name, body in all_frames.items():
         mapped = map_value(body)
@@ -409,7 +410,7 @@ def main():
             v = re.sub(r"(?<![\w-])%s(?![\w-])" % re.escape(name), name + "-biz", v)
         return v
 
-    # ২) প্রতিটি declaration-এর নতুন মান; যেখানে বদলেছে সেটা "dirty"
+    # 2) Compute new value for each declaration; mark changed ones as "dirty"
     restore = build_restore(all_rules)
     items = []  # (rule_index, prop, orig, new, key)
     dirty_keys = set()
@@ -419,7 +420,7 @@ def main():
         sem_rules += sem
         for prop, val in r.decls:
             if sem:
-                new = unvar(val, restore)  # সবুজ হার্ডকোড থাকলে তা-ই থাকে; var(--mongo) হলে আসল সবুজ
+                new = unvar(val, restore)  # Keep hardcoded green as-is; resolve var(--mongo) to its underlying green
             else:
                 new = map_value(val)
                 if family(prop) == "animation":
@@ -429,7 +430,7 @@ def main():
             if new != val:
                 dirty_keys.add(key)
 
-    # ৩) আউটপুট: মূল ক্রম ধরে, dirty গ্রুপের সব declaration (পরের non-green override সহ)
+    # 3) Output: preserve original order, emitting all declarations in dirty groups (including subsequent non-green overrides)
     per_rule = {}
     for ri, prop, val, new, key in items:
         if key in dirty_keys:
@@ -440,7 +441,7 @@ def main():
 
     def open_ctx(new_ctx):
         nonlocal cur_ctx
-        # সাধারণ প্রিফিক্স বাদে বাকিটা বন্ধ/খোলা
+        # Close/open blocks beyond the common prefix
         common = 0
         while common < len(cur_ctx) and common < len(new_ctx) and cur_ctx[common] == new_ctx[common]:
             common += 1
@@ -463,7 +464,7 @@ def main():
         emitted_decls += len(decls)
     open_ctx(())
 
-    # ৪) keyframes
+    # 4) keyframes
     frame_css = []
     for name, body in dirty_frames.items():
         frame_css.append("@keyframes %s-biz {%s}" % (name, body))
@@ -478,7 +479,7 @@ def main():
     out = header + "\n".join(lines) + "\n\n" + "\n".join(frame_css) + "\n" + TUNING
     OUT.write_text(out, encoding="utf-8")
 
-    # ৫) যাচাই: প্রতিটি সবুজ declaration কভার হয়েছে কি
+    # 5) Verification: check that every green declaration is covered
     missing = 0
     for ri, prop, val, new, key in items:
         if new != val and key not in dirty_keys:

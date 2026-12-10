@@ -1,7 +1,7 @@
-// ফোনের contact থেকে Sync ইউজার খুঁজে বের করা (WhatsApp-এর মতো)।
-//  • Android অ্যাপে (Capacitor) : native Contacts প্লাগিন দিয়ে READ_CONTACTS permission নিয়ে অটো লোড
-//  • Android Chrome (ওয়েব)     : Contact Picker API (ইউজার নিজে বাছাই করে দেয়)
-//  • অন্য ব্রাউজার               : সাপোর্ট নেই
+// Find Sync users from phone contacts (WhatsApp-style).
+//  • Android app (Capacitor) : auto-load via native Contacts plugin with READ_CONTACTS permission
+//  • Android Chrome (web)    : Contact Picker API (user picks contacts manually)
+//  • Other browsers          : unsupported
 import { api } from "./api.js";
 
 const SESSION_TTL_MS = 5 * 60 * 1000;
@@ -15,8 +15,8 @@ const capacitor = () =>
 
 const isNativeApp = () => Boolean(capacitor()?.isNativePlatform?.());
 
-// এই অ্যাপ লাইভ সাইট (server.url) থেকে চলে, তাই বাকি কোডের মতোই window.Capacitor.Plugins.X ব্যবহার করতে হয়
-// (পুরনো APK-তে প্লাগিন না থাকলে এটা undefined)
+// This app runs from the live site (server.url), so like the rest of the code it must use window.Capacitor.Plugins.X
+// (undefined on older APKs that do not bundle the plugin)
 const getNativePlugin = () => {
     const cap = capacitor();
     if (!cap || !isNativeApp()) return null;
@@ -39,10 +39,10 @@ const webPickerSupported = () =>
     "contacts" in navigator &&
     typeof navigator.contacts?.select === "function";
 
-// "native" : APK + Contacts প্লাগিন আছে → permission চেয়ে অটো লোড
-// "update" : APK আছে কিন্তু প্লাগিন নেই → নতুন APK লাগবে
-// "picker" : সাধারণ ব্রাউজার (Android Chrome) → ইউজার নিজে বাছাই করে
-// "none"   : সাপোর্ট নেই
+// "native" : APK + Contacts plugin present → request permission and auto-load
+// "update" : APK present but plugin missing → newer APK required
+// "picker" : regular browser (Android Chrome) → user picks manually
+// "none"   : unsupported
 export const getContactsMode = () => {
     if (getNativePlugin()) return "native";
     if (isNativeApp()) return "update";
@@ -50,18 +50,18 @@ export const getContactsMode = () => {
     return "none";
 };
 
-// ফোন নম্বর → ১০ ডিজিট (ভারতীয় মোবাইল), না মিললে ""
-// সামলায়: +91 98765 43210, 91-9876543210, 09876543210, 0091 9876543210,
-//          +91 0 98765 43210, (98765) 43210 এবং কোনো prefix ছাড়া সাধারণ নম্বর
+// Phone number → 10 digits (Indian mobile), or "" if invalid
+// Handles: +91 98765 43210, 91-9876543210, 09876543210, 0091 9876543210,
+//          +91 0 98765 43210, (98765) 43210, and plain numbers without any prefix
 export const toPhone10 = raw => {
-    let d = String(raw || "").replace(/\D/g, ""); // স্পেস, -, (), + সব বাদ
-    if (d.startsWith("00")) d = d.slice(2); // আন্তর্জাতিক 00 prefix
-    if (d.startsWith("91") && d.length >= 12) d = d.slice(2); // দেশের কোড
+    let d = String(raw || "").replace(/\D/g, ""); // Strip spaces, -, (), +
+    if (d.startsWith("00")) d = d.slice(2); // International 00 prefix
+    if (d.startsWith("91") && d.length >= 12) d = d.slice(2); // Country code
     d = d.replace(/^0+/, ""); // trunk prefix 0
     return /^[6-9]\d{9}$/.test(d) ? d : "";
 };
 
-// প্লাগিনের ফলাফলের key ভার্সনভেদে আলাদা হতে পারে (contacts / readContacts), তাই কোনো একটা "granted" হলেই চলবে
+// Plugin result keys vary by version (contacts / readContacts), so treat any "granted" value as sufficient
 const isGranted = res =>
     Boolean(res) &&
     Object.values(res).some(v => v === "granted");
@@ -76,16 +76,16 @@ export const hasContactsPermission = async () => {
     }
 };
 
-// { granted, error } ফেরত দেয়; আগে error গিলে ফেলা হতো বলে আসল কারণ (যেমন manifest-এ permission নেই) বোঝা যেত না
+// Returns { granted, error }; errors were previously swallowed, hiding the real cause (e.g., missing manifest permission)
 export const requestContactsPermission = async () => {
     const plugin = getNativePlugin();
     if (!plugin) return { granted: false, error: "Contacts plugin not found" };
     try {
-        // Settings থেকে ফিরে এলে বা আগেই দেওয়া থাকলে আর ডায়ালগ লাগে না
+        // No dialog needed when returning from Settings or if permission is already granted
         if (await hasContactsPermission()) return { granted: true, error: "" };
         const res = await plugin.requestPermissions();
         if (isGranted(res)) return { granted: true, error: "" };
-        // ডায়ালগের পর আবার যাচাই (কিছু ডিভাইসে request-এর ফলাফল দেরিতে আপডেট হয়)
+        // Re-check after the dialog (some devices update the request result with a delay)
         if (await hasContactsPermission()) return { granted: true, error: "" };
         return { granted: false, error: "" };
     } catch (err) {
@@ -116,7 +116,7 @@ const readDeviceContacts = async mode => {
     }));
 };
 
-// contact তালিকা পড়ে সার্ভারে মিলিয়ে নিয়ে মিলে যাওয়া ইউজার ফেরত দেয়
+// Read the contact list, match against the server, and return matched users
 export const syncContacts = async ({ force = false } = {}) => {
     const mode = getContactsMode();
     if (mode === "none" || mode === "update") return [];

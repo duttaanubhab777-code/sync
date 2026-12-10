@@ -31,12 +31,12 @@ const router = Router();
 
 router.use(verifyJWT);
 
-// Business অ্যাকাউন্ট আবেদন ও অবস্থা
+// Business account application and status
 router.get("/request", getMyBusinessRequest);
 router.post("/request", validate(businessRequestSchema), requestBusiness);
 router.delete("/request", cancelMyBusinessRequest);
 
-// Official Senders & API Keys (শুধু approved Business)
+// Official Senders & API Keys (approved Business only)
 router.get("/senders", listMySenders);
 router.post("/senders", validate(createSenderSchema), createMySender);
 router.patch("/senders/:id", validate(updateSenderSchema), updateMySender);
@@ -50,7 +50,7 @@ router.post("/templates", createMyTemplate);
 router.patch("/templates/:id", updateMyTemplate);
 router.delete("/templates/:id", deleteMyTemplate);
 
-// Delivery Logs (নতুন লগ + পুরোনো হিস্টরি একসাথে)
+// Delivery Logs (new logs + legacy history combined)
 router.get("/logs", listMyDeliveryLogs);
 
 export default router;

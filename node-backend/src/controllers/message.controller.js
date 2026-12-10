@@ -20,8 +20,8 @@ const clamp = (value, fallback, min, max) =>
     Math.min(Math.max(Number(value) || fallback, min), max);
 
 // GET /api/v1/chats/:id/messages?before=<messageId>&limit=30
-// পুরনো মেসেজ পেছনের দিকে পেজ করে আনা। উত্তরে মেসেজ পুরনো -> নতুন ক্রমে থাকে।
-// hasMore true হলে nextBefore পরের রিকোয়েস্টে `before` হিসেবে দাও।
+// Paginate backward through older messages. Returned in oldest -> newest order.
+// If hasMore is true, pass nextBefore as `before` in the next request.
 export const getMessages = asyncHandler(async (req, res) => {
     const conv = await loadMemberConversation(req.params.id, req.user._id);
     const limit = clamp(req.query.limit, 30, 1, 100);
@@ -52,12 +52,12 @@ export const getMessages = asyncHandler(async (req, res) => {
     );
 });
 
-// GET /api/v1/messages/sync?after=<শেষ দেখা messageId>&since=<আগের serverTime>
-// reconnect-এর পর মিস হওয়া জিনিস ফেরত দেয়:
-//   messages — `after`-এর পরের সব নতুন মেসেজ (পুরনো -> নতুন, সর্বোচ্চ ২০০টা; hasMore true হলে আবার ডাকো)
-//   updated  — `since`-এর পর বদলানো পুরনো মেসেজ (tick বদল, "delete for everyone")
-//   serverTime — এটা রেখে দিয়ে পরের বার `since` হিসেবে পাঠাও (ফোনের ঘড়ির ভুল এড়াতে)
-// `after` না দিলে messages ফাঁকা আসে (প্রথমবার চ্যাট লিস্ট + /messages ব্যবহার করো)
+// GET /api/v1/messages/sync?after=<last seen messageId>&since=<previous serverTime>
+// Returns items missed while disconnected:
+//   messages — all new messages after `after` (oldest -> newest, max 200; call again if hasMore is true)
+//   updated  — older messages modified since `since` (tick updates, "delete for everyone")
+//   serverTime — store this and pass it as `since` next time (avoids device clock skew)
+// If `after` is omitted, messages returns empty (use chat list + /messages on initial load)
 export const syncMessages = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const io = req.app.get("io");
@@ -97,7 +97,7 @@ export const syncMessages = asyncHandler(async (req, res) => {
         if (hasMore) rows.pop();
         messages = rows;
 
-        // যে মেসেজগুলো পেলাম, সেগুলো "delivered" (প্রেরকরা ডাবল টিক দেখবে)
+        // Mark fetched messages as "delivered" (senders will see double ticks)
         const incoming = messages
             .filter(m => String(m.sender?._id ?? m.sender) !== me)
             .map(m => m._id);
@@ -112,7 +112,7 @@ export const syncMessages = asyncHandler(async (req, res) => {
             conversationId: { $in: convIds },
             updatedAt: { $gt: since }
         };
-        // `after`-এর পরের মেসেজ আগেই messages-এ আছে, তাই এখানে শুধু পুরনোগুলো
+        // Messages after `after` are already in messages, so only include older ones here
         if (afterId) filter._id = { $lte: afterId };
         updated = await Message.find(filter)
             .sort({ updatedAt: 1 })
@@ -132,8 +132,8 @@ export const syncMessages = asyncHandler(async (req, res) => {
 });
 
 // POST /api/v1/messages/delivery-ack   body: { userId, messageId, token }
-// Push notification ফোনে পৌঁছালে (অ্যাপ বন্ধ থাকলেও) ফোন এটা ডাকে, তখনই প্রেরকের ডাবল টিক হয়।
-// লগইন টোকেন লাগে না; সার্ভারের দেওয়া স্বাক্ষরিত টোকেনই প্রমাণ। ভুল হলে চুপচাপ 204।
+// Called by the device when a push notification arrives (even if the app is closed), triggering double ticks for the sender.
+// No auth token needed; the server-signed token is the proof. Silently returns 204 if invalid.
 export const deliveryAck = asyncHandler(async (req, res) => {
     const { userId, messageId, token } = req.body || {};
     if (
@@ -147,7 +147,7 @@ export const deliveryAck = asyncHandler(async (req, res) => {
     res.status(204).end();
 });
 
-// GET /api/v1/messages/:id/info — নিজের পাঠানো মেসেজ কখন পাঠানো / পৌঁছানো / দেখা হয়েছে (WhatsApp-এর Message info)
+// GET /api/v1/messages/:id/info — when my sent message was sent / delivered / read (like WhatsApp's Message info)
 export const getMessageInfo = asyncHandler(async (req, res) => {
     const id = assertObjectId(req.params.id, "message id");
     const me = String(req.user._id);
@@ -187,7 +187,7 @@ export const getMessageInfo = asyncHandler(async (req, res) => {
     );
 });
 
-// GET /api/v1/chats/:id/search?q=... — চ্যাটের ভেতর মেসেজ সার্চ করা
+// GET /api/v1/chats/:id/search?q=... — search messages inside a chat
 export const searchConversationMessages = asyncHandler(async (req, res) => {
     const conv = await loadMemberConversation(req.params.id, req.user._id);
     const q = String(req.query.q || "").trim();
@@ -216,7 +216,7 @@ export const searchConversationMessages = asyncHandler(async (req, res) => {
 
 const URL_EXTRACT_RE = /https?:\/\/[^\s<>"']+/gi;
 
-// GET /api/v1/chats/:id/media?tab=media|files|links — Shared Media, Docs & Links গ্যালারি
+// GET /api/v1/chats/:id/media?tab=media|files|links — Shared Media, Docs & Links gallery
 export const getSharedMedia = asyncHandler(async (req, res) => {
     const conv = await loadMemberConversation(req.params.id, req.user._id);
     const tab = ["media", "files", "links"].includes(req.query.tab)
@@ -292,7 +292,7 @@ export const getSharedMedia = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, { tab, items: links.slice(0, 60) }));
 });
 
-// POST /api/v1/messages/:id/forward   body: { targetConversationIds: [...] } — অন্য চ্যাটে মেসেজ ফরওয়ার্ড করা
+// POST /api/v1/messages/:id/forward   body: { targetConversationIds: [...] } — forward a message to other chats
 export const forwardMessage = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const io = req.app.get("io");
@@ -402,7 +402,7 @@ export const forwardMessage = asyncHandler(async (req, res) => {
 });
 
 // POST /api/v1/messages
-// Service Worker Background Sync ও Socket অফলাইন থাকা অবস্থায় মেসেজ পাঠানোর REST এন্ডপয়েন্ট
+// REST endpoint for sending messages via Service Worker Background Sync or when Socket is offline
 export const sendMessageRest = asyncHandler(async (req, res) => {
     const result = await sendMessageCore({
         io: req.app.get("io"),

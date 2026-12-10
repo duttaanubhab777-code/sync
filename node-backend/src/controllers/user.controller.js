@@ -13,8 +13,8 @@ import { publicUser } from "./auth.controller.js";
 const withOnline = u => ({ ...u, online: isUserOnline(u._id) });
 
 // GET /api/v1/users?search=
-// username/নাম দিয়ে খোঁজা যায়; শুধু সংখ্যা দিলে ফোন নম্বর হুবহু মিললে তবেই পাওয়া যায়
-// (ইমেইল/ফোন কখনো ফেরত দেওয়া হয় না)
+// Searchable by username/name; digits-only queries match only exact phone numbers
+// (email/phone are never returned)
 export const searchUsers = asyncHandler(async (req, res) => {
     const q = String(req.query.search ?? "").trim();
     if (q.length < 2) {
@@ -22,7 +22,7 @@ export const searchUsers = asyncHandler(async (req, res) => {
     }
     if (q.length > 50) throw new ApiError(400, "Search text is too long");
 
-    // আমি যাদের block করেছি আর যারা আমাকে block করেছে, দুই দলকেই বাদ
+    // Exclude both users I blocked and users who blocked me
     const blockedMe = await User.find(
         { blockedUser: req.user._id },
         { _id: 1 }
@@ -56,9 +56,9 @@ export const searchUsers = asyncHandler(async (req, res) => {
 });
 
 // POST /api/v1/users/match-contacts   body: { phones: ["98xxxxxxxx", "+91 98xxx xxxxx", ...] }
-// ফোনের contact নম্বরের সাথে মিলে যাওয়া Sync ইউজারদের ফেরত দেয় (WhatsApp-এর মতো)।
-// ফেরত দেওয়া phoneNumber আসলে ক্লায়েন্টেরই পাঠানো নম্বর, তাই নতুন কোনো তথ্য ফাঁস হয় না;
-// ইমেইল কখনো ফেরত দেওয়া হয় না।
+// Returns Sync users matching phone contact numbers (like WhatsApp).
+// The returned phoneNumber is the same number sent by the client, so no new info is leaked;
+// email is never returned.
 const MAX_CONTACT_PHONES = 1500;
 export const matchContacts = asyncHandler(async (req, res) => {
     const raw = Array.isArray(req.body?.phones) ? req.body.phones : [];
@@ -113,8 +113,8 @@ export const getBlockedUsers = asyncHandler(async (req, res) => {
 });
 
 // GET /api/v1/users/by-username/:username
-// QR code / প্রোফাইল লিংক (/u/<username>) থেকে সরাসরি চ্যাট খুলতে ব্যবহার হয়।
-// শুধু public তথ্য ফেরত দেয় (ইমেইল/ফোন নয়); ব্লক সম্পর্ক থাকলে "নেই" বলা হয়।
+// Used to open a direct chat straight from a QR code / profile link (/u/<username>).
+// Returns only public info (no email/phone); returns "not found" if blocked.
 const USERNAME_PARAM_RE = /^[a-z][a-z0-9_]{2,19}$/;
 export const getUserByUsername = asyncHandler(async (req, res) => {
     const username = String(req.params.username || "").trim().toLowerCase();
@@ -152,7 +152,7 @@ export const getUserProfile = asyncHandler(async (req, res) => {
         .select(`${PUBLIC_USER_FIELDS} blockedUser isBlocked`)
         .lean();
 
-    // ব্লক হওয়া বা যে আমাকে block করেছে তাকে "নেই" বলা হয়
+    // Return "not found" for users who are blocked or have blocked me
     const theyBlockedMe = user?.blockedUser?.some(
         b => String(b) === String(req.user._id)
     );
@@ -162,7 +162,7 @@ export const getUserProfile = asyncHandler(async (req, res) => {
     delete user.blockedUser;
     delete user.isBlocked;
 
-    // ইমেইল ও ফোন নম্বর শুধু তাকেই দেখানো হয় যার সাথে আমার direct চ্যাট আছে (Info বাটনের জন্য)
+    // Email and phone number are only shown to users I have a direct chat with (for the Info button)
     let contactDetails = {};
     const pairKey = [String(req.user._id), id].sort().join("_");
     const hasDirectChat = await Conversation.exists({
@@ -190,7 +190,7 @@ export const getUserProfile = asyncHandler(async (req, res) => {
     );
 });
 
-// PATCH /api/v1/users/me   body: { fullName?, about?, avatar? }  (avatar: "" দিলে ছবি মুছে যাবে)
+// PATCH /api/v1/users/me   body: { fullName?, about?, avatar? }  (passing avatar: "" removes the photo)
 export const updateMyProfile = asyncHandler(async (req, res) => {
     const { fullName, about, avatar } = req.body;
     const update = {};
@@ -219,7 +219,7 @@ export const updateMyProfile = asyncHandler(async (req, res) => {
         { $set: update },
         { new: true, runValidators: true }
     );
-    // ছবি বদলালে বা সরালে পুরনোটা Cloudinary থেকে মোছা
+    // Delete the old photo from Cloudinary when changed or removed
     if (oldAvatar && oldAvatar !== user?.avatar) cleanupInBackground([oldAvatar]);
     res
         .status(200)

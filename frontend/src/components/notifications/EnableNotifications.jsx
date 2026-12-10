@@ -12,7 +12,7 @@ const decodeBase64Url = value => {
     return Uint8Array.from(atob(base64), char => char.charCodeAt(0));
 };
 
-// Android Capacitor অ্যাপের ভেতরে চলছে কিনা এবং PushNotifications প্লাগিন আছে কিনা
+// Check whether running inside the Android Capacitor app with the PushNotifications plugin available
 export const getNativePushPlugin = () => {
     if (typeof window === "undefined") return null;
     const cap = window.Capacitor;
@@ -23,7 +23,7 @@ export const getNativePushPlugin = () => {
     return cap.Plugins?.PushNotifications || null;
 };
 
-// সাইন-আউট করার সময় বর্তমান ডিভাইসের FCM বা Web Push সাবস্ক্রিপশন সার্ভার থেকে মুছে ফেলা
+// Remove the current device's FCM or Web Push subscription from the server on sign-out
 export const unsubscribeDevicePush = async () => {
     try {
         const savedFcmToken = localStorage.getItem(FCM_TOKEN_STORAGE_KEY);
@@ -48,7 +48,7 @@ export const unsubscribeDevicePush = async () => {
             }
         }
     } catch {
-        // সাইন-আউট যেন কখনো আটকে না যায়
+        // Never let sign-out get blocked
     }
 };
 
@@ -65,13 +65,13 @@ export default function EnableNotifications() {
     const [state, setState] = useState("idle");
     const listenersPromiseRef = useRef(null);
 
-    // ১. Android Native FCM রেজিস্ট্রেশন ও টোকেন সিঙ্ক
+    // 1. Android Native FCM registration and token sync
     const syncNativePush = useCallback(async (askPermission = true) => {
         const pushPlugin = getNativePushPlugin();
         if (!pushPlugin) return false;
 
         try {
-            // register() ডাকার আগেই registration লিসেনার বসানো নিশ্চিত করা (নইলে টোকেন মিস হতে পারে)
+            // Ensure the registration listener is attached before calling register() (otherwise the token may be missed)
             if (listenersPromiseRef.current) {
                 await listenersPromiseRef.current;
             }
@@ -97,7 +97,7 @@ export default function EnableNotifications() {
             setState("working");
             await pushPlugin.register();
 
-            // যদি আগে থেকেই টোকেন পাওয়া থাকে, সাথে সাথে সার্ভারে পাঠিয়ে রাখা
+            // If a token was already received, send it to the server immediately
             const cachedToken = localStorage.getItem(FCM_TOKEN_STORAGE_KEY);
             if (cachedToken) {
                 await api.post("/api/v1/notifications/push-subscriptions", {
@@ -115,7 +115,7 @@ export default function EnableNotifications() {
         }
     }, []);
 
-    // ২. ব্রাউজার / PWA Web Push রেজিস্ট্রেশন
+    // 2. Browser / PWA Web Push registration
     const syncWebSubscription = useCallback(async (askPermission = false) => {
         try {
             if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
@@ -159,7 +159,7 @@ export default function EnableNotifications() {
 
             const expectedKey = decodeBase64Url(config.publicKey);
             let subscription = await registration.pushManager.getSubscription();
-            // আগের সাবস্ক্রিপশনের VAPID key বদলে গিয়ে থাকলে পুরনোটা সরিয়ে নতুন করে সাবস্ক্রাইব করা
+            // If the previous subscription's VAPID key has changed, unsubscribe and re-subscribe
             if (subscription?.options?.applicationServerKey) {
                 const existingKey = new Uint8Array(
                     subscription.options.applicationServerKey
@@ -200,7 +200,7 @@ export default function EnableNotifications() {
         }
     }, [syncNativePush, syncWebSubscription]);
 
-    // ৩. Android Native Push ইভেন্ট লিসেনার (টোকেন পাওয়া ও নোটিফিকেশনে ট্যাপ করলে চ্যাটে যাওয়া)
+    // 3. Android Native Push event listeners (receiving tokens and navigating to a chat on notification tap)
     useEffect(() => {
         if (!userId) return;
         const pushPlugin = getNativePushPlugin();
@@ -273,7 +273,7 @@ export default function EnableNotifications() {
         };
     }, [userId, navigate]);
 
-    // ৪. লগইন হওয়ামাত্র Android-এ স্বয়ংক্রিয়ভাবে পারমিশন চাওয়া ও রেজিস্টার করা, আর ব্রাউজারে আগে পারমিশন থাকলে সিঙ্ক করা
+    // 4. Automatically request permission and register on Android upon login, and sync in browsers if permission was already granted
     useEffect(() => {
         if (!userId) return;
         if (getNativePushPlugin()) {
@@ -293,7 +293,7 @@ export default function EnableNotifications() {
         }
     }, [userId, syncNativePush, syncWebSubscription]);
 
-    // ৫. Android নোটিফিকেশনে ট্যাপ করে অ্যাপ খুললে (ঠান্ডা অবস্থায় বা ব্যাকগ্রাউন্ড থেকে) সরাসরি ওই চ্যাটে নিয়ে যাওয়া
+    // 5. Navigate directly to the target chat when opening the app from an Android notification tap (cold start or from background)
     useEffect(() => {
         if (!userId) return;
 
@@ -339,7 +339,7 @@ export default function EnableNotifications() {
             );
     }, [userId, navigate]);
 
-    // ৬. ইউজার যে চ্যাটটা খুলে দেখছে, Android-এ সেই চ্যাটের নোটিফিকেশন ও স্ট্যাক সাথে সাথে মুছে দেওয়া (WhatsApp-এর মতো)
+    // 6. Immediately clear Android notifications and stacks for the chat the user is currently viewing (WhatsApp-style)
     useEffect(() => {
         const match = /^\/chats\/([^/]+)/.exec(location.pathname || "");
         const activeConvId = match ? match[1] : "";
@@ -355,7 +355,7 @@ export default function EnableNotifications() {
         }
     }, [location.pathname]);
 
-    // ৭. সার্ভিস ওয়ার্কার থেকে ক্লিক মেসেজ এলে সরাসরি চ্যাটে বা নোটিসে নিয়ে যাওয়া
+    // 7. Navigate directly to the chat or notice when receiving a click message from the service worker
     useEffect(() => {
         if (!("serviceWorker" in navigator)) return;
         const onMessage = event => {

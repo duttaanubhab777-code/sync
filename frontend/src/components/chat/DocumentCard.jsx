@@ -10,8 +10,8 @@ import {
 import { formatBytes } from "../../utils/format.js";
 import { isAndroidApp } from "../../services/appUpdate.js";
 
-// Cloudinary-র fl_attachment ফ্ল্যাগ দিলে ফাইল ব্রাউজারে খোলার বদলে সরাসরি ফোনে ডাউনলোড হয়।
-// শুধু আমাদের Cloudinary-র /upload/ লিংকে বসানো হয়; আগে থেকেই থাকলে আবার বসে না।
+// Adding Cloudinary's fl_attachment flag downloads the file directly on the phone instead of opening it in the browser.
+// Only injected into our Cloudinary /upload/ URLs; skipped if already present.
 const toDownloadUrl = url => {
     const s = String(url || "");
     if (!/^https:\/\/res\.cloudinary\.com\//.test(s)) return s;
@@ -19,7 +19,7 @@ const toDownloadUrl = url => {
     return s.replace("/upload/", "/upload/fl_attachment/");
 };
 
-// URL বা publicId থেকে ফাইলনেম অনুমান (পুরনো মেসেজগুলোতে fileName না থাকলে fallback)
+// Infer filename from URL or publicId (fallback for older messages without fileName)
 const inferFileName = media => {
     if (media?.fileName) return media.fileName;
     const raw = media?.publicId || media?.url || "";
@@ -66,7 +66,7 @@ export default function DocumentCard({ media }) {
 
     const handleClick = e => {
         e.stopPropagation();
-        // অ্যাপে (Capacitor WebView) ট্যাপ করলে সিস্টেম ব্রাউজার ফাইলটা নামায়
+        // In the app (Capacitor WebView), tapping opens the system browser to download the file
         if (isAndroidApp) {
             e.preventDefault();
             window.location.href = downloadUrl;

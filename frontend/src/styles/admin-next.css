@@ -1,9 +1,9 @@
 /* ==========================================================================
-   Sync — Admin Panel NEXT  (নতুন ডিজাইন: hero, KPI, graph, tabs)
-   Dark + Light দুটোতেই; শুধু transform/opacity অ্যানিমেট → lag নেই
+   Sync — Admin Panel NEXT  (new design: hero, KPI, graph, tabs)
+   Dark + Light themes; animates transform/opacity only -> zero lag
    ========================================================================== */
 
-/* ---------- ভেরিয়েবল ---------- */
+/* ---------- Variables ---------- */
 .sync-admin-page {
     --adm-surface: linear-gradient(165deg, rgba(20, 66, 54, 0.62), rgba(8, 34, 29, 0.94));
     --adm-border: rgba(130, 255, 190, 0.11);
@@ -42,7 +42,7 @@ html[data-theme="light"][data-skin="business"] .sync-admin-page {
         linear-gradient(160deg, #6b4f00, #3d2d00);
 }
 
-/* ---------- Hero (সবসময় গাঢ় ব্যানার → লেখা সাদা, দুই থিমেই পরিষ্কার) ---------- */
+/* ---------- Hero (always dark banner -> white text, crisp in both themes) ---------- */
 .sync-admin-page .sync-admin-hero,
 html[data-theme="light"] .sync-admin-page .sync-admin-hero {
     background: var(--adm-hero-bg);
@@ -51,7 +51,7 @@ html[data-theme="light"] .sync-admin-page .sync-admin-hero {
     padding: 26px 28px;
     box-shadow: 0 24px 50px -24px rgba(0, 60, 40, 0.65);
 }
-/* ভাসমান অরোরা ব্লব (transform-only) */
+/* Floating aurora blobs (transform-only) */
 .sync-admin-page .sync-admin-hero::after {
     content: "";
     position: absolute;
@@ -104,7 +104,7 @@ html[data-theme="light"] .sync-admin-page .sync-admin-hero .sync-btn.primary { c
 .sync-admin-page .sync-admin-role-badge { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.32); color: #ffe69a; }
 .sync-admin-page .sync-admin-role-badge.is-admin { color: #d8fff0; }
 
-/* হিরোর লাইভ KPI */
+/* Hero live KPIs */
 .adm-hero-kpis {
     flex: 1 1 100%;
     display: grid;
@@ -176,7 +176,7 @@ html[data-theme="light"] .sync-admin-page .sync-stat-value { color: var(--text);
 .adm-delta.is-up { color: #059447; background: rgba(0, 200, 100, 0.14); }
 .adm-delta.is-down { color: #d92d42; background: rgba(255, 93, 108, 0.14); }
 .adm-delta.is-flat { color: var(--text-2); background: var(--adm-inset); }
-/* SVG লাইন আঁকার অ্যানিমেশন */
+/* SVG line-drawing animation */
 .adm-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: adm-draw 1.2s var(--ease) 0.15s forwards; }
 @keyframes adm-draw { to { stroke-dashoffset: 0; } }
 .adm-fade { animation: adm-fade 1s ease 0.5s backwards; }
@@ -216,7 +216,7 @@ html[data-theme="light"] .sync-admin-page .sync-dashboard-reach-stats > div { ba
 .adm-tip b { color: var(--text); font-size: 0.78rem; }
 .adm-tip strong { color: var(--text); }
 
-/* বার চার্ট */
+/* Bar chart */
 .adm-bars { position: relative; display: flex; align-items: flex-end; gap: 5px; padding-top: 26px; }
 .adm-bar {
     position: relative; flex: 1 1 0; min-width: 0; height: 100%;
@@ -247,7 +247,7 @@ html[data-theme="light"] .sync-admin-page .sync-dashboard-reach-stats > div { ba
 .adm-bar:last-of-type.is-hover .adm-bar-tip { transform: translate(0, 0); }
 .adm-bars-total { position: absolute; top: 0; left: 0; font-size: 0.72rem; font-weight: 700; color: var(--text-3); }
 
-/* রিং গেজ */
+/* Ring gauge */
 .adm-rings { display: flex; justify-content: space-around; gap: 10px; flex-wrap: wrap; padding: 4px 0 2px; }
 .adm-ring { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .adm-ring span { font-size: 0.74rem; font-weight: 700; color: var(--text-2); }
@@ -256,7 +256,7 @@ html[data-theme="light"] .sync-admin-page .sync-dashboard-reach-stats > div { ba
 .adm-ring-fg { animation: adm-ring 1.1s var(--ease) backwards; }
 @keyframes adm-ring { from { stroke-dasharray: 0 400; } }
 
-/* ---------- মোবাইল ---------- */
+/* ---------- Mobile ---------- */
 @media (max-width: 640px) {
     .sync-admin-page .sync-admin-hero { padding: 20px 18px; border-radius: 24px; }
     .adm-hero-kpis { gap: 8px; }

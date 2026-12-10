@@ -136,7 +136,7 @@ function MessageLinkContent({ text }) {
     if (cursor < text.length) parts.push(text.slice(cursor));
 
     const preview = links[0];
-    // WhatsApp-এর মত: কার্ড উপরে, তার নিচে মেসেজের লেখা
+    // WhatsApp-style: card on top, message text below it
     return (
         <>
             <LinkPreviewCard href={preview.href} host={preview.host} />
@@ -145,8 +145,8 @@ function MessageLinkContent({ text }) {
     );
 }
 
-// টিক: হোয়াটসঅ্যাপের মতো নয়, আলাদা রঙে আর ছোট ক্যাপসুলের ভেতরে, যাতে সবুজ বাবলেও স্পষ্ট বোঝা যায়
-//   ⏱ পাঠানো হচ্ছে  ·  ✓ সাদা = সার্ভারে গেছে  ·  ✓✓ সাদা = পৌঁছেছে  ·  ✓✓ সোনালি = দেখেছে
+// Ticks: unlike WhatsApp, rendered in distinct colors inside a small capsule so they stay legible on green bubbles
+//   ⏱ sending  ·  ✓ white = sent to server  ·  ✓✓ white = delivered  ·  ✓✓ gold = seen
 function StatusTick({ status, optimistic, failed }) {
     if (failed) {
         return (
@@ -211,7 +211,7 @@ const formatReplySnippet = target => {
 };
 
 
-// রিপ্লাই কোটে মিডিয়া হলে আইকনসহ দেখায়, টেক্সট হলে সাধারণ টেক্সট
+// Show reply quotes with an icon for media, or plain text for text messages
 function ReplySnippet({ target }) {
     if (!target) return null;
     if (target.deletedForEveryone) {
@@ -226,8 +226,8 @@ function ReplySnippet({ target }) {
     );
 }
 
-// মেসেজ লিস্টের একেকটা সারি। memo থাকায় রেকর্ডিং/টাইপিংয়ের state বদলালে (ChatPage re-render হলেও)
-// সারি আবার আঁকা হয় না — শুধু নিজের msg বা দরকারি prop বদলালে হয়।
+// Individual row in the message list. Wrapped in memo so recording/typing state changes (even if ChatPage re-renders)
+// do not re-render rows — only when its own msg or relevant prop changes.
 const EMPTY_MEMBERS = [];
 
 const MessageRow = React.memo(function MessageRow({
@@ -643,7 +643,7 @@ export default function ChatPage() {
     const dispatch = useDispatch();
     const signOut = useSignOut();
     const [confirmLogout, setConfirmLogout] = useState(false);
-    // চ্যাটে ভিডিও পাঠানোর আগে trim: যে আইটেমগুলো এখনো কিউতে যায়নি (প্রথমটার trim এডিটর খোলা থাকে)
+    // Pre-send video trim queue for chat: items not yet enqueued (the trim editor opens for the first item)
     const [trimQueue, setTrimQueue] = useState([]);
     const [confirmDeleteMsgId, setConfirmDeleteMsgId] = useState(null);
     const [deletingMsg, setDeletingMsg] = useState(false);
@@ -679,9 +679,9 @@ export default function ChatPage() {
     const convListRef = useRef(null);
     const { hasUpdate } = useAppUpdates({ autoLoad: isAndroidApp });
     const composerInputRef = useRef(null);
-    // মেসেজ টিপে ধরলে যেটার মেনু খোলা (Reply / React / Edit / Forward / Pin / Info / Delete)
+    // Message whose long-press menu is open (Reply / React / Edit / Forward / Pin / Info / Delete)
     const [sheetMsg, setSheetMsg] = useState(null);
-    // শিট কোন ভিউতে খুলবে: "menu" | "reactions" (রিয়্যাকশন পিলে ট্যাপ করলে)
+    // Which sheet view to open: "menu" | "reactions" (when tapping a reaction pill)
     const [sheetView, setSheetView] = useState("menu");
     const [editingMsg, setEditingMsg] = useState(null);
     const [forwardMsg, setForwardMsg] = useState(null);
@@ -702,7 +702,7 @@ export default function ChatPage() {
     }, [activeConversationId]);
     const [composerError, setComposerError] = useState("");
 
-    // MessageRow (React.memo) এর callback-গুলো stable রাখা হয়েছে, নইলে memo কাজ করবে না
+    // Keep MessageRow (React.memo) callbacks stable, otherwise memoization will break
     const handleRowReply = useCallback(
         msg => {
             dispatch(
@@ -730,7 +730,7 @@ export default function ChatPage() {
         else msgRowRefs.current.delete(key);
     }, []);
 
-    // চ্যাটের ভেতর মেসেজ সার্চ (debounce 250ms)
+    // In-chat message search (250ms debounce)
     useEffect(() => {
         if (!showChatSearch || !activeConversationId) return;
         const q = chatSearchQuery.trim();
@@ -769,7 +769,7 @@ export default function ChatPage() {
     const [showAttachSheet, setShowAttachSheet] = useState(false);
     const [lightboxUrl, setLightboxUrl] = useState(null);
 
-    // ফোনের Back চাপলে info drawer আগে বন্ধ হবে (পেজ ছেড়ে অ্যাপ বন্ধ হবে না)
+    // Pressing the phone's Back button closes the info drawer first (instead of leaving the page / closing the app)
     useEffect(() => {
         if (!showInfoDrawer) return undefined;
         return pushBackHandler(() => {
@@ -778,7 +778,7 @@ export default function ChatPage() {
         });
     }, [showInfoDrawer]);
 
-    // ChatComposer-এর ভেতরের রেকর্ডিং চালুর হাতল (mic permission ডায়ালগের "Try Again" এর জন্য)
+    // Handle to start recording inside ChatComposer (for the mic permission dialog's "Try Again" button)
     const voiceApiRef = useRef(null);
     const messagesEndRef = useRef(null);
     const typingStopTimerRef = useRef(null);
@@ -891,8 +891,8 @@ export default function ChatPage() {
         };
     };
 
-    // কে কী করছে: { activity: "typing" | "recording", names: [...] } অথবা null
-    // একই সময়ে কেউ ভয়েস রেকর্ড করলে সেটাই আগে দেখানো হয়
+    // Who is doing what: { activity: "typing" | "recording", names: [...] } or null
+    // If someone is recording voice at the same time, prioritize showing that
     const getTypingInfo = convId => {
         const map = typingByConv[String(convId)] || {};
         const entries = Object.entries(map)
@@ -935,7 +935,7 @@ export default function ChatPage() {
         setDraftText(val);
         if (!activeConversationId) return;
 
-        // সব লেখা মুছে ফেললে সাথে সাথে typing বন্ধ
+        // Stop typing indicator immediately when all text is cleared
         if (val.trim().length === 0) {
             if (typingStopTimerRef.current) {
                 clearTimeout(typingStopTimerRef.current);
@@ -948,7 +948,7 @@ export default function ChatPage() {
             return;
         }
 
-        // লিখতে থাকলে ২.৫ সেকেন্ড পরপর আবার পাঠাই, নইলে অন্যপাশে ৪.৫ সেকেন্ড পর indicator হারিয়ে যেত
+        // Re-send every 2.5 seconds while typing, otherwise the indicator disappears on the other side after 4.5 seconds
         const now = Date.now();
         if (
             !isTypingSentRef.current ||
@@ -975,7 +975,7 @@ export default function ChatPage() {
         const text = draftText.trim();
         if (!text || !activeConversationId || !canSendInActive) return;
 
-        // এডিট মোডে থাকলে নতুন মেসেজ না পাঠিয়ে পুরনো মেসেজ এডিট করা
+        // When in edit mode, update the existing message instead of sending a new one
         if (editingMsg) {
             const targetId = editingMsg._id;
             setEditingMsg(null);
@@ -1022,13 +1022,13 @@ export default function ChatPage() {
         }
     };
 
-    // এক বা একাধিক ফাইল background queue-তে দেওয়া। সাথে সাথে চ্যাটে মেসেজ বসে যায় (প্রিভিউ সহ)
-    // আর আপলোড/পাঠানো পেজের বাইরে চলে: চ্যাট ছেড়ে গেলে, অ্যাপ minimize করলে বা নেট কেটে গেলেও থামে না।
-    // options.asDocument = true হলে (Document বোতাম থেকে) কোনো compress/trim হবে না, আসল ফাইলই যাবে
-    // ভিডিও হলে (Document ছাড়া) আগে trim এডিটর খোলে (WhatsApp-এর মতো); Done চাপলে ছাঁটা অংশ যায়, Cancel করলে ওই ভিডিও বাদ
+    // Enqueue one or more files into the background queue. Messages appear immediately in chat (with preview)
+    // and uploading/sending runs outside the page: continues even if you leave the chat, minimize the app, or lose network.
+    // When options.asDocument = true (from the Document button), skip compression/trimming and send the original file
+    // For videos (non-Document), open the trim editor first (WhatsApp-style); Done sends the trimmed clip, Cancel discards that video
     const needsTrim = item => !item.asDocument && detectMessageTypeFromFile(item.file) === "video" && canTrimVideo();
 
-    // কিউয়ের আইটেম ক্রমানুসারে পাঠানো; ট্রিম লাগে এমন আইটেম এলে থেমে এডিটর খোলে
+    // Process queued items in order; pause and open the editor when an item requires trimming
     const processItems = items => {
         let rest = items;
         while (rest.length > 0) {
@@ -1235,7 +1235,7 @@ export default function ChatPage() {
         : null;
     const activeIsGroup = activeConversation?.type === "group";
 
-    // নিচের দিকে থাকলে typing বাবল আসার সময় স্ক্রল নামিয়ে আনি
+    // Scroll down when a typing bubble appears if already near the bottom
     const typingBubbleShown = Boolean(activeTypingInfo);
     const typingBubbleKind = activeTypingInfo?.activity || "";
     useEffect(() => {
@@ -1259,7 +1259,7 @@ export default function ChatPage() {
                     <SyncBrandBar className="sync-pane-brand" />
                     <h2>Chats</h2>
                     <div className="sync-header-actions">
-                        {/* ডেস্কটপে জায়গা আছে বলে সরাসরি বাটন; মোবাইলে এগুলো floating বাটনে */}
+                        {/* Shown as direct buttons on desktop where space permits; placed in a floating button on mobile */}
                         <button
                             type="button"
                             className="sync-icon-btn sync-desk-only"

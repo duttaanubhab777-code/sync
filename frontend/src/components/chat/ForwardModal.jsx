@@ -6,7 +6,7 @@ import VerifiedBadge from "../VerifiedBadge.jsx";
 import { api, extractErrorMessage } from "../../services/api.js";
 
 /**
- * এক চ্যাট থেকে সর্বোচ্চ ৫টি অন্য চ্যাট/গ্রুপে মেসেজ ফরওয়ার্ড করার মডাল
+ * Modal for forwarding a message from one chat to up to 5 other chats/groups
  */
 export default function ForwardModal({ message, onClose, onForwarded }) {
     const conversations = useSelector(state => state.chat.conversations);
@@ -21,7 +21,7 @@ export default function ForwardModal({ message, onClose, onForwarded }) {
     const eligible = useMemo(() => {
         const q = query.trim().toLowerCase();
         return conversations.filter(c => {
-            // read-only অফিশিয়াল Sync অ্যাকাউন্টে ফরওয়ার্ড করা যাবে না
+            // Cannot forward to the read-only official Sync account
             if (c.type === "direct" && c.partner?.isOfficial) return false;
             if (
                 c.type === "group" &&

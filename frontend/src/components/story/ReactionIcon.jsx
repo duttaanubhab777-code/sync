@@ -2,9 +2,9 @@ import React from "react";
 
 /* ==========================================================================
    Sync — Complete Story & Chat Reaction Icons (230 Custom 3D-Glossy SVGs)
-   - সব 230টি Story ও Chat reaction emoji-র জন্য হাই-কোয়ালিটি কাস্টম SVG
-   - ডাটাবেসে/সার্ভারে আগের মতোই emoji অক্ষর (যেমন "❤️") সেভ হয়
-   - AppLayout.jsx-এ <ReactionDefs /> একবার মাউন্ট করা থাকলেই সব SVG কাজ করবে
+   - High-quality custom SVGs for all 230 Story and Chat reaction emojis
+   - The database/server still stores standard emoji characters (e.g. "❤️")
+   - Mounting <ReactionDefs /> once in AppLayout.jsx enables all SVGs
    ========================================================================== */
 
 export function ReactionDefs() {

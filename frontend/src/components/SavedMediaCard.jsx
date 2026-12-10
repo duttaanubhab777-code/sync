@@ -15,8 +15,8 @@ const LABELS = [
     ["wallpaper", "Wallpapers"]
 ];
 
-// Profile-এ "Storage" কার্ড (শুধু Android অ্যাপে): ফোনে কত মিডিয়া সেভ আছে আর এক চাপে মুছে ফেলা।
-// "Details" খুললে টেকনিক্যাল তথ্য ও লগ দেখা যায় (সমস্যা হলে screenshot পাঠানোর জন্য)।
+// "Storage" card in Profile (Android app only): shows how much media is saved on-device with one-tap clear.
+// Expanding "Details" reveals technical info and logs (for sending screenshots when troubleshooting).
 export default function SavedMediaCard() {
     const [diag, setDiag] = useState(() => getMediaDiagnostics());
     const [open, setOpen] = useState(false);

@@ -1,6 +1,6 @@
 /* ==========================================================================
-   App updates: আপডেট পপআপ + Updates পেজ
-   নোটিস পপআপের (notifications.css) ডিজাইনই ব্যবহার করে
+   App updates: update popup + Updates page
+   Reuses the notice popup design (notifications.css)
    ========================================================================== */
 .sync-update-backdrop { z-index: 230; }
 
@@ -151,7 +151,7 @@
     cursor: pointer;
 }
 
-/* ---------- Updates পেজ ---------- */
+/* ---------- Updates page ---------- */
 .sync-updates-hero { align-items: center; text-align: center; gap: 6px; }
 .sync-updates-hero-logo { display: flex; justify-content: center; margin-bottom: 4px; }
 

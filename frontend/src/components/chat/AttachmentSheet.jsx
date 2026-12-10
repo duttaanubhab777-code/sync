@@ -48,7 +48,7 @@ const supportsWebContactPicker = () =>
     "contacts" in navigator &&
     typeof navigator.contacts?.select === "function";
 
-// Capacitor Android অ্যাপে @capacitor/geolocation থাকলে সেটাই ব্যবহার, নইলে browser navigator.geolocation
+// Use @capacitor/geolocation in the Capacitor Android app if available, else fall back to browser navigator.geolocation
 async function fetchCurrentCoords() {
     const cap = typeof window !== "undefined" ? window.Capacitor : null;
     const isNative = Boolean(cap?.isNativePlatform?.());
@@ -132,25 +132,25 @@ export default function AttachmentSheet({
     // mode: "menu" | "location" | "contact"
     const [mode, setMode] = useState("menu");
 
-    // লোকেশন প্রিভিউ স্টেট
+    // Location preview state
     const [locLoading, setLocLoading] = useState(false);
     const [locError, setLocError] = useState("");
     const [locCoords, setLocCoords] = useState(null);
     const [locAddress, setLocAddress] = useState("");
 
-    // ম্যানুয়াল কনট্যাক্ট ফর্ম স্টেট
+    // Manual contact form state
     const [contactName, setContactName] = useState("");
     const [contactPhone, setContactPhone] = useState("");
     const [contactError, setContactError] = useState("");
 
-    // লুকানো file input refs — এগুলো সবসময় DOM-এ মাউন্ট থাকে যাতে sheet বন্ধ হলেও Android/iOS-এ onChange ফায়ার করে
+    // Hidden file input refs — kept mounted in the DOM at all times so onChange still fires on Android/iOS even after the sheet closes
     const galleryInputRef = useRef(null);
     const cameraInputRef = useRef(null);
     const videoInputRef = useRef(null);
     const docInputRef = useRef(null);
     const audioInputRef = useRef(null);
 
-    // Android back button / browser popstate হ্যান্ডলিং
+    // Android back button / browser popstate handling
     const pushedHistoryRef = useRef(false);
     const closedViaPopRef = useRef(false);
 
@@ -220,7 +220,7 @@ export default function AttachmentSheet({
         }
     };
 
-    // Document বোতামের ফাইল compress ছাড়া, আসল অবস্থায় যাবে
+    // Files picked via the Document button are sent uncompressed in original quality
     const handleDocInputChange = e => {
         const files = e.target.files ? Array.from(e.target.files) : [];
         e.target.value = "";
@@ -290,12 +290,12 @@ export default function AttachmentSheet({
                     requestClose();
                     return;
                 }
-                // নির্বাচিত কনট্যাক্টে ফোন নম্বর না থাকলে ম্যানুয়াল ফর্মে যাওয়া
+                // Fall back to the manual form if the selected contact has no phone number
                 setContactError("Selected contact had no valid phone number. You can enter it manually.");
                 setMode("contact");
                 return;
             } catch {
-                // WebView বা ব্রাউজারে Contact Picker ব্যর্থ হলে ম্যানুয়াল ফর্মে fallback
+                // Fall back to the manual form if Contact Picker fails in WebView or browser
                 setMode("contact");
                 return;
             }
@@ -390,7 +390,7 @@ export default function AttachmentSheet({
 
     return (
         <>
-            {/* ফাইল ইনপুটগুলো সবসময় মাউন্ট থাকে, নইলে পিকার খোলার আগেই unmount হয়ে onChange হারিয়ে যায় */}
+            {/* Keep file inputs permanently mounted, otherwise unmounting before the picker opens drops onChange */}
             <input
                 ref={galleryInputRef}
                 type="file"

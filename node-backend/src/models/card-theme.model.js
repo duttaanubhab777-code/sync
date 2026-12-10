@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// সেন্ট্রাল Sync কার্ড থিম রেজিস্ট্রি ওভাররাইড/কাস্টম থিম (শুধু নিরাপদ টোকেন, কখনো HTML/CSS নয়)
+// Central Sync card theme registry overrides/custom themes (safe tokens only, never raw HTML/CSS)
 const cardThemeSchema = new mongoose.Schema(
     {
         id: {
@@ -16,7 +16,7 @@ const cardThemeSchema = new mongoose.Schema(
             default: 1,
             min: 1
         },
-        // delete করার আগে অবশ্যই deprecated করতে হবে
+        // Must be marked deprecated before deleting
         status: {
             type: String,
             enum: ["active", "deprecated", "deleted"],

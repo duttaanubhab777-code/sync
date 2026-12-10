@@ -69,7 +69,7 @@ export const listAdminAppLinks = asyncHandler(async (req, res) => {
     );
 });
 
-// POST /api/v1/admin/app-links/:id/approve (ডোমেইন ভেরিফিকেশন বাধ্যতামূলক, অডিট লগ সহ)
+// POST /api/v1/admin/app-links/:id/approve (domain verification mandatory, with audit log)
 export const approveAdminAppLink = asyncHandler(async (req, res) => {
     const id = assertObjectId(req.params.id, "app link id");
     const note = String(req.body?.note || "").trim().slice(0, 300);

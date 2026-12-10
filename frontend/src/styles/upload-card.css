@@ -1,6 +1,6 @@
 /* ==========================================================================
    Upload / Compress progress card (UploadProgressCard.jsx)
-   ছোট প্রিভিউ + ঘুরতে থাকা প্রগ্রেস রিং + মসৃণ বার; Chat ও Story দুই জায়গাতেই
+   Small preview + spinning progress ring + smooth bar; used in both Chat and Story
    ========================================================================== */
 .sync-upc {
     position: relative;
@@ -18,7 +18,7 @@
     animation: sync-upc-in 0.36s var(--ease) both;
     transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
-/* ওপর দিয়ে আলোর রেখা বয়ে যায় (কাজ চলছে বোঝাতে) */
+/* Shimmer light sweeps across the top (to indicate work in progress) */
 .sync-upc::before {
     content: "";
     position: absolute;
@@ -44,7 +44,7 @@
     100% { box-shadow: 0 0 0 14px rgba(0, 237, 100, 0); }
 }
 
-/* ---------- থাম্বনেইল + রিং ---------- */
+/* ---------- Thumbnail + ring ---------- */
 .sync-upc-thumb {
     position: relative;
     flex: none;
@@ -114,7 +114,7 @@
 @keyframes sync-upc-squeeze { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.74); } }
 @keyframes sync-upc-check { from { opacity: 0; transform: scale(0.3) rotate(-25deg); } to { opacity: 1; transform: none; } }
 
-/* compress-এর সময় থাম্বনেইলের ওপর দিয়ে স্ক্যান-রেখা নামে */
+/* Scan line sweeps down over the thumbnail during compression */
 .sync-upc-scan {
     position: absolute;
     left: 0;
@@ -129,7 +129,7 @@
     to { transform: translateY(58px); }
 }
 
-/* ---------- লেখা ও বার ---------- */
+/* ---------- Text and progress bar ---------- */
 .sync-upc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; position: relative; z-index: 1; }
 .sync-upc-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .sync-upc-title {
@@ -243,7 +243,7 @@
     .sync-upc::before { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
-/* ---- মেসেজ বাবলের ওপর background আপলোডের অবস্থা ---- */
+/* ---- Background upload status over message bubble ---- */
 .sync-bubble-upload {
     display: flex;
     align-items: center;
@@ -299,7 +299,7 @@
     color: #fff;
 }
 
-/* ---- স্টোরি ব্যাকগ্রাউন্ড আপলোড কিউ (StoriesPage) ---- */
+/* ---- Story background upload queue (StoriesPage) ---- */
 .sync-story-bg-queue {
     display: flex;
     flex-direction: column;

@@ -2,7 +2,7 @@ import React, { useRef } from "react";
 
 export const OTP_LENGTH = 6;
 
-// ৬ ঘরের OTP ইনপুট: টাইপ, পেস্ট (পুরো কোড), ব্যাকস্পেস ও তীর কী কাজ করে
+// 6-digit OTP input: supports typing, full-code paste, backspace, and arrow keys
 export default function OtpBoxes({ digits, onChange, disabled = false }) {
     const refs = useRef([]);
     const focusAt = i => refs.current[i]?.focus();

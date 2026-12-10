@@ -14,9 +14,9 @@ import { sendPushToUser } from "./push.service.js";
 import { idOf } from "../utils/helpers.js";
 
 /*
- * Sync-এর অফিশিয়াল অংশ:
- *  ১. "Sync" নামে একটা সিস্টেম অ্যাকাউন্ট (verified, লগইন করা যায় না) — নতুন ইউজারকে personal welcome মেসেজ পাঠায়
- *  ২. "Sync" নামে একটা অফিশিয়াল গ্রুপ — সব ইউজার নিজে থেকে সদস্য; admin ও superAdmin-রা group admin; কেউ মুছতে পারে না
+ * Official Sync components:
+ *  1. A system account named "Sync" (verified, cannot log in) — sends personal welcome messages to new users
+ *  2. An official group named "Sync" — all users are auto-enrolled; admins and superAdmins are group admins; cannot be deleted
  */
 
 export const SYNC_GROUP_KEY = "sync-official-group";
@@ -32,7 +32,7 @@ const CHUNK = 500;
 let syncUserId = null;
 let syncGroupId = null;
 
-// ---------- Sync সিস্টেম অ্যাকাউন্ট ----------
+// ---------- Sync System Account ----------
 
 export const getSyncUser = async () => {
     if (syncUserId) {
@@ -43,8 +43,8 @@ export const getSyncUser = async () => {
 
     let user = await User.findOne({ isOfficial: true });
     if (!user) {
-        // কেউ আগে "sync" username নিয়ে ফেললে পরের নামগুলো চেষ্টা করা হয়
-        // pre("save") হুক নিজেই পাসওয়ার্ড hash করে নেবে, আর login-এ isOfficial আলাদা করে আটকানো আছে
+        // If someone already took the "sync" username, try the fallback names
+        // The pre("save") hook hashes the password automatically, and login separately blocks isOfficial
         const randomPassword = randomBytes(32).toString("hex");
         for (const username of SYNC_USERNAME_CANDIDATES) {
             try {
@@ -61,7 +61,7 @@ export const getSyncUser = async () => {
                 break;
             } catch (err) {
                 if (err?.code !== 11000) throw err;
-                // আরেক instance একই সময়ে বানিয়ে ফেললে সেটাই নেওয়া
+                // If another instance created it concurrently, reuse that one
                 user = await User.findOne({ isOfficial: true });
                 if (user) break;
             }
@@ -69,7 +69,7 @@ export const getSyncUser = async () => {
         if (!user) throw new Error("Could not create the Sync official account");
     }
 
-    // এক-দুবার ডাটা বদলে গেলেও ঠিক করে দেওয়া
+    // Self-heal if fields were inadvertently modified
     if (user.avatar !== SYNC_LOGO || user.isBlocked || user.fullName !== SYNC_FULL_NAME) {
         await User.updateOne(
             { _id: user._id },
@@ -83,7 +83,7 @@ export const getSyncUser = async () => {
     return user;
 };
 
-// ---------- অফিশিয়াল গ্রুপ ----------
+// ---------- Official Group ----------
 
 export const getSyncGroup = async () => {
     if (syncGroupId) {
@@ -92,7 +92,7 @@ export const getSyncGroup = async () => {
         syncGroupId = null;
     }
     const sync = await getSyncUser();
-    // upsert-এ model-এর validate চলে না, তাই খালি সদস্য নিয়েও গ্রুপ বানানো যায়
+    // Model validation does not run on upsert, allowing group creation even with empty members
     const conv = await Conversation.findOneAndUpdate(
         { systemKey: SYNC_GROUP_KEY },
         {
@@ -131,7 +131,7 @@ const currentAdminIds = async () =>
         ).lean()
     ).map(u => String(u._id));
 
-// সার্ভার চালুর সময়: সব পুরনো ইউজারকে গ্রুপে তোলা, মুছে যাওয়া ইউজার সরানো, admin তালিকা মেলানো এবং বাকি থাকা ইউজারদের একবার ওয়েলকাম মেসেজ পাঠানো
+// On server startup: add all existing users to the group, remove deleted users, sync admin list, and send a one-time welcome message to remaining users
 export const ensureOfficialSync = async () => {
     const [sync, group] = await Promise.all([getSyncUser(), getSyncGroup()]);
     const users = await User.find(
@@ -141,7 +141,7 @@ export const ensureOfficialSync = async () => {
     const userIds = users.map(u => String(u._id));
     const userSet = new Set(userIds);
 
-    // যে অ্যাকাউন্ট আর নেই তাদের সরানো
+    // Remove accounts that no longer exist
     const stale = (group.members || []).map(idOf).filter(id => !userSet.has(id));
     if (stale.length > 0) {
         await Conversation.updateOne(
@@ -173,7 +173,7 @@ export const ensureOfficialSync = async () => {
         { timestamps: false }
     );
 
-    // আগে থেকে রেজিস্টার্ড যাদের এখনো ওয়েলকাম মেসেজ যায়নি, তাদের একবার করে পাঠানো (idempotent)
+    // Send a one-time welcome message to previously registered users who haven't received it yet (idempotent)
     const sentRows = await Message.find(
         { sender: sync._id, clientMsgId: { $regex: /^welcome:/ } },
         { clientMsgId: 1 }
@@ -201,7 +201,7 @@ export const ensureOfficialSync = async () => {
     );
 };
 
-// নতুন অ্যাকাউন্ট খুললেই গ্রুপের সদস্য (admin হলে group admin-ও)
+// Auto-add new accounts to the group (and as group admin if they have an admin role)
 export const addUserToSyncGroup = async (user, io) => {
     const group = await getSyncGroup();
     const update = { $addToSet: { members: user._id } };
@@ -226,7 +226,7 @@ export const removeUserFromSyncGroup = async userId => {
     );
 };
 
-// role বদলালে (admin বানানো/সরানো) গ্রুপের admin তালিকা নতুন করে মেলানো
+// Re-sync the group's admin list whenever a user's role changes (promoted/demoted)
 export const refreshSyncGroupAdmins = async (io, notifyUserIds = []) => {
     const group = await getSyncGroup();
     const admins = await currentAdminIds();
@@ -245,7 +245,7 @@ export const refreshSyncGroupAdmins = async (io, notifyUserIds = []) => {
     }
 };
 
-// ---------- welcome মেসেজ ----------
+// ---------- Welcome Message ----------
 
 const firstName = fullName =>
     String(fullName || "")
@@ -268,7 +268,7 @@ export const buildWelcomeText = fullName =>
         "— Team Sync"
     ].join("\n");
 
-// "Sync" থেকে নতুন ইউজারকে personal (direct) welcome মেসেজ। একবারই যায় (clientMsgId দিয়ে idempotent)
+// Personal (direct) welcome message from "Sync" to a new user. Sent only once (idempotent via clientMsgId)
 export const sendWelcomeMessage = async (user, io) => {
     const sync = await getSyncUser();
     const userId = String(user._id);
@@ -333,7 +333,7 @@ export const sendWelcomeMessage = async (user, io) => {
         });
     }
 
-    // ওয়েলকাম মেসেজের জন্যও Notification ও Push পাঠানো
+    // Also send Notification and Push for the welcome message
     const welcomePreview = `Hello ${firstName(user.fullName)} 👋 Welcome to Sync!`;
     const notifData = {
         conversationId: String(conv._id),
@@ -364,8 +364,8 @@ export const sendWelcomeMessage = async (user, io) => {
     }).catch(err => console.error("[Welcome Push]", err.message));
 };
 
-// অ্যাডমিন প্যানেল থেকে অফিশিয়াল Sync অ্যাকাউন্ট দিয়ে সব ইউজারকে পার্সোনাল ব্রডকাস্ট কার্ড পাঠানো
-// broadcastKey দিলে (যেমন commit SHA) একই key দিয়ে দুবার পাঠালেও প্রতি ইউজার একটাই কার্ড পায় (idempotent)
+// Send a personal broadcast card to all users from the official Sync account via the admin panel
+// When broadcastKey is provided (e.g., commit SHA), sending twice with the same key delivers only one card per user (idempotent)
 export const sendOfficialBroadcast = async (
     { title, body, tag = "Announcement", broadcastKey = "", userIds = null },
     io
@@ -378,7 +378,7 @@ export const sendOfficialBroadcast = async (
         ? `broadcast:${broadcastKey}`
         : `broadcast:${Date.now()}:${randomBytes(4).toString("hex")}`;
 
-    // userIds দিলে শুধু ওই ইউজারদের কাছে (targeted DM), না দিলে সবাইকে
+    // If userIds is provided, send only to those users (targeted DM); otherwise send to everyone
     const recipientQuery = { isOfficial: { $ne: true }, isBlocked: { $ne: true } };
     if (Array.isArray(userIds)) recipientQuery._id = { $in: userIds };
     const users = await User.find(recipientQuery, { _id: 1 }).lean();
@@ -499,8 +499,8 @@ ${cleanBody}`,
     return { deliveredCount: delivered, totalUsers: users.length };
 };
 
-// অফিশিয়াল "Sync" গ্রুপে একই ব্রডকাস্ট কার্ড পোস্ট করা (সদস্যরা গ্রুপে কার্ডটা দেখবে)।
-// DM-এ আগেই push যায়, তাই এখানে আলাদা push পাঠানো হয় না (একই খবরে দুবার নোটিফিকেশন এড়াতে)।
+// Post the same broadcast card to the official "Sync" group (members see the card in the group).
+// Push is already sent via DM, so skip separate push here (to avoid duplicate notifications for the same news).
 export const sendOfficialGroupPost = async (
     { title, body, tag = "Announcement", broadcastKey = "" },
     io
@@ -537,7 +537,7 @@ ${cleanBody}`,
             status: "sent"
         });
     } catch (err) {
-        // একই key-র পোস্ট আগেই হয়ে গেছে
+        // A post with the same key already exists
         if (err?.code === 11000) return { posted: false, reason: "duplicate" };
         throw err;
     }
@@ -570,7 +570,7 @@ ${cleanBody}`,
     return { posted: true, memberCount: memberIds.length };
 };
 
-// নতুন অ্যাকাউন্ট হলে যা যা করতে হয়: গ্রুপে যোগ + welcome মেসেজ (একটা ব্যর্থ হলে আরেকটা আটকায় না, signup-ও আটকায় না)
+// Onboarding tasks for a new account: join group + welcome message (failure in one doesn't block the other or signup)
 export const onboardNewUser = async (user, io) => {
     const results = await Promise.allSettled([
         addUserToSyncGroup(user, io),

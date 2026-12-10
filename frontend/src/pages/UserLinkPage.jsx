@@ -4,8 +4,8 @@ import { useDispatch } from "react-redux";
 import { Loader2, UserX } from "lucide-react";
 import { openChatByUsername } from "../services/qrChat.js";
 
-// /u/<username> : QR বা শেয়ার করা লিংক খুললে সরাসরি ওই ইউজারের চ্যাটে নিয়ে যায়
-// (Google Lens / ক্যামেরা অ্যাপ / ব্রাউজার, যেখান থেকেই খোলা হোক)
+// /u/<username> : opening a QR code or shared link navigates directly to that user's chat
+// (whether opened from Google Lens, camera app, or browser)
 export default function UserLinkPage() {
     const { username } = useParams();
     const dispatch = useDispatch();

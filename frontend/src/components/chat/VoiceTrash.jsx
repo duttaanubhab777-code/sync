@@ -1,6 +1,6 @@
 import React from "react";
 
-// অ্যানিমেটেড ট্র্যাশ আইকন: ঢাকনা (lid) আলাদা গ্রুপ, তাই খোলা/ঝাঁকুনি CSS দিয়ে হয়
+// Animated trash icon: lid is a separate group so open/shake animations can be driven by CSS
 export default function VoiceTrash({ size = 20, open = false, shake = false }) {
     return (
         <svg

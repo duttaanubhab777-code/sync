@@ -1,7 +1,7 @@
-// Contact form পাঠানোর লজিক (Email Sender API)।
-// - মেসেজ আগে ডিভাইসের outbox-এ রাখা হয়, তাই সার্ভার ঘুমিয়ে থাকলে/নেট না থাকলেও হারায় না
-// - ব্যর্থ হলে ধাপে ধাপে retry; ট্যাব বন্ধ হলে পরের বার পেজ খুললেই আবার পাঠায়
-// - একই submissionId দুবার গেলে সার্ভার duplicate ফেলে দেয়, তাই retry নিরাপদ
+// Contact form submission logic (Email Sender API).
+// - Messages are saved to the device outbox first, so nothing is lost if the server is asleep or offline
+// - Retries with backoff on failure; if the tab is closed, retries the next time the page opens
+// - Sending the same submissionId twice is deduplicated by the server, making retries safe
 import {
     EMAIL_SENDER_KEY,
     EMAIL_SENDER_PING_URL,
@@ -34,7 +34,7 @@ const saveOutbox = list => {
     try {
         localStorage.setItem(OUTBOX, JSON.stringify(list));
     } catch {
-        /* storage বন্ধ থাকলেও পাঠানো চলবে */
+        /* still allow sending even if storage is disabled */
     }
 };
 
@@ -50,7 +50,7 @@ const post = async item => {
             keepalive: body.toString().length < 60000
         });
         if (res.ok) return { ok: true };
-        // 400-403: ফর্ম/key ভুল, আবার চেষ্টা করে লাভ নেই
+        // 400-403: invalid form/key, no point retrying
         return {
             ok: false,
             final: res.status >= 400 && res.status <= 403,
@@ -69,13 +69,13 @@ const deliver = async (item, attempt = 0) => {
         dropFromOutbox(item.id);
         return r;
     }
-    // retry শেষ হলে outbox-এই থাকে, পরের ভিজিটে আবার যাবে
+    // Once retries are exhausted, keep it in the outbox to try again on the next visit
     if (attempt >= RETRY_MS.length) return r;
     await sleep(RETRY_MS[attempt]);
     return deliver(item, attempt + 1);
 };
 
-// সার্ভার ঘুমিয়ে থাকলে ফর্ম খোলার সাথে সাথেই জাগানো
+// Wake up the server as soon as the form opens if it is asleep
 let warmed = false;
 export const warmEmailSender = () => {
     if (warmed) return;
@@ -89,7 +89,7 @@ export const warmEmailSender = () => {
     }
 };
 
-// আগে যে মেসেজ যায়নি (ট্যাব বন্ধ/অফলাইন) সেগুলো আবার পাঠানো
+// Retry previously unsent messages (from tab close / offline)
 let flushed = false;
 export const flushContactOutbox = () => {
     if (flushed) return;
@@ -100,8 +100,8 @@ export const flushContactOutbox = () => {
     });
 };
 
-// ফর্ম পাঠানো। সার্ভার ২.৫ সেকেন্ডে সাড়া না দিলে ইউজারকে বসিয়ে না রেখে "sent" দেখানো হয়
-// আর আসল পাঠানো পেছনে retry সহ চলতে থাকে।
+// Submit form. If the server does not respond within 2.5 seconds, show "sent" instead of making the user wait
+// while the actual submission continues in the background with retries.
 export const sendContactMessage = ({ name, email, subject, message, botcheck }) => {
     const id = uid();
     const body = new URLSearchParams({

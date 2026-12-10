@@ -1,4 +1,4 @@
-// userId (String) -> এখন কয়টা socket/ট্যাব কানেক্টেড আছে তার সংখ্যা
+// userId (String) -> count of currently connected sockets/tabs
 const onlineCounts = new Map();
 
 export const addUserConnection = userId => {
@@ -7,7 +7,7 @@ export const addUserConnection = userId => {
     const nextCount = current + 1;
     onlineCounts.set(key, nextCount);
 
-    // আগে 0 ছিল, এখন 1 হলো মানে ইউজার এইমাত্র অনলাইনে এল
+    // Transitioned from 0 to 1, meaning the user just came online
     return { isFirstConnection: current === 0, count: nextCount };
 };
 
@@ -17,7 +17,7 @@ export const removeUserConnection = userId => {
 
     if (current <= 1) {
         onlineCounts.delete(key);
-        // সব ডিভাইস/ট্যাব বন্ধ, ইউজার এখন পুরোপুরি অফলাইন
+        // All devices/tabs closed; user is now completely offline
         return { isCompletelyOffline: true, count: 0 };
     }
     const nextCount = current - 1;

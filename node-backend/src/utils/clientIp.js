@@ -1,9 +1,9 @@
 import net from "node:net";
 
-// Render (এবং Cloudflare) এর পেছনে একাধিক proxy থাকে, তাই req.ip প্রায়ই ভেতরের কোনো
-// private hop (10.x.x.x) হয়ে যায়। এখানে আসল ক্লায়েন্টের public IP খুঁজে বের করা হয়।
+// Render (and Cloudflare) sit behind multiple proxies, so req.ip is often an internal
+// private hop (10.x.x.x). Extracts the real public client IP here.
 
-// "::ffff:1.2.3.4" -> "1.2.3.4", port/ফাঁকা জায়গা বাদ
+// "::ffff:1.2.3.4" -> "1.2.3.4", strip port/whitespace
 export const normalizeIp = raw => {
     let ip = String(raw ?? "").trim();
     if (!ip) return "";
@@ -16,7 +16,7 @@ export const normalizeIp = raw => {
     return net.isIP(ip) ? ip : "";
 };
 
-// private / loopback / link-local / CGNAT হলে true (এগুলো কারও আসল public IP নয়)
+// Returns true for private / loopback / link-local / CGNAT addresses (not real public IPs)
 export const isPrivateIp = ip => {
     if (net.isIPv4(ip)) {
         const [a, b] = ip.split(".").map(Number);
@@ -48,11 +48,11 @@ const header = (req, name) => {
     return Array.isArray(v) ? v[0] : v;
 };
 
-// ক্লায়েন্টের আসল IP:
-//  ১) Cloudflare / Render-এর বসানো হেডার (cf-connecting-ip, true-client-ip)
-//  ২) x-real-ip
-//  ৩) x-forwarded-for এর প্রথম public IP
-//  ৪) না পেলে req.ip (লোকাল ডেভেলপমেন্টে এটাই আসে)
+// Real client IP resolution order:
+//  1) Cloudflare / Render headers (cf-connecting-ip, true-client-ip)
+//  2) x-real-ip
+//  3) First public IP in x-forwarded-for
+//  4) Fallback to req.ip (used in local development)
 export const getClientIp = req => {
     for (const name of ["cf-connecting-ip", "true-client-ip", "x-real-ip"]) {
         const ip = normalizeIp(header(req, name));

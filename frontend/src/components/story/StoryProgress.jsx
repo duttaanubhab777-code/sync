@@ -5,15 +5,15 @@ import React, {
     useRef
 } from "react";
 
-// স্টোরির উপরের প্রগ্রেস বার।
-// প্রতি ফ্রেমে React re-render না করে, সরাসরি DOM-এ scaleX বসানো হয় → একদম মসৃণ (60fps)।
+// Progress bar at the top of a story.
+// Updates scaleX directly on the DOM instead of re-rendering React every frame → smooth 60fps.
 const StoryProgress = forwardRef(function StoryProgress(
     { count, index },
     ref
 ) {
     const fills = useRef([]);
 
-    // স্টোরি বদলালে আগের সব inline প্রগ্রেস মুছে ফেলা (done/active ক্লাসই বাকিটা সামলায়)
+    // Clear all previous inline progress when switching stories (done/active classes handle the rest)
     useLayoutEffect(() => {
         fills.current.forEach(el => {
             if (el) el.style.transform = "";

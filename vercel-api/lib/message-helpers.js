@@ -15,8 +15,8 @@ export const parseBoolFlag = (val, defaultValue = false) => {
     return defaultValue;
 };
 
-// First-party কলার শুধু সার্ভার কনফিগ (SYNC_FIRST_PARTY_KEY_PREFIXES) বা DB-র isFirstParty ফ্ল্যাগ থেকে নির্ধারিত হয়।
-// কখনোই রিকোয়েস্ট বডি থেকে এটি সেট করা যায় না।
+// First-party caller is determined strictly from server config (SYNC_FIRST_PARTY_KEY_PREFIXES) or DB isFirstParty flag.
+// Can never be set from the request body.
 export const isFirstPartySender = (sender, env = process.env) => {
     if (!sender) return false;
     if (sender.isFirstParty === true) return true;
@@ -29,7 +29,7 @@ export const isFirstPartySender = (sender, env = process.env) => {
     return allowed.includes(prefix);
 };
 
-// নিরাপদ HTTPS লোগো URL যাচাই (javascript:, data:, http: সব বাতিল)
+// Safe HTTPS logo URL validation (rejects javascript:, data:, http:)
 export const sanitizeBrandLogoUrl = rawUrl => {
     const s = String(rawUrl || "").trim();
     if (!s || s.length > 300) return "";
@@ -43,8 +43,8 @@ export const sanitizeBrandLogoUrl = rawUrl => {
     }
 };
 
-// Per-message brand শুধু first-party কলারের জন্য ও feature flag চালু থাকলেই কার্যকর হবে।
-// অন্য যেকোনো কলারের জন্য brand সম্পূর্ণ বাদ (strip) করা হয়।
+// Per-message brand applies only to first-party callers when the feature flag is enabled.
+// For all other callers, brand is completely stripped.
 export const resolveMessageBrand = (sender, rawBrand, env = process.env) => {
     if (!parseBoolFlag(env.SYNC_ENABLE_PER_MESSAGE_BRAND, false)) return null;
     if (!isFirstPartySender(sender, env)) return null;
@@ -53,8 +53,8 @@ export const resolveMessageBrand = (sender, rawBrand, env = process.env) => {
     const name = cleanPlainText(rawBrand.name || "", 40);
     if (!name) return null;
 
-    // নিরাপত্তার নিয়ম (Section 3.2 & 4): অনুমোদনের আগে লোগো ডিফল্টভাবে বন্ধ থাকবে,
-    // আলাদা করে SYNC_ENABLE_BRAND_LOGO=true না করা পর্যন্ত।
+    // Security rule (Section 3.2 & 4): logos are disabled by default before approval,
+    // unless SYNC_ENABLE_BRAND_LOGO=true is explicitly set.
     const allowLogo = parseBoolFlag(env.SYNC_ENABLE_BRAND_LOGO, false);
     const logoUrl = allowLogo ? sanitizeBrandLogoUrl(rawBrand.logoUrl) : "";
 
@@ -202,7 +202,7 @@ export const validateMessageBody = raw => {
     };
 };
 
-// Pure content builder (unit-testable, DB lookup বাইরে থেকে customTpl হিসেবে আসে)
+// Pure content builder (unit-testable; DB lookup is passed in externally as customTpl)
 export const buildCardMessage = ({
     sender,
     body,
@@ -249,7 +249,7 @@ export const buildCardMessage = ({
     const effectiveAvatar = brand?.logoUrl || sender.identityUser?.avatar || "";
     const deliveredBy = brand ? brand.deliveredBy : "";
 
-    // Phase 3: সেন্ট্রাল কার্ড থিম রেজিস্ট্রি + মেসেজ-লেভেল ভার্সন পিন (অজানা থিম ⇒ default fallback, কখনো 400 নয়)
+    // Phase 3: Central card theme registry + message-level version pin (unknown theme ⇒ default fallback, never 400)
     let pinnedTheme = null;
     if (parseBoolFlag(env.SYNC_PHASE3_THEMES_ENABLED, false) && body.themeId) {
         const resolved = resolveCardTheme({

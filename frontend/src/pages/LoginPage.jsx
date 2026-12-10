@@ -22,7 +22,7 @@ export default function LoginPage() {
         dispatch(clearAuthError());
     }, [dispatch]);
 
-    // একই লগইন থেকে ইউজার নাকি Admin/Super Admin তা চিনে সেই অনুযায়ী ইন্টারফেসে পাঠানো
+    // Detect whether the user is a regular user or Admin/Super Admin from the same login and route to the matching interface
     useEffect(() => {
         if (isAuthenticated && user) {
             navigate(isPlatformAdmin(user) ? "/admin" : "/chats", {

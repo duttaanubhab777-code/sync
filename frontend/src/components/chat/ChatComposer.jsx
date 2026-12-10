@@ -23,11 +23,11 @@ import {
 
 const VOICE_BAR_COUNT = 40;
 const MIN_VOICE_MS = 800;
-// mic চেপে ধরা (hold-to-record): কত ms ধরলে hold ধরা হবে, আর কতটা swipe করলে কী হবে
+// Mic hold-to-record: hold threshold in ms and swipe distances for actions
 const HOLD_DELAY_MS = 260;
-const HOLD_DELETE_PX = 96; // বামে এতটা টানলে ছাড়লে delete
-const HOLD_PAUSE_UP_PX = 56; // উপরে এতটা টানলেই pause (mic ডান কিনারায় থাকে, তাই ডানে নয়, উপরে)
-const HOLD_SLOP_PX = 14; // hold শুরুর আগে এর বেশি নড়লে hold বাতিল
+const HOLD_DELETE_PX = 96; // Dragging this far left deletes on release
+const HOLD_PAUSE_UP_PX = 56; // Dragging this far up pauses (mic sits on the right edge, so swipe up instead of right)
+const HOLD_SLOP_PX = 14; // Moving further than this before hold engages cancels the hold
 
 function formatRecTime(totalSeconds) {
     const m = Math.floor(totalSeconds / 60);
@@ -35,9 +35,9 @@ function formatRecTime(totalSeconds) {
     return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
-// কম্পোজার বার (টেক্সট ইনপুট + ভয়েস রেকর্ডিং UI)। রেকর্ডিংয়ের সব state (recPhase, holdMode, holdArm,
-// recordingSeconds...) এখানেই থাকে, তাই এগুলো বদলালে শুধু এই ছোট কম্পোনেন্ট re-render হয় —
-// ChatPage-এর মেসেজ লিস্ট/সাইডবার নয়।
+// Composer bar (text input + voice recording UI). All recording state (recPhase, holdMode, holdArm,
+// recordingSeconds...) lives here so updates only re-render this small component —
+// not ChatPage's message list or sidebar.
 export default function ChatComposer({
     canSendInActive,
     activeConversationId,
@@ -60,13 +60,13 @@ export default function ChatComposer({
     onSendContact
 }) {
     const dispatch = useDispatch();
-    const uploadingMedia = false; // আপলোড এখন composer আটকায় না: ইউজার লিখতে/পাঠাতে থাকতে পারে
+    const uploadingMedia = false; // Uploads no longer block the composer: users can keep typing and sending
 
     // recPhase: "idle" | "recording" | "paused" | "discarding"
     const [recPhase, setRecPhase] = useState("idle");
     const [recordingSeconds, setRecordingSeconds] = useState(0);
     const isRecording = recPhase !== "idle";
-    // hold-to-record: আঙুল mic-এ থাকা অবস্থায় true; holdArm = বাম swipe-এ delete প্রস্তুত কিনা
+    // hold-to-record: true while finger is held on mic; holdArm = whether left-swipe delete is armed
     const [holdMode, setHoldMode] = useState(false);
     const [holdArm, setHoldArm] = useState(null);
     const [pausedFromHold, setPausedFromHold] = useState(false);
@@ -99,7 +99,7 @@ export default function ChatComposer({
     const recDiscardTimerRef = useRef(null);
     const recContextRef = useRef({ conversationId: null, replyingTo: null });
 
-    // লেখা বাড়লে ইনপুট বক্স নিজে থেকে উঁচু হয় (সর্বোচ্চ ~5 লাইন), তারপর ভেতরে স্ক্রল
+    // Input box auto-expands as text grows (up to ~5 lines), then scrolls internally
     useEffect(() => {
         const el = composerInputRef.current;
         if (!el) return;
@@ -107,8 +107,8 @@ export default function ChatComposer({
         el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
     }, [draftText, isRecording, activeConversationId]);
 
-    // ভয়েস রেকর্ড চলার সময় অন্যপাশে "recording audio..." দেখাতে হার্টবিট পাঠানো হয়
-    // (receiver ৪.৫ সেকেন্ড পর নিজে থেকে মুছে ফেলে, তাই ২.৫ সেকেন্ড পরপর নতুন করে পাঠাই)
+    // Send heartbeat while recording voice so the other side sees "recording audio..."
+    // (the receiver clears it automatically after 4.5 seconds, so re-send every 2.5 seconds)
     useEffect(() => {
         if (recPhase !== "recording" || !activeConversationId) return undefined;
         const convId = activeConversationId;
@@ -147,7 +147,7 @@ export default function ChatComposer({
         recStreamRef.current?.getTracks().forEach(track => track.stop());
         recStreamRef.current = null;
         recAnalyserRef.current = null;
-        // শেয়ার্ড AudioContext বন্ধ করা যাবে না (এটা দিয়েই সাউন্ড বাজে) — শুধু মাইকের source খুলে দেওয়া হয়
+        // Do not close the shared AudioContext (it is used for sound playback) — only disconnect the mic source
         const source = recAudioCtxRef.current;
         recAudioCtxRef.current = null;
         try { source?.disconnect(); } catch { /* already disconnected */ }
@@ -157,8 +157,8 @@ export default function ChatComposer({
         recLevelsRef.current = new Array(VOICE_BAR_COUNT).fill(0.08);
         paintWaveform();
         try {
-            // আলাদা AudioContext না বানিয়ে সাউন্ডের শেয়ার্ড context-ই ব্যবহার হয়:
-            // দুটো context একসাথে চললে মোবাইলে রেকর্ডিংয়ের সময় সাউন্ড কেটে যায়/বাজে না
+            // Reuse the shared sound AudioContext instead of creating a separate one:
+            // running two contexts simultaneously on mobile causes audio to cut out or fail to play during recording
             const ctx = getSharedAudioContext();
             if (ctx) {
                 const analyser = ctx.createAnalyser();
@@ -202,7 +202,7 @@ export default function ChatComposer({
         recRafRef.current = requestAnimationFrame(loop);
     };
 
-    // ভয়েস মেসেজও background queue দিয়ে যায় (নেট গেলে নিজে অপেক্ষা করে আবার পাঠায়)
+    // Voice messages also go through the background queue (automatically waits and retries if the network drops)
     const uploadAndSendVoice = (audioFile, conversationId, replyTarget, duration = 0) => {
         enqueueMediaMessage({
             file: audioFile,
@@ -231,11 +231,11 @@ export default function ChatComposer({
             return false;
         }
 
-        // টাচ + ক্লিক একসাথে এলেও দুটো রেকর্ডার যেন না চলে
+        // Prevent two recorders from starting if touch and click fire together
         if (recStartingRef.current) return false;
         recStartingRef.current = true;
-        // রেকর্ডার চালুর আগেই বাজে, যাতে শব্দটা রেকর্ডিংয়ে না ঢোকে
-        // mic বাটনে আঙুল পড়ার মুহূর্তেই সাউন্ড বেজে গেছে (handleMicPointerDown) — না হলে (অন্য বাটন) এখানে বাজে
+        // Play before starting the recorder so the chime is not captured in the recording
+        // Sound already played on finger-down on the mic button (handleMicPointerDown) — otherwise (another button) play it here
         if (!opts?.soundPlayed) playSound("recStart");
 
         setComposerError("");
@@ -355,13 +355,13 @@ export default function ChatComposer({
         const recorder = mediaRecorderRef.current;
         if (!recorder) return;
         if (recorder.state === "recording") {
-            // সাউন্ড সবার আগে: recorder.pause() ও state আপডেটের ভারী কাজ সাউন্ডকে দেরি করাবে না
+            // Sound first: heavy work from recorder.pause() and state updates should not delay the sound
             playSound("recPause");
             recElapsedRef.current += Date.now() - recLastTickRef.current;
             recorder.pause();
             setRecPhase("paused");
         } else if (recorder.state === "paused") {
-            // সাউন্ড আগে বাজে, তারপর একটু পরে resume — তাই শব্দ রেকর্ডিংয়ে ঢোকে না
+            // Play sound first, then resume shortly after so the sound is not captured in the recording
             playSound("recPlay");
             setTimeout(() => {
                 if (recorder.state !== "paused") return;
@@ -375,7 +375,7 @@ export default function ChatComposer({
 
     // Delete: throw the recording away with a short exit animation.
     const discardVoiceRecording = (silent = false) => {
-        // সাউন্ড সবার আগে: recorder.stop() আর মাইক ছাড়তে ফোনে সময় লাগে, তার আগেই শব্দ বাজবে
+        // Sound first: recorder.stop() and releasing the mic take time on phones, so play the sound beforehand
         if (!silent) playSound("recDelete");
         const recorder = mediaRecorderRef.current;
         recDiscardRef.current = true;
@@ -413,8 +413,8 @@ export default function ChatComposer({
         recorder.stop();
     };
 
-    // ---- Hold-to-record: mic চেপে ধরলে রেকর্ড · ছাড়লে send · বামে swipe = delete · উপরে swipe = pause ----
-    // (ছোট টাচ/ক্লিক আগের মতই locked রেকর্ডিং চালু করে: delete · pause/play · send বাটনসহ)
+    // ---- Hold-to-record: hold mic to record · release to send · swipe left = delete · swipe up = pause ----
+    // (a short tap/click starts locked recording as before: with delete · pause/play · send buttons)
     voiceActionsRef.current = {
         start: startVoiceRecording,
         send: sendVoiceRecording,
@@ -426,11 +426,11 @@ export default function ChatComposer({
         try {
             navigator.vibrate?.(ms);
         } catch {
-            /* সব ডিভাইসে নেই */
+            /* not supported on all devices */
         }
     };
 
-    // swipe-এর দূরত্ব CSS variable-এ বসে (re-render ছাড়া, তাই লাগে না)
+    // Store swipe distance in a CSS variable (no re-render, so no lag)
     const setHoldVisual = (dx, dy = 0) => {
         const bar = composerBarRef.current;
         if (!bar) return;
@@ -464,7 +464,7 @@ export default function ChatComposer({
             return;
         }
         if (h.released || !h.active) {
-            // মাইক চালু হওয়ার আগেই (যেমন পারমিশন প্রম্পটে) আঙুল উঠে গেছে → locked রেকর্ডিং হয়ে চলবে
+            // Finger lifted before the mic started (e.g., on permission prompt) → continue as a locked recording
             h.done = true;
             setHoldMode(false);
         }
@@ -490,7 +490,7 @@ export default function ChatComposer({
         } catch {
             /* ignore */
         }
-        // সাউন্ড আঙুল পড়ার মুহূর্তেই — hold-টাইমার ও ভারী re-render-এর অপেক্ষা না করে (ফোনে সেটা ~০.৫–১ সেকেন্ড লাগছিল)
+        // Play sound immediately on finger-down — without waiting for the hold timer and heavy re-render (which took ~0.5–1s on phones)
         playSound("recStart");
         h.timer = setTimeout(beginHoldRecording, HOLD_DELAY_MS);
     };
@@ -501,7 +501,7 @@ export default function ChatComposer({
         const dx = e.clientX - h.startX;
 
         if (!h.started) {
-            // hold শুরুর আগেই বেশি নড়লে এটা hold নয়, বাতিল
+            // If moved too far before hold triggers, this is not a hold — cancel
             if (
                 Math.abs(dx) > HOLD_SLOP_PX ||
                 Math.abs(e.clientY - h.startY) > HOLD_SLOP_PX
@@ -518,7 +518,7 @@ export default function ChatComposer({
         h.dx = dx;
         setHoldVisual(dx, dy);
 
-        // উপরে swipe → সাথে সাথে pause, তারপর locked প্যানেল (delete · play · send)
+        // Swipe up → pause immediately, then switch to the locked panel (delete · play · send)
         if (dy <= -HOLD_PAUSE_UP_PX && Math.abs(dy) > Math.abs(dx) * 0.8) {
             if (mediaRecorderRef.current?.state === "recording") {
                 h.done = true;
@@ -532,7 +532,7 @@ export default function ChatComposer({
             return;
         }
 
-        // বামে যথেষ্ট টানলে delete "প্রস্তুত" (ছাড়লে মুছে যাবে), ফিরিয়ে আনলে বাতিল
+        // Dragging far enough left arms delete (releasing deletes it); sliding back cancels
         const arm = dx <= -HOLD_DELETE_PX ? "delete" : null;
         setHoldArm(prev => {
             if (prev !== arm && arm) buzz(10);
@@ -553,14 +553,14 @@ export default function ChatComposer({
             /* ignore */
         }
 
-        // hold হওয়ার আগেই ছেড়ে দিয়েছে = সাধারণ টাচ → locked রেকর্ডিং
+        // Released before hold triggered = normal tap → locked recording
         if (!h.started) {
             voiceActionsRef.current.start({ soundPlayed: true });
             return;
         }
         if (h.done) return;
         const rec = mediaRecorderRef.current;
-        // মাইক এখনও চালু হচ্ছে: beginHoldRecording নিজে locked রেকর্ডিংয়ে পাল্টে দেবে
+        // Mic is still starting: beginHoldRecording will switch to locked recording automatically
         if (!rec || rec.state === "inactive") return;
 
         h.done = true;
@@ -571,7 +571,7 @@ export default function ChatComposer({
         }
     };
 
-    // ব্রাউজার/সিস্টেম টাচ কেড়ে নিলে রেকর্ডিং হারাবে না, locked রেকর্ডিং হয়ে চলবে
+    // If the browser/system steals the touch, do not lose the recording — continue as a locked recording
     const handleMicPointerCancel = e => {
         const h = holdRef.current;
         if (!h.active || e.pointerId !== h.pointerId) return;
@@ -587,7 +587,7 @@ export default function ChatComposer({
         }
     };
 
-    // রেকর্ডিং শেষ (send/delete) হলে hold-সংক্রান্ত সব কিছু পরিষ্কার
+    // Clean up all hold-related state once recording finishes (send/delete)
     useEffect(() => {
         if (recPhase !== "idle") return;
         setHoldMode(false);
@@ -626,7 +626,7 @@ export default function ChatComposer({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeConversationId]);
 
-    // ChatPage-এর "Try Again" বোতাম এটা দিয়ে রেকর্ডিং চালু করে
+    // ChatPage's "Try Again" button uses this to start recording
     voiceApiRef.current = { start: startVoiceRecording };
 
     return (
@@ -822,7 +822,7 @@ export default function ChatComposer({
                                 )
                             }
                             onKeyDown={e => {
-                                // কম্পিউটারে Enter = পাঠানো, Shift+Enter = নতুন লাইন। ফোনে Enter নতুন লাইন, পাঠাতে বাটন।
+                                // On desktop, Enter = send and Shift+Enter = newline. On mobile, Enter = newline and the button sends.
                                 if (
                                     e.key === "Enter" &&
                                     !e.shiftKey &&
@@ -865,7 +865,7 @@ export default function ChatComposer({
                                 onPointerCancel={handleMicPointerCancel}
                                 onContextMenu={e => e.preventDefault()}
                                 onClick={e => {
-                                    // কিবোর্ড (Enter/Space) থেকে এলে detail === 0; টাচ/মাউস pointer হ্যান্ডলারে সামলানো
+                                    // detail === 0 when triggered from keyboard (Enter/Space); touch/mouse is handled by pointer handlers
                                     if (e.detail === 0) startVoiceRecording();
                                 }}
                                 disabled={uploadingMedia}

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Video trim editor (WhatsApp-style) — স্টোরি শেয়ারের আগে ভিডিও ছাঁটা
+   Video trim editor (WhatsApp-style) — trim video before sharing a story
    ========================================================================== */
 .sync-trim {
     position: fixed;
@@ -43,7 +43,7 @@
     pointer-events: none;
 }
 
-/* ---- হেডার ---- */
+/* ---- Header ---- */
 .sync-trim-head {
     position: relative;
     z-index: 2;
@@ -99,7 +99,7 @@
 
 .sync-trim-title svg { color: var(--mongo); }
 
-/* ---- প্রিভিউ ---- */
+/* ---- Preview ---- */
 .sync-trim-stage {
     position: relative;
     z-index: 1;
@@ -171,7 +171,7 @@
 
 @keyframes sync-trim-spin { to { transform: rotate(360deg); } }
 
-/* ---- নিচের প্যানেল ---- */
+/* ---- Bottom panel ---- */
 .sync-trim-panel {
     position: relative;
     z-index: 2;
@@ -241,9 +241,9 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* ---- টাইমলাইন ---- */
+/* ---- Timeline ---- */
 .sync-trim-track {
-    padding: 30px 18px 6px; /* উপরে বাবলের জায়গা, দুই পাশে হ্যান্ডেলের জায়গা */
+    padding: 30px 18px 6px; /* Space for bubble on top, space for handles on both sides */
 }
 
 .sync-trim-strip {
@@ -352,7 +352,7 @@
 .sync-trim-handle.start { left: -18px; border-radius: 12px 0 0 12px; }
 .sync-trim-handle.end { right: -18px; border-radius: 0 12px 12px 0; }
 
-/* হাতের আঙুলের জন্য বড় টাচ এলাকা (দৃশ্যমান নয়) */
+/* Large invisible touch target area for fingers */
 .sync-trim-handle::before {
     content: "";
     position: absolute;
@@ -362,7 +362,7 @@
     right: -8px;
 }
 
-/* গ্রিপ দাগ */
+/* Grip lines */
 .sync-trim-handle::after {
     content: "";
     position: absolute;
@@ -383,7 +383,7 @@
 .sync-trim-handle.active.start { transform: translateX(-2px) scaleY(1.06); }
 .sync-trim-handle.active.end { transform: translateX(2px) scaleY(1.06); }
 
-/* সর্বোচ্চ সীমায় ঠেকলে */
+/* When hitting the maximum limit */
 .sync-trim-frame.is-limit::before,
 .sync-trim-frame.is-limit::after { background: #ffb547; }
 
@@ -453,7 +453,7 @@
 
 .sync-trim-hint.show { opacity: 1; }
 
-/* ---- বোতাম ---- */
+/* ---- Buttons ---- */
 .sync-trim-actions {
     display: flex;
     align-items: center;
@@ -497,7 +497,7 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* ---- Create Story মডালের ভেতরের trim চিপ ---- */
+/* ---- Trim chip inside the Create Story modal ---- */
 .sync-story-trim-chip {
     width: 100%;
     margin-top: 10px;

@@ -15,16 +15,16 @@ import {
 
 /* ==========================================================================
    Sync — custom media players (v2)
-   - একসাথে শুধু একটাই মিডিয়া চলে (নতুন চালালে আগেরটা থেমে যায়)
-   - ভয়েস মেসেজে "Can't play. Tap to retry" বাগ ফিক্স:
-       * ফাঁকা src="" এড়ানো, src বদলালে error রিসেট
-       * webm/ogg না চললে স্বয়ংক্রিয় Cloudinary MP3 ফরম্যাট ফলব্যাক
-       * Infinity duration হ্যান্ডলিং নিরাপদ করা
-   - উন্নত ভিডিও প্লেয়ার: বাফার প্রগ্রেস, ডাবল-ট্যাপ ±১০s সিক, স্পিড কন্ট্রোল,
-     সময় ব্যাজ ও স্মুথ স্ক্রাব প্রিভিউ
+   - Only one media item plays at a time (starting a new one pauses the previous)
+   - Fixes "Can't play. Tap to retry" bug on voice messages:
+       * Avoid empty src="", reset error when src changes
+       * Automatic Cloudinary MP3 format fallback if webm/ogg fails to play
+       * Safe handling of Infinity duration
+   - Enhanced video player: buffer progress, double-tap ±10s seek, speed control,
+     time badge, and smooth scrub preview
    ========================================================================== */
 
-// ---------- একসাথে একটাই প্লেব্যাক ----------
+// ---------- Single active playback ----------
 let activeMedia = null;
 
 const claimPlayback = el => {
@@ -55,7 +55,7 @@ const formatClock = seconds => {
     return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 };
 
-// webm/ogg ভয়েস কোনো ব্রাউজার/WebView/iOS-এ না চললে Cloudinary থেকে স্বয়ংক্রিয় MP3 ট্রান্সকোড URL
+// Automatic Cloudinary MP3 transcode URL if webm/ogg voice fails on a browser/WebView/iOS
 function toCloudinaryMp3Fallback(url) {
     if (!url || typeof url !== "string") return "";
     if (!url.includes("res.cloudinary.com") || !url.includes("/upload/")) return "";
@@ -66,7 +66,7 @@ function toCloudinaryMp3Fallback(url) {
     return `${head}/upload/f_mp3/${tail}`;
 }
 
-// URL থেকে একই রকম (deterministic) waveform বানায়, যাতে প্রতিবার একই দেখায়
+// Generates a deterministic waveform from the URL so it always looks consistent
 function makeBars(seed, count = 36) {
     let h = 2166136261;
     const str = String(seed || "sync");
@@ -108,12 +108,12 @@ function useMediaCore(src, knownDuration) {
     const [error, setError] = useState(false);
     const [rate, setRate] = useState(1);
 
-    // knownDuration পরে আপডেট হলে (যেমন আপলোড শেষে সার্ভারের duration এলে) সিঙ্ক করা
+    // Sync when knownDuration updates later (e.g., once the server returns duration after upload)
     useEffect(() => {
         if (known > 0) setDuration(d => (d > 0 ? d : known));
     }, [known]);
 
-    // src বদলালে (যেমন "" → url, blob → Cloudinary, অথবা MP3 ফলব্যাক) পুরনো error রিসেট
+    // Reset stale error when src changes (e.g., "" → url, blob → Cloudinary, or MP3 fallback)
     useEffect(() => {
         setError(false);
         setWaiting(false);
@@ -148,8 +148,8 @@ function useMediaCore(src, knownDuration) {
         el.playbackRate = rateRef.current;
         setError(false);
 
-        // MediaRecorder-এর webm ফাইলে duration = Infinity থাকতে পারে।
-        // knownDuration আগে থেকেই থাকলে আর 1e101 সিক হ্যাক দরকার নেই (প্লে-তে ঝামেলা এড়ায়)
+        // MediaRecorder webm files can report duration = Infinity.
+        // Skip the 1e101 seek hack if knownDuration is already available (avoids playback glitches)
         if (el.duration === Infinity && known <= 0) {
             fixingRef.current = true;
             let settled = false;
@@ -192,7 +192,7 @@ function useMediaCore(src, knownDuration) {
         if (ref.current) ref.current.playbackRate = rate;
     }, [rate]);
 
-    // প্লে চলার সময় প্রতি ফ্রেমে সময় আপডেট (মসৃণ progress এর জন্য)
+    // Update time every animation frame while playing (for smooth progress)
     useEffect(() => {
         if (!playing) return undefined;
         let id = 0;
@@ -211,7 +211,7 @@ function useMediaCore(src, knownDuration) {
         return () => cancelAnimationFrame(id);
     }, [playing]);
 
-    // চ্যাট বদলালে / মেসেজ সরে গেলে থামিয়ে দাও
+    // Stop playback when switching chats or when the message unmounts
     useEffect(
         () => () => {
             const el = ref.current;
@@ -256,7 +256,7 @@ function useMediaCore(src, knownDuration) {
             if (p && typeof p.catch === "function") {
                 p.catch(err => {
                     setWaiting(false);
-                    // দ্রুত পজ/রিলোড বা অটোপ্লে ব্লকে মিথ্যা error না দেখানো
+                    // Avoid showing false errors on rapid pause/reload or autoplay blocks
                     if (err?.name !== "AbortError" && err?.name !== "NotAllowedError") {
                         setError(true);
                     }
@@ -337,7 +337,7 @@ function useMediaCore(src, knownDuration) {
             setTime(0);
         },
         onError: () => {
-            if (!src) return; // src লোড হওয়ার আগেই ফাঁকা ইভেন্ট উপেক্ষা
+            if (!src) return; // Ignore empty events before src finishes loading
             setPlaying(false);
             setWaiting(false);
             setError(true);
@@ -362,7 +362,7 @@ function useMediaCore(src, knownDuration) {
     };
 }
 
-// ---------- drag / tap / keyboard দিয়ে সিক ----------
+// ---------- Seek via drag / tap / keyboard ----------
 function useScrub(core, { live = false } = {}) {
     const trackRef = useRef(null);
     const [scrub, setScrub] = useState(null);
@@ -426,7 +426,7 @@ function useScrub(core, { live = false } = {}) {
    Voice message player (v2)
    ========================================================================== */
 export function VoicePlayer({ src: remoteSrc, duration: knownDuration }) {
-    // APK-তে ফোনে সেভ করা ফাইল থেকে চলে; waveform আসল URL থেকেই বানানো, যাতে বদলে না যায়
+    // Plays from the locally saved file on APK; waveform is still derived from the original URL so it doesn't shift
     const [localSrc, , dropBadLocal] = useLocalMedia(remoteSrc, "audio");
     const [useMp3Fallback, setUseMp3Fallback] = useState(false);
 
@@ -458,12 +458,12 @@ export function VoicePlayer({ src: remoteSrc, duration: knownDuration }) {
 
     const handleAudioError = e => {
         if (!effectiveSrc) return;
-        // ১) ফোনের সেভ করা ফাইল না চললে সরাসরি রিমোট URL-এ ফেরা
+        // 1) If the locally saved file fails to play, fall back directly to the remote URL
         if (localSrc && localSrc !== remoteSrc && !useMp3Fallback) {
             dropBadLocal();
             return;
         }
-        // ২) webm/ogg না চললে স্বয়ংক্রিয় Cloudinary MP3 ভার্সনে চেষ্টা (সব ফোনে চলে)
+        // 2) If webm/ogg fails to play, automatically try the Cloudinary MP3 version (works on all phones)
         if (!useMp3Fallback && mp3Fallback) {
             setUseMp3Fallback(true);
             return;
@@ -474,7 +474,7 @@ export function VoicePlayer({ src: remoteSrc, duration: knownDuration }) {
     const handlePlayClick = e => {
         e.stopPropagation();
         if (core.error && useMp3Fallback) {
-            // রিট্রাইয়ে আবার লোড করে প্লে
+            // Reload and play on retry
             core.setError(false);
         }
         core.toggle();
@@ -663,7 +663,7 @@ export function VideoPlayer({ src: remoteSrc, duration: knownDuration, width, he
         seekBadgeTimerRef.current = setTimeout(() => setSeekFeedback(null), 700);
     };
 
-    // স্মার্ট ট্যাপ: পজ থাকলে প্লে, প্লে চলাকালীন ডাবল-ট্যাপে বাঁ/ডানে ±১০s সিক, সিঙ্গল ট্যাপে HUD টগল
+    // Smart tap: play when paused; while playing, double-tap left/right to seek ±10s, single-tap to toggle HUD
     const handleStageClick = e => {
         e.stopPropagation();
         if (core.error) {
@@ -757,12 +757,12 @@ export function VideoPlayer({ src: remoteSrc, duration: knownDuration, width, he
 
             <div className="sync-vp-shade" />
 
-            {/* পজ থাকা অবস্থায় উপরের কোণায় ভিডিওর মোট দৈর্ঘ্য */}
+            {/* Total video duration in the top corner while paused */}
             {!core.playing && !core.error && total > 0 && (
                 <span className="sync-vp-badge">{formatClock(total)}</span>
             )}
 
-            {/* ডাবল-ট্যাপে ±১০s সিক অ্যানিমেশন */}
+            {/* Double-tap ±10s seek animation */}
             {seekFeedback && (
                 <span
                     key={seekFeedback.key}

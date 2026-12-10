@@ -54,7 +54,7 @@ export default function ProfilePage() {
     const [confirmLogout, setConfirmLogout] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
     const [message, setMessage] = useState("");
-    // register-এর সময় ছবি আপলোড না হলে এখানে এসে আবার দিতে বলা হয়
+    // If the photo failed to upload during register, prompt the user here to upload it again
     const [error, setError] = useState(
         location.state?.avatarUploadFailed
             ? "Your account is ready, but the profile photo could not be uploaded. Please choose it again."

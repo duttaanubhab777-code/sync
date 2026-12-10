@@ -2,11 +2,11 @@ import React from "react";
 import { BookUser, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 
-// "Contacts on Sync" তালিকা: permission বাটন + ফোনবুকের নম্বরে মিলে যাওয়া ইউজার
+// "Contacts on Sync" list: permission button + users matched from phonebook numbers
 export default function ContactMatches({
-    contacts, // useContactMatches() এর ফলাফল
+    contacts, // Result of useContactMatches()
     onPick,
-    selectedIds, // গ্রুপে একাধিক বাছাইয়ের জন্য (optional)
+    selectedIds, // For multi-selecting members in groups (optional)
     busyId,
     actionLabel = "Message"
 }) {

@@ -5,7 +5,7 @@ import Avatar from "../Avatar.jsx";
 import PollVotersSheet from "./PollVoters.jsx";
 import { buildMemberMap, resolvePerson } from "./people.js";
 
-// লোকালি সাথে সাথে ভোটের অবস্থা আপডেট করা (0ms রেসপন্স, সার্ভারের উত্তরের জন্য অপেক্ষা নয়)
+// Update vote state locally right away (0ms response, without waiting for the server)
 function applyLocalVote(poll, optionId, myId) {
     if (!poll || !Array.isArray(poll.options) || !myId) return poll;
     const me = String(myId);
@@ -37,9 +37,9 @@ function applyLocalVote(poll, optionId, myId) {
 }
 
 /**
- * গ্রুপ পোলের রিয়েল-টাইম ভোটিং কার্ড
- * — ট্যাপ করা মাত্রই 0ms-এ অপশন, বার ও কাউন্ট আপডেট হয় (optimistic UI)
- * — প্রতিটি অপশনে ভোটারদের ছোট অবতার, আর নিচে "View votes" দিয়ে পূর্ণ তালিকা
+ * Real-time group poll voting card
+ * — Updates options, bars, and counts in 0ms on tap (optimistic UI)
+ * — Shows small voter avatars per option, plus a full list via "View votes" below
  */
 export default function PollCard({
     poll,
@@ -53,7 +53,7 @@ export default function PollCard({
     const inflightRef = useRef(0);
     const map = useMemo(() => buildMemberMap(members), [members]);
 
-    // সার্ভার থেকে নতুন poll এলে এবং কোনো লোকাল ভোট পেন্ডিং না থাকলে সিঙ্ক করা
+    // Sync when a fresh poll arrives from the server and no local vote is pending
     useEffect(() => {
         if (inflightRef.current === 0) {
             setOptimisticPoll(null);
@@ -79,7 +79,7 @@ export default function PollCard({
             .then(ack => {
                 inflightRef.current = Math.max(0, inflightRef.current - 1);
                 if (inflightRef.current === 0) {
-                    // সার্ভার ব্যর্থ হলে আগের আসল অবস্থায় ফিরে যাওয়া; সফল হলে সার্ভারের ডেটা বসবে
+                    // Revert to the previous state if the server request fails; apply server data on success
                     if (ack && ack.ok === false) {
                         setOptimisticPoll(null);
                     } else if (ack?.poll) {

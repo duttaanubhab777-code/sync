@@ -28,7 +28,7 @@ if (process.env.TRUST_PROXY) {
 }
 
 // ---------- CORS ----------
-// frontend ও backend একই Render service/origin থেকে চলে, পাশাপাশি RENDER_EXTERNAL_URL ও FRONTEND_URL সাপোর্ট করবে
+// Frontend and backend run on the same Render service/origin, while also supporting RENDER_EXTERNAL_URL and FRONTEND_URL
 export const allowedOrigins = [
     ...(process.env.FRONTEND_URL || "").split(","),
     process.env.RENDER_EXTERNAL_URL || ""
@@ -50,7 +50,7 @@ export const corsOptions = {
     credentials: true
 };
 
-// ---------- নিরাপত্তা (helmet + CSP) ----------
+// ---------- Security (helmet + CSP) ----------
 const originOf = url => {
     try {
         return new URL(url).origin;
@@ -59,8 +59,8 @@ const originOf = url => {
     }
 };
 const pythonOrigin = originOf(process.env.PYTHON_SERVICE_URL);
-// Contact page ফর্ম browser থেকে সরাসরি Email Sender API-তে POST করে।
-// এই origin connect-src-তে না থাকলে browser request ব্লক করে দেয় (মেইল যায় না, অথচ ফর্মে "sent" দেখায়)।
+// Contact page form POSTs directly from the browser to the Email Sender API.
+// Without this origin in connect-src, the browser blocks the request (email isn't sent, yet the form shows "sent").
 // Contact form POSTs directly to the Vercel serverless receiver.
 const DEFAULT_EMAIL_SENDER_URL = "https://email-sender-vercel-receiver.vercel.app";
 const emailSenderOrigin = originOf(
@@ -91,7 +91,7 @@ app.use(
                     "data:",
                     "blob:",
                     "https://res.cloudinary.com",
-                    // link preview-এর thumbnail (og:image) যেকোনো https সাইট থেকে আসে
+                    // Link preview thumbnails (og:image) can come from any https site
                     "https:"
                 ],
                 "media-src": ["'self'", "blob:", "https://res.cloudinary.com"],
@@ -100,7 +100,7 @@ app.use(
                     "ws:",
                     "wss:",
                     "https://api.cloudinary.com",
-                    // wallpaper/ছবি ডিভাইসে সেভ করতে fetch() লাগে; এটি না থাকলে CSP ব্লক করে বারবার নামাতে হতো
+                    // Saving wallpapers/images to device uses fetch(); without this, CSP blocks it and forces repeated downloads
                     "https://res.cloudinary.com",
                     ...(pythonOrigin ? [pythonOrigin] : []),
                     ...(emailSenderOrigin ? [emailSenderOrigin] : [])
@@ -115,10 +115,10 @@ app.use(express.json({ limit: "64kb" }));
 app.use(express.urlencoded({ extended: true, limit: "64kb" }));
 app.use(cookieParser());
 
-// Render কোল্ড স্টার্ট জাগানো ও UptimeRobot ping-এর জন্য + ফ্রন্টএন্ডের জন্য runtime public config
+// For waking Render cold starts, UptimeRobot pings, and serving runtime public config to the frontend
 const healthHandler = (_req, res) => {
-    // Android অ্যাপের offline পেজ (https://localhost origin) এখান থেকে আসল status পড়ে সার্ভার জেগেছে কিনা বুঝে।
-    // শুধু এই endpoint-এ খোলা CORS; কোনো cookie/credential যায় না, আর secret কিছু ফেরত আসে না।
+    // Android app's offline page (https://localhost origin) reads the real status here to detect when the server wakes up.
+    // Open CORS on this endpoint only; no cookies/credentials are sent and no secrets are returned.
     res.set({
         "Access-Control-Allow-Origin": "*",
         "Cross-Origin-Resource-Policy": "cross-origin",
@@ -130,23 +130,23 @@ const healthHandler = (_req, res) => {
         dbConnected: mongoose.connection.readyState === 1,
         pythonServiceUrl: process.env.PYTHON_SERVICE_URL || "",
         cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || "",
-        // OTP ইমেইলের জন্য PYTHON_SERVICE_URL ও MAIL_RELAY_SECRET দুটোই সেট আছে কিনা (secret দেখানো হয় না)
+        // Whether both PYTHON_SERVICE_URL and MAIL_RELAY_SECRET are set for OTP emails (secret itself is never exposed)
         mailRelayConfigured: Boolean(
             process.env.PYTHON_SERVICE_URL && process.env.MAIL_RELAY_SECRET
         ),
         timestamp: new Date().toISOString()
     });
 };
-// "/health" পুরনো ping (Render health check, UptimeRobot, Android offline পেজ) এর জন্য থাকছে;
-// "/api/v1/health" Python service-এর মতো একই নামের আধুনিক route
+// Keep "/health" for legacy pings (Render health check, UptimeRobot, Android offline page);
+// "/api/v1/health" is the modern route matching the Python service's naming
 app.get("/health", healthHandler);
 app.get("/api/v1/health", healthHandler);
 
 // ---------- Android App Links ----------
-// Android এই ফাইল দেখে নিশ্চিত হয় যে https://<domain>/u/<username> লিংক Sync অ্যাপ খুলতে পারবে।
-// Express-এর static ".well-known" (dot-folder) দেয় না, তাই আলাদা route।
-// fingerprint = mobile/debug.keystore-এর SHA-256 (APK এই key দিয়েই sign হয়)।
-// অন্য key দিয়ে sign করলে ANDROID_CERT_SHA256 (কমা দিয়ে একাধিক) env-এ দাও।
+// Android checks this file to verify that the Sync app is authorized to open https://<domain>/u/<username> links.
+// Express static skips ".well-known" (dot-folders), so serve it via a dedicated route.
+// fingerprint = SHA-256 of mobile/debug.keystore (APKs are signed with this key).
+// If signing with a different key, set ANDROID_CERT_SHA256 (comma-separated for multiple) in env.
 const DEFAULT_ANDROID_CERT_SHA256 =
     "CA:A9:3B:D1:CA:4B:E4:E1:79:A0:CD:34:17:9F:37:87:F4:17:AD:04:F3:EB:82:70:FF:F2:77:A4:BD:BC:5C:F5";
 app.get("/.well-known/assetlinks.json", (_req, res) => {
@@ -180,7 +180,7 @@ app.use("/api/v1", (_req, res) => {
     });
 });
 
-// ---------- Frontend (একই Render Web Service থেকে Vite build serve করা) ----------
+// ---------- Frontend (serve Vite build from the same Render Web Service) ----------
 const resolveFrontendDir = () => {
     if (process.env.FRONTEND_DIR) {
         return path.resolve(process.env.FRONTEND_DIR);
@@ -198,7 +198,7 @@ if (hasFrontend) {
             index: "index.html",
             extensions: ["html"],
             setHeaders: (res, filePath) => {
-                // service worker ও manifest যেন কখনো পুরনো না থাকে (নইলে push-এর নতুন কোড ডিভাইসে পৌঁছায় না)
+                // Ensure service worker and manifest are never cached stale (otherwise updated push code won't reach devices)
                 if (
                     filePath.endsWith(".html") ||
                     filePath.endsWith(`${path.sep}sw.js`) ||
@@ -218,7 +218,7 @@ if (hasFrontend) {
         })
     );
 
-    // React Router SPA fallback: ব্রাউজারে সরাসরি /login, /chats, /stories ইত্যাদি খুললে index.html দেওয়া
+    // React Router SPA fallback: serve index.html when directly opening /login, /chats, /stories, etc. in the browser
     app.use((req, res, next) => {
         if (req.method !== "GET" && req.method !== "HEAD") return next();
         if (path.extname(req.path)) return next();
@@ -248,7 +248,7 @@ app.use((_req, res) => {
     });
 });
 
-// ---------- গ্লোবাল এরর হ্যান্ডলার ----------
+// ---------- Global error handler ----------
 app.use((err, _req, res, next) => {
     if (res.headersSent) return next(err);
 

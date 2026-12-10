@@ -3,8 +3,8 @@ import { Zap, ShieldCheck, Users, Loader2, Mail } from "lucide-react";
 import SyncLogo from "./SyncLogo.jsx";
 import BrandTyping from "./BrandTyping.jsx";
 
-// লগইন ও রেজিস্টার দুই পেজেরই কমন লেআউট:
-// ডেস্কটপে বাঁয়ে ব্র্যান্ড হিরো, ডানে ফর্ম কার্ড। মোবাইলে ছোট ব্র্যান্ড + কার্ড।
+// Shared layout for both Login and Register pages:
+// Desktop: brand hero on the left, form card on the right. Mobile: compact brand header + card.
 export default function AuthShell({ serverWaking = false, children }) {
     return (
         <div className="sync-auth-page">

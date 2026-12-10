@@ -26,11 +26,11 @@ import { api, extractErrorMessage } from "../services/api.js";
 import { uploadMediaToCloudinary } from "../services/media.js";
 import { wallpaperThumbUrl } from "../services/wallpaper.js";
 
-// Cloudinary free plan-এ ছবির সীমা ১০ MB
+// Cloudinary free plan image limit is 10 MB
 const MAX_BYTES = 10 * 1024 * 1024;
 const OK_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 
-// ছবির আসল মাপ জানা (ছোট/ঝাপসা ছবি আগেই সতর্ক করার জন্য)
+// Read natural image dimensions (to warn upfront about small/blurry images)
 const readImageSize = src =>
     new Promise((resolve, reject) => {
         const img = new Image();
@@ -39,29 +39,29 @@ const readImageSize = src =>
         img.src = src;
     });
 
-// Admin / Super Admin: wallpaper যোগ করা, default ঠিক করা, নাম বদলানো, মোছা
+// Admin / Super Admin: add wallpapers, set default, rename, delete
 export default function WallpaperAdmin({ flashSuccess, flashError }) {
     const [items, setItems] = useState([]);
     const [followingDefault, setFollowingDefault] = useState(0);
     const [loading, setLoading] = useState(true);
 
-    // ---- ক্যাটাগরি ----
+    // ---- Categories ----
     const [categories, setCategories] = useState([]);
-    const [filterId, setFilterId] = useState(null); // null = এখনো বাছা হয়নি (নিচে ঠিক হয়)
+    const [filterId, setFilterId] = useState(null); // null = not yet selected (resolved below)
     const [newCatName, setNewCatName] = useState("");
     const [catBusy, setCatBusy] = useState(null);
     const [catRenameId, setCatRenameId] = useState(null);
     const [catRenameValue, setCatRenameValue] = useState("");
     const [catToDelete, setCatToDelete] = useState(null);
-    const [uploadCat, setUploadCat] = useState(""); // নতুন wallpaper আপলোডের ক্যাটাগরি (বাধ্যতামূলক)
+    const [uploadCat, setUploadCat] = useState(""); // Category for new wallpaper uploads (required)
 
-    // ---- একসাথে সরানো ----
+    // ---- Bulk move ----
     const [selectMode, setSelectMode] = useState(false);
     const [selected, setSelected] = useState(() => new Set());
     const [moveTo, setMoveTo] = useState("");
     const [moving, setMoving] = useState(false);
 
-    // ---- নতুন wallpaper ফর্ম ----
+    // ---- New wallpaper form ----
     const fileRef = useRef(null);
     const [file, setFile] = useState(null);
     const [localUrl, setLocalUrl] = useState("");
@@ -74,7 +74,7 @@ export default function WallpaperAdmin({ flashSuccess, flashError }) {
     const [dragOver, setDragOver] = useState(false);
     const [query, setQuery] = useState("");
 
-    // ---- তালিকার অ্যাকশন ----
+    // ---- List actions ----
     const [busyId, setBusyId] = useState(null);
     const [renameId, setRenameId] = useState(null);
     const [renameValue, setRenameValue] = useState("");
@@ -147,7 +147,7 @@ export default function WallpaperAdmin({ flashSuccess, flashError }) {
             setDims(size);
             setLocalUrl(url);
             setFile(picked);
-            // নাম খালি থাকলে ফাইলের নাম থেকে একটা সুন্দর নাম ধরে দেওয়া
+            // If name is empty, derive a clean display name from the filename
             setName(prev =>
                 prev.trim()
                     ? prev
@@ -179,8 +179,8 @@ export default function WallpaperAdmin({ flashSuccess, flashError }) {
         setUploading(true);
         setPct(0);
         try {
-            // "notice" ফোল্ডার/purpose আগে থেকেই Python সার্ভিসে আছে (শুধু ছবির ফরম্যাট),
-            // তাই Python-এ কিছু বদলাতে হয়নি
+            // The "notice" folder/purpose already exists in the Python service (image formats only),
+            // so no changes were needed on the Python side
             const uploaded = await uploadMediaToCloudinary(file, setPct, {
                 purpose: "notice"
             });
@@ -280,10 +280,10 @@ export default function WallpaperAdmin({ flashSuccess, flashError }) {
         }
     };
 
-    // ---------- ক্যাটাগরি অ্যাকশন ----------
+    // ---------- Category actions ----------
     const catName = id => categories.find(c => c._id === id)?.name || "";
 
-    // কোন ক্যাটাগরি এখন দেখানো হচ্ছে: বাছা ক্যাটাগরি, নাহলে যেটায় আগে wallpaper আছে (পুরোনো "Uncategorized" গোছানোর সুবিধার জন্য)
+    // Active category to display: selected category, else the first category with wallpapers (handy for organizing legacy "Uncategorized" items)
     const activeFilter = (() => {
         if (filterId && categories.some(c => c._id === filterId)) return filterId;
         const uncat = categories.find(c => /^uncategorized$/i.test(c.name) && c.count > 0);
@@ -291,7 +291,7 @@ export default function WallpaperAdmin({ flashSuccess, flashError }) {
         return (categories.find(c => c.count > 0) || categories[0])?._id || null;
     })();
 
-    // আপলোডের ক্যাটাগরি না বাছলে প্রথম ক্যাটাগরিটাই ধরা হয়
+    // Default upload category to the first category if none is selected
     const effectiveUploadCat =
         categories.some(c => c._id === uploadCat) ? uploadCat : categories[0]?._id || "";
 
@@ -355,7 +355,7 @@ export default function WallpaperAdmin({ flashSuccess, flashError }) {
         }
     };
 
-    // ---------- একসাথে সরানো ----------
+    // ---------- Bulk move ----------
     const toggleSelect = id =>
         setSelected(prev => {
             const next = new Set(prev);
@@ -410,7 +410,7 @@ export default function WallpaperAdmin({ flashSuccess, flashError }) {
 
     return (
         <section className="sync-admin-section wpa">
-            {/* ---------- উপরের সারাংশ ---------- */}
+            {/* ---------- Top summary ---------- */}
             <div className="wpa-stats">
                 <div className="wpa-stat" style={{ "--i": 0 }}>
                     <span className="wpa-stat-ico"><ImageIcon size={20} /></span>
@@ -445,7 +445,7 @@ export default function WallpaperAdmin({ flashSuccess, flashError }) {
             </div>
 
             <div className="wpa-top">
-                {/* ---------- নতুন wallpaper ---------- */}
+                {/* ---------- New wallpaper ---------- */}
                 <form className="wpa-card wpa-upload" onSubmit={handleSubmit}>
                     <header className="wpa-card-head">
                         <span className="wpa-card-ico"><ImagePlus size={19} /></span>
@@ -602,7 +602,7 @@ export default function WallpaperAdmin({ flashSuccess, flashError }) {
                     </div>
                 </form>
 
-                {/* ---------- ক্যাটাগরি ---------- */}
+                {/* ---------- Categories ---------- */}
                 <div className="wpa-card wpa-cats">
                     <header className="wpa-card-head">
                         <span className="wpa-card-ico"><Tag size={19} /></span>
@@ -707,7 +707,7 @@ export default function WallpaperAdmin({ flashSuccess, flashError }) {
                 </div>
             </div>
 
-            {/* ---------- তালিকা ---------- */}
+            {/* ---------- List ---------- */}
             <div className="wpa-card wpa-library">
                 <header className="wpa-lib-head">
                     <div>
@@ -921,7 +921,7 @@ export default function WallpaperAdmin({ flashSuccess, flashError }) {
                 )}
             </div>
 
-            {/* ---------- একসাথে সরানোর ভাসমান বার ---------- */}
+            {/* ---------- Floating bulk-move bar ---------- */}
             {selectMode && (
                 <div className="wpa-movebar" role="region" aria-label="Move selected wallpapers">
                     <div className="wpa-movebar-top">

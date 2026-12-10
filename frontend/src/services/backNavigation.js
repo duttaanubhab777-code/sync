@@ -1,11 +1,11 @@
-// ফোনের Back বাটন (Android APK) ও ব্যাক-জেসচার হ্যান্ডলিং।
-// APK-র MainActivity Back চাপলে window.__syncHandleBack() ডাকে:
-//   true  -> ওয়েব অংশ নিজে সামলেছে (পপআপ বন্ধ / আগের পেজে ফেরা)
-//   false -> একদম হোম পেজে, তাই APK অ্যাপটা শুধু মিনিমাইজ করবে (বন্ধ করবে না)
+// Phone Back button (Android APK) and back-gesture handling.
+// When Back is pressed, the APK's MainActivity calls window.__syncHandleBack():
+//   true  -> handled by the web layer (closed a popup / navigated back)
+//   false -> already on the home page, so the APK only minimizes the app (does not exit)
 
 const handlers = [];
 
-// যে ওভারলে নিজের state দিয়ে খোলে (info drawer, story viewer) সে এখানে নিজেকে রেজিস্টার করে
+// Overlays that manage their own open state (info drawer, story viewer) register themselves here
 export function pushBackHandler(fn) {
     handlers.push(fn);
     return () => {
@@ -19,13 +19,13 @@ export function runBackHandlers() {
         try {
             if (handlers[i]() === true) return true;
         } catch {
-            // একটা হ্যান্ডলার ভাঙলে বাকিগুলো চলুক
+            // If one handler throws, let the remaining ones still run
         }
     }
     return false;
 }
 
-// সাধারণ মোডাল/শিট/মেনু: backdrop-এ ক্লিক করলে যেগুলো বন্ধ হয়
+// Standard modals/sheets/menus that close when clicking the backdrop
 const BACKDROPS = [
     ".sync-lightbox",
     ".sync-modal-backdrop",
@@ -42,7 +42,7 @@ export function closeTopOverlay() {
     return true;
 }
 
-// যে রুটে Back দিলে অ্যাপ মিনিমাইজ হবে (এর আগে আর কোথাও যাওয়ার নেই)
+// Routes where pressing Back minimizes the app (no prior screen to return to)
 const ROOT_PATHS = new Set(["/", "/chats", "/admin", "/login"]);
 
 export function createBackHandler(navigate) {
@@ -59,13 +59,13 @@ export function createBackHandler(navigate) {
         const path = window.location.pathname.replace(/\/+$/, "") || "/";
         if (ROOT_PATHS.has(path)) return false;
 
-        // সরাসরি কোনো ভেতরের পেজে খোলা হয়েছে (যেমন নোটিফিকেশন থেকে) — হোমে নিয়ে যাও
+        // Opened directly onto an inner page (e.g., from a notification) — navigate to home
         navigate("/", { replace: true });
         return true;
     };
 }
 
-// হেডারের ← বাটন: আগের পেজ থাকলে সেখানে ফেরে (history বাড়ায় না), নাহলে fallback-এ যায়
+// Header ← button: goes back if there is a previous page (without growing history), otherwise goes to fallback
 export function goBackOr(navigate, fallback = "/chats") {
     const idx = Number(window.history.state?.idx || 0);
     if (idx > 0) navigate(-1);

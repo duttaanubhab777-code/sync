@@ -1,5 +1,5 @@
-// Location ও Contact মেসেজ পেলোড স্যানিটাইজ ও ভ্যালিডেট করার ইউটিলিটি
-// ক্লায়েন্ট থেকে আসা যেকোনো ডেটা এখানে পরিষ্কার করে তবেই DB-তে নেওয়া হয়।
+// Utility to sanitize and validate Location and Contact message payloads
+// All client-supplied data is cleaned here before being saved to the DB.
 
 const MAX_ADDRESS_LEN = 240;
 const MAX_CONTACT_NAME_LEN = 100;
@@ -7,7 +7,7 @@ const MAX_CONTACT_PHONES = 10;
 const MAX_PHONE_LEN = 32;
 const MAX_ACCURACY_METERS = 1_000_000;
 
-// ফোনে শুধু সংখ্যার পাশাপাশি +, স্পেস, ড্যাশ, ব্র্যাকেট, ডট অনুমোদিত
+// Phone numbers allow digits plus +, spaces, dashes, parentheses, and dots
 const PHONE_CHAR_REGEX = /^[+\d][\d\s().\-]{2,31}$/;
 
 const stripUnsafeText = (value, maxLen) => {
@@ -24,7 +24,7 @@ const stripUnsafeText = (value, maxLen) => {
     );
 };
 
-// { lat, lng, accuracy?, address? } যাচাই ও পরিষ্কার করা
+// Validate and sanitize { lat, lng, accuracy?, address? }
 export const pickLocation = location => {
     if (!location || typeof location !== "object") return null;
 
@@ -61,7 +61,7 @@ export const pickLocation = location => {
     return out;
 };
 
-// ফোন নম্বর পরিষ্কার ও যাচাই (কমপক্ষে ৩টা ডিজিট থাকতে হবে)
+// Sanitize and validate phone number (must contain at least 3 digits)
 export const sanitizePhoneNumber = raw => {
     if (typeof raw !== "string") return "";
     const cleaned = raw
@@ -76,7 +76,7 @@ export const sanitizePhoneNumber = raw => {
     return cleaned;
 };
 
-// { name, phones[] } যাচাই ও পরিষ্কার করা
+// Validate and sanitize { name, phones[] }
 export const pickContact = contact => {
     if (!contact || typeof contact !== "object") return null;
 
@@ -101,7 +101,7 @@ export const pickContact = contact => {
     return { name, phones };
 };
 
-// চ্যাট লিস্ট ও পুশ নোটিফিকেশনের জন্য সংক্ষিপ্ত প্রিভিউ টেক্সট
+// Short preview text for chat list and push notifications
 export const buildLastMessagePreview = ({ type, text = "", media, location, contact }) => {
     if (type === "text") return String(text || "").slice(0, 100);
     if (type === "location") {

@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Sync — Business থিম (হলুদ)   [স্বয়ংক্রিয়ভাবে তৈরি — হাতে বদলিও না]
-   উৎস: scripts/build-business-theme.py  ·  চালাও: python3 scripts/build-business-theme.py
-   শুধু <html data-skin="business"> থাকলে প্রযোজ্য; সাধারণ ইউজারের UI অপরিবর্তিত।
+   Sync — Business theme (yellow)   [Auto-generated — do not edit manually]
+   Source: scripts/build-business-theme.py  ·  Run: python3 scripts/build-business-theme.py
+   Applies only with <html data-skin="business">; regular user UI is unchanged.
    ========================================================================== */
 :root:where([data-skin="business"]) {
     --bg-0: #0d0c0b;
@@ -2365,12 +2365,12 @@ html:where([data-skin="business"])[data-theme="light"] .sync-app-shell .sync-nav
 }
 
 /* ==========================================================================
-   TUNING — হাতে ঠিক করা অংশ (জেনারেটর এটা বদলায় না, শুধু নিচে বসায়)
+   TUNING — Manually tuned section (preserved by generator, appended below)
    ========================================================================== */
 :root:where([data-skin="business"]) {
     color-scheme: dark;
 
-    /* মূল হলুদ প্যালেট */
+    /* Primary yellow palette */
     --biz-yellow: #ffd60a;
     --biz-yellow-2: #ffe566;
     --biz-amber: #ffb300;
@@ -2390,7 +2390,7 @@ html:where([data-skin="business"])[data-theme="light"] .sync-app-shell .sync-nav
     --on-brand: #2a1e00;
     --seen: #8cf3ff;
 
-    /* নিউট্রাল গাঢ় ব্যাকগ্রাউন্ড (চোখে আরাম) */
+    /* Neutral dark background (easy on the eyes) */
     --bg-0: #0c0c0d;
     --bg-1: #141415;
     --bg-2: #1c1c1e;
@@ -2402,7 +2402,7 @@ html:where([data-skin="business"])[data-theme="light"] .sync-app-shell .sync-nav
     --text-2: #a9a9a4;
     --text-3: #75756f;
 
-    /* Business পেজের নিজস্ব সোনালি ভেরিয়েবলও একই হলুদে মেলানো (styles/business.css) */
+    /* Align Business page's own gold variables to the same yellow (styles/business.css) */
     --biz-gold: #ffd60a;
     --biz-gold-2: #fff08a;
     --biz-amber: #ffa800;
@@ -2412,7 +2412,7 @@ html:where([data-skin="business"])[data-theme="light"] .sync-app-shell .sync-nav
     --biz-on: #2a1e00;
 }
 
-/* পেজের ব্যাকগ্রাউন্ডে খুব হালকা হলুদ আভা */
+/* Very subtle yellow tint on page background */
 :where(html[data-skin="business"]) body {
     background:
         radial-gradient(900px 620px at 6% -10%, rgba(255, 214, 10, 0.06), transparent 62%),
@@ -2420,17 +2420,17 @@ html:where([data-skin="business"])[data-theme="light"] .sync-app-shell .sync-nav
         var(--bg-0);
 }
 
-/* স্প্লাশ/লোডিং স্ক্রিন ও সব জায়গার লোগো: হলুদ লোগো */
+/* Splash/loading screen and logos everywhere: yellow logo */
 :where(html[data-skin="business"]) img[src$="logo-mark.webp"] {
     content: url("/logo-mark-business.webp");
 }
 
-/* আপলোড প্রগ্রেস রিং (SVG gradient stop) */
+/* Upload progress ring (SVG gradient stop) */
 :where(html[data-skin="business"]) .sync-upc-ring stop:nth-child(1) { stop-color: #fff08a; }
 :where(html[data-skin="business"]) .sync-upc-ring stop:nth-child(2) { stop-color: #ffd60a; }
 :where(html[data-skin="business"]) .sync-upc-ring stop:nth-child(3) { stop-color: #ffa800; }
 
-/* ব্রাউজারের নিজস্ব কন্ট্রোল (checkbox, range, selection) */
+/* Native browser controls (checkbox, range, selection) */
 :where(html[data-skin="business"]) ::selection {
     background: rgba(255, 214, 10, 0.32);
     color: #fff;

@@ -1,12 +1,12 @@
-// Cloudinary থেকে ফাইল সত্যিই মুছে ফেলার সার্ভিস।
-// DB থেকে মেসেজ/স্টোরি/নোটিস/ছবির লিংক মুছলে সেই ফাইল Cloudinary-তেও মুছে দেওয়া হয়,
-// নইলে Cloudinary-র স্টোরেজ অকারণে ভরে যায়।
+// Service to permanently delete files from Cloudinary.
+// When a message/story/notice/image link is deleted from the DB, the file is also removed from Cloudinary,
+// otherwise Cloudinary storage fills up unnecessarily.
 //
-// দরকারি env (Render-এ): CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET
-// key/secret না থাকলে কিছু ভাঙে না, শুধু একবার warning দিয়ে মোছা বাদ দেওয়া হয়।
+// Required env (on Render): CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET
+// If key/secret is missing, nothing breaks; logs a warning once and skips deletion.
 //
-// নিরাপত্তা: public_id ক্লায়েন্টের পাঠানো publicId থেকে নয়, সবসময় যাচাই-করা URL থেকে বের করা হয়।
-// আর মোছার আগে দেখা হয় অন্য কোনো ডকুমেন্ট (অন্য মেসেজ, avatar, ...) একই ফাইল এখনো ব্যবহার করছে কিনা।
+// Security: public_id is always extracted from a verified URL, never from a client-supplied publicId.
+// Also checks before deleting whether any other document (another message, avatar, ...) still references the same file.
 
 import crypto from "node:crypto";
 import { isValidCloudinaryUrl } from "../utils/cloudinary.js";
@@ -26,7 +26,7 @@ const getCredentials = () => {
 };
 
 // https://res.cloudinary.com/<cloud>/<image|video|raw>/upload/[transformations/][v123/]<public_id>[.ext]
-// থেকে { resourceType, publicId } বের করা। Cloudinary URL না হলে null।
+// Extract { resourceType, publicId } from URL. Returns null if not a Cloudinary URL.
 export const parseCloudinaryUrl = url => {
     if (!isValidCloudinaryUrl(url)) return null;
     const u = new URL(url);
@@ -38,10 +38,10 @@ export const parseCloudinaryUrl = url => {
 
     const versionIdx = rest.findIndex(seg => /^v\d+$/.test(seg));
     if (versionIdx !== -1) {
-        // version-এর আগের সবকিছুই transformation
+        // Everything before the version is a transformation
         rest = rest.slice(versionIdx + 1);
     } else {
-        // version না থাকলে শুরুর transformation segment (যেমন w_200,h_200 / f_auto) বাদ দেওয়া
+        // If no version is present, strip leading transformation segments (e.g., w_200,h_200 / f_auto)
         while (rest.length > 1 && /^[a-z]{1,3}_[^/]*$/.test(rest[0])) rest.shift();
     }
     if (rest.length === 0) return null;
@@ -52,7 +52,7 @@ export const parseCloudinaryUrl = url => {
     } catch {
         return null;
     }
-    // image/video-র public_id-তে extension থাকে না; raw ফাইলে extension public_id-এরই অংশ
+    // image/video public_id omits the extension; for raw files, the extension is part of public_id
     if (resourceType !== "raw") publicId = publicId.replace(/\.[A-Za-z0-9]{1,5}$/, "");
     if (!publicId) return null;
     return { resourceType, publicId };
@@ -90,9 +90,9 @@ const destroyOne = async ({ resourceType, publicId }, creds) => {
             );
             const data = await res.json().catch(() => ({}));
             if (res.ok && (data.result === "ok" || data.result === "not found")) {
-                return true; // "not found" = আগেই মোছা, তাও সফল
+                return true; // "not found" = already deleted, still considered a success
             }
-            // 4xx (রেট লিমিট ছাড়া) আবার চেষ্টা করে লাভ নেই
+            // No point retrying 4xx errors (except rate limits)
             if (res.status >= 400 && res.status < 500 && res.status !== 429) {
                 console.error(
                     `[Cloudinary cleanup] ${publicId}: ${res.status} ${data?.error?.message || ""}`
@@ -109,9 +109,9 @@ const destroyOne = async ({ resourceType, publicId }, creds) => {
     return false;
 };
 
-// DB-তে অন্য কোথাও এই URL এখনো ব্যবহার হচ্ছে কিনা (ডকুমেন্ট মোছার পরে কল করতে হবে)
+// Check if this URL is still referenced elsewhere in the DB (must be called after deleting the document)
 const isStillReferenced = async url => {
-    // মডেল এখানে import করা হয় যাতে এই ফাইল মডেলগুলোর সাথে circular না হয়
+    // Models are imported here to prevent circular dependencies with this file
     const [{ Message }, { Story }, { User }, { Conversation }, { Notice }, { Wallpaper }] =
         await Promise.all([
             import("../models/message.model.js"),
@@ -133,7 +133,7 @@ const isStillReferenced = async url => {
     return checks.some(Boolean);
 };
 
-// url-এর তালিকা Cloudinary থেকে মোছা। কখনো throw করে না। মোছা ফাইলের সংখ্যা ফেরত দেয়।
+// Delete a list of URLs from Cloudinary. Never throws. Returns the count of deleted files.
 export const deleteCloudinaryUrls = async (urls, { checkReferences = true } = {}) => {
     try {
         const unique = [
@@ -182,16 +182,16 @@ export const deleteCloudinaryUrls = async (urls, { checkReferences = true } = {}
     }
 };
 
-// রেসপন্স আটকে না রেখে ব্যাকগ্রাউন্ডে মোছা
+// Delete in the background without blocking the response
 export const cleanupInBackground = (urls, options) => {
     deleteCloudinaryUrls(urls, options).catch(() => {});
 };
 
-// ---------- মেয়াদ-শেষ story/notice (TTL-এর আগেই মিডিয়া মুছে তারপর ডকুমেন্ট মোছা) ----------
+// ---------- Expired story/notice (delete media before TTL, then delete document) ----------
 
 const SWEEP_INTERVAL_MS = 10 * 60 * 1000;
 const SWEEP_BATCH = 100;
-// MongoDB TTL index আমাদের আগে ডকুমেন্ট মুছে না ফেলে, সেজন্য TTL ১ ঘণ্টা পিছিয়ে দেওয়া হয়
+// Delay TTL by 1 hour so the MongoDB TTL index doesn't delete documents before we clean up
 export const TTL_GRACE_SECONDS = 60 * 60;
 
 let sweeping = false;
@@ -232,8 +232,8 @@ export const sweepExpiredMedia = async () => {
     }
 };
 
-// পুরনো DB-তে TTL index-এর মেয়াদ ০ থেকে ১ ঘণ্টায় বদলানো (না হলে MongoDB চুপচাপ ডকুমেন্ট মুছে ফেলত
-// আর Cloudinary-র ফাইল পড়ে থাকত)। নতুন DB-তে মডেলই সরাসরি ১ ঘণ্টা দিয়ে index বানায়।
+// Update TTL index expiration from 0 to 1 hour in older DBs (otherwise MongoDB would silently delete documents
+// leaving orphaned files on Cloudinary). New DBs create the index directly with 1 hour in the model.
 export const migrateTtlIndexes = async () => {
     try {
         const { default: mongoose } = await import("mongoose");
@@ -245,7 +245,7 @@ export const migrateTtlIndexes = async () => {
                     index: { name: "expiresAt_1", expireAfterSeconds: TTL_GRACE_SECONDS }
                 });
             } catch (err) {
-                // collection/TTL index না থাকলে বা আগেই ঠিক থাকলে সমস্যা নেই
+                // Safe if the collection/TTL index doesn't exist or is already configured
                 if (!/ns does not exist|index not found|no expireAfterSeconds|same|Namespace/i.test(err.message)) {
                     console.warn(`[Cloudinary cleanup] TTL migrate (${collection}):`, err.message);
                 }

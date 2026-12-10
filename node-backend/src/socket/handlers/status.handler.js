@@ -5,8 +5,8 @@ import { markDelivered, markSeen } from "../../services/message.service.js";
 export const registerStatusHandlers = (io, socket) => {
     const userId = socket.user.id;
 
-    // মেসেজ ফোনে পৌঁছেছে (Double Tick)
-    // payload: { messageId } অথবা একসাথে অনেকগুলো { messageIds: [...] }
+    // Message delivered to phone (Double Tick)
+    // payload: { messageId } or multiple at once { messageIds: [...] }
     socket.on("message:delivered", async payload => {
         try {
             const { messageId, messageIds } = payload || {};
@@ -20,7 +20,7 @@ export const registerStatusHandlers = (io, socket) => {
         }
     });
 
-    // চ্যাট খুলে মেসেজ দেখা হয়েছে (Blue Tick) + unread ০
+    // Chat opened and messages seen (Blue Tick) + unread 0
     // payload: { conversationId, upToMessageId? }
     socket.on("message:seen", async payload => {
         try {
@@ -31,8 +31,8 @@ export const registerStatusHandlers = (io, socket) => {
         }
     });
 
-    // কানেক্ট হওয়ামাত্র: অফলাইন থাকার সময় আসা মেসেজগুলো delivered করা,
-    // যাতে প্রেরকের এক টিক ✓ ডাবল টিক ✓✓ হয়ে যায়
+    // Immediately on connect: mark messages received while offline as delivered,
+    // so the sender's single tick ✓ turns into a double tick ✓✓
     (async () => {
         try {
             const convs = await Conversation.find(

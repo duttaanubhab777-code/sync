@@ -1,11 +1,11 @@
 import { AppUpdateState } from "../models/app-update-state.model.js";
 import { sendPushToAll, isFcmConfigured } from "./push.service.js";
 
-// নতুন Android APK release হলে শুধু Android অ্যাপের ব্যবহারকারীদের "Update Now" বাটনসহ নোটিফিকেশন পাঠায়।
-// - ব্রাউজার/PWA-তে যায় না (fcmOnly)
-// - একই build একবারই যায় (ডাটাবেসে lastNotifiedBuild রাখা হয়)
-// - সার্ভার প্রথমবার চালু হলে আগের release-এর জন্য নোটিফিকেশন পাঠায় না, শুধু বর্তমান build মনে রাখে
-// - নোটিশ (notice) সিস্টেমের সাথে কোনো সম্পর্ক নেই
+// When a new Android APK is released, sends a notification with an "Update Now" button only to Android app users.
+// - Does not go to browser/PWA (fcmOnly)
+// - Same build is notified only once (lastNotifiedBuild is stored in the database)
+// - On first server startup, does not notify for previous releases; only records the current build
+// - Unrelated to the notice system
 
 const KEY = "android";
 const POLL_MS = Math.max(
@@ -37,7 +37,7 @@ export const checkAndNotifyAndroidUpdate = async ({ fresh = false } = {}) => {
     if (running) return { status: "busy" };
     running = true;
     try {
-        // controller-কে এখানে ঢোকানো হয়েছে যাতে circular import না হয়
+        // Import controller here to avoid circular imports
         const { getLatestRelease } = await import(
             "../controllers/appUpdate.controller.js"
         );
@@ -48,7 +48,7 @@ export const checkAndNotifyAndroidUpdate = async ({ fresh = false } = {}) => {
 
         const existing = await AppUpdateState.findOne({ key: KEY }).lean();
         if (!existing) {
-            // প্রথমবার: শুধু মনে রাখা, ব্যবহারকারীদের বিরক্ত না করে
+            // First time: only record it without disturbing users
             try {
                 await AppUpdateState.create({
                     key: KEY,
@@ -67,7 +67,7 @@ export const checkAndNotifyAndroidUpdate = async ({ fresh = false } = {}) => {
             return { status: "fcm-not-configured", build: latest.build };
         }
 
-        // একসাথে একাধিক সার্ভার/ডাক এলেও শুধু একজন "দাবি" করতে পারে
+        // Even with concurrent servers/calls, only one can "claim" it
         const claimed = await AppUpdateState.findOneAndUpdate(
             { key: KEY, lastNotifiedBuild: { $lt: latest.build } },
             {
@@ -99,7 +99,7 @@ export const checkAndNotifyAndroidUpdate = async ({ fresh = false } = {}) => {
     }
 };
 
-// Render ঘুমিয়ে থাকলেও জাগার পর ধরতে পারে; GitHub Actions-এর ping হলে সাথে সাথেই যায়
+// Even if Render is asleep, it catches up on wake; fires immediately when pinged by GitHub Actions
 export const startAppUpdateWatcher = () => {
     if (process.env.APP_UPDATE_WATCHER === "off") return;
     setTimeout(() => checkAndNotifyAndroidUpdate(), 20_000).unref();

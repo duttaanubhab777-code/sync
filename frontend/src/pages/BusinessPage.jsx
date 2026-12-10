@@ -57,7 +57,7 @@ const fmtWait = seconds => {
     return `${Math.max(1, m)} min`;
 };
 
-// আসন্ন ফিচারের তালিকা (ধাপ ৩–৫ এ যুক্ত হবে)
+// Upcoming features list (to be added in steps 3–5)
 const ROADMAP = [
     {
         icon: LayoutTemplate,
@@ -77,7 +77,7 @@ const PITCH = [
     { icon: Lock, label: "Admin-reviewed, so people can trust it" }
 ];
 
-// প্রোফাইল ছবি/লোগো: Business-এর জন্য বাধ্যতামূলক। না থাকলে এখানেই আপলোড করা যায়।
+// Profile photo/logo: mandatory for Business accounts. Can be uploaded right here if missing.
 function LogoGate({ user, onError }) {
     const dispatch = useDispatch();
     const inputRef = useRef(null);
@@ -360,7 +360,7 @@ export default function BusinessPage() {
                     api.get("/api/v1/auth/me")
                 ]);
                 setInfo(reqRes.data?.data || null);
-                // Admin approve করে থাকলে সাথে সাথে নতুন অবস্থা দেখা যায়
+                // Immediately reflect the updated status if an Admin has approved it
                 if (meRes.data?.data) dispatch(setCurrentUser(meRes.data.data));
             } catch (err) {
                 setError(extractErrorMessage(err, "Could not load your business status"));
@@ -378,7 +378,7 @@ export default function BusinessPage() {
 
     const status = info?.status ?? user?.businessStatus ?? "none";
 
-    // অপেক্ষার সময় ৩০ সেকেন্ড পরপর (ও অ্যাপে ফিরলে) চুপচাপ আবার দেখা
+    // While pending, silently re-check every 30 seconds (and when returning to the app)
     useEffect(() => {
         if (status !== "pending") return undefined;
         const t = setInterval(() => load({ quiet: true }), 30000);

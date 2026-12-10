@@ -7,7 +7,7 @@ import { encryptApiKey, generateApiKey } from "../utils/apiKey.js";
 import { assertBusinessNameAllowed } from "../utils/businessName.js";
 import { decideSenderProvisioning } from "../../../vercel-api/lib/own-sender-helpers.js";
 
-// ডোমেইন নরমালাইজেশন ("https://Shop.Acme.com/path" -> "shop.acme.com")
+// Domain normalization ("https://Shop.Acme.com/path" -> "shop.acme.com")
 export const normalizeSenderDomain = raw => {
     const text = String(raw ?? "").trim().toLowerCase();
     if (!text) return "";
@@ -28,7 +28,7 @@ export const normalizeSenderDomain = raw => {
     return host;
 };
 
-// নাম থেকে নিরাপদ স্লাগ বানিয়ে ইউনিক username তৈরি ("Acme Stores" -> "acme_stores" / "acme_stores2")
+// Generate a safe slug from name to create a unique username ("Acme Stores" -> "acme_stores" / "acme_stores2")
 const slugifySenderName = name => {
     let base = String(name || "")
         .normalize("NFKD")
@@ -90,7 +90,7 @@ export const serializeSender = doc => {
     };
 };
 
-// নতুন BusinessSender + তার identity User + প্রথম API key তৈরি
+// Create new BusinessSender + its identity User + initial API key
 export const createSender = async ({
     owner,
     name,
@@ -98,8 +98,8 @@ export const createSender = async ({
     domain = "",
     emailFallback = false
 }) => {
-    // First-party প্ল্যাটফর্ম মালিক (যার অন্তত ১টি সক্রিয় isFirstParty সেন্ডার আছে) সাধারণ ৫-সেন্ডার সীমা থেকে অব্যাহতি পায়,
-    // তবে অসীম নয় — উচ্চ সেফটি সিলিং (ডিফল্ট ৫০০) বজায় থাকে।
+    // First-party platform owners (with at least 1 active isFirstParty sender) are exempt from the standard 5-sender limit,
+    // though not unlimited — a high safety ceiling (default 500) still applies.
     const hasFirstParty = await BusinessSender.exists({
         owner: owner._id,
         isFirstParty: true,
@@ -160,14 +160,14 @@ export const createSender = async ({
     }
 
     await sender.populate("identityUser", "username fullName avatar");
-    // apiKey শুধু এই একবার ফেরত যায়, আর কখনো দেখানো হয় না
+    // apiKey is returned only once here and never shown again
     return { sender: serializeSender(sender), apiKey: key };
 };
 
 
-// Phase 5: Approved AppLink-এর জন্য প্ল্যাটফর্ম-মালিকানাধীন নিজস্ব BusinessSender তৈরি বা idempotent অ্যাডপ্ট
+// Phase 5: Create or idempotently adopt a platform-owned dedicated BusinessSender for an approved AppLink
 export const provisionOrAdoptSenderForAppLink = async ({ appLink, fallbackOwner }) => {
-    // ১. প্ল্যাটফর্ম মালিক খুঁজে বের করা (SYNC_PLATFORM_OWNER_ID -> প্রথম active isFirstParty সেন্ডারের মালিক -> fallbackOwner)
+    // 1. Find platform owner (SYNC_PLATFORM_OWNER_ID -> owner of first active isFirstParty sender -> fallbackOwner)
     let platformOwner = null;
     const envOwnerId = String(process.env.SYNC_PLATFORM_OWNER_ID || "").trim();
     if (envOwnerId && mongoose.isValidObjectId(envOwnerId)) {
@@ -220,7 +220,7 @@ export const provisionOrAdoptSenderForAppLink = async ({ appLink, fallbackOwner 
         return { conflict: false, action: decision.action, sender: doc };
     }
 
-    // নতুন প্ল্যাটফর্ম-মালিকানাধীন সেন্ডার তৈরি (নিজস্ব identityUser + লোগো + নাম)
+    // Create new platform-owned sender (dedicated identityUser + logo + name)
     const cleanName = assertBusinessNameAllowed(appLink.name).slice(0, 40);
     const cleanDomain = normalizeSenderDomain(appLink.domain);
     const cleanAvatar = appLink.logoUrl || platformOwner.avatar || "";

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { MapPin, ExternalLink, Navigation } from "lucide-react";
 
-// OpenStreetMap Slippy Map টাইল স্থানাঙ্ক বের করা (কোনো API key লাগে না)
+// Compute OpenStreetMap Slippy Map tile coordinates (no API key required)
 export const getOsmTileInfo = (lat, lng, zoom = 15) => {
     const clampedLat = Math.max(-85.0511, Math.min(85.0511, Number(lat) || 0));
     const clampedLng = Math.max(-180, Math.min(180, Number(lng) || 0));

@@ -8,7 +8,7 @@ import {
     setStoredTokens
 } from "../services/api.js";
 
-// প্রোফাইলে পাসওয়ার্ড বদলানো। সফল হলে এই ডিভাইসে নতুন token বসে, বাকি সব ডিভাইস লগআউট হয়।
+// Change password from Profile. On success, sets a new token on this device and logs out all other devices.
 export default function ChangePasswordCard({ email = "" }) {
     const [current, setCurrent] = useState("");
     const [next, setNext] = useState("");

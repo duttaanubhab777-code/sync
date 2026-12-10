@@ -4,8 +4,8 @@ import { startDirectChat } from "../store/chatSlice.js";
 const errText = (err, fallback) =>
     err?.response?.data?.message || (typeof err === "string" ? err : err?.message) || fallback;
 
-// username থেকে ইউজার খুঁজে তার সাথে direct চ্যাট খোলে (না থাকলে তৈরি হয়)।
-// ফেরত: { conversation } অথবা { self: true }; ব্যর্থ হলে Error ছুড়ে।
+// Looks up a user by username and opens a direct chat with them (creating one if needed).
+// Returns: { conversation } or { self: true }; throws an Error on failure.
 export async function openChatByUsername(dispatch, username) {
     let user;
     try {

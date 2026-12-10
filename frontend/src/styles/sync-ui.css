@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Sync — UI kit: নিজস্ব select, তারিখ/সময় পপআপ, Wallpaper admin (wpa-*)
-   নিয়ম: শুধু transform/opacity অ্যানিমেট, backdrop-filter নেই → lag হয় না
+   Sync — UI kit: custom select, date/time popup, Wallpaper admin (wpa-*)
+   Rule: animates transform/opacity only, no backdrop-filter -> zero lag
    ========================================================================== */
 
 :root {
@@ -10,7 +10,7 @@
     --ui-pop-shadow: 0 30px 70px -18px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(130, 255, 190, 0.08) inset;
 }
 
-/* এই অ্যাপে global button reset নেই, তাই নতুন বাটনগুলোর browser-default (ধূসর ব্যাকগ্রাউন্ড/বর্ডার) আগেই সরানো */
+/* This app has no global button reset, so strip browser defaults (gray background/border) from new buttons upfront */
 .sync-ss-trigger, .sync-ss-opt, .sync-dt-trigger, .sync-dt-trigger-clear,
 .sync-dp-chip, .sync-dp-title, .sync-dp-day, .sync-dp-month, .sync-dp-link, .sync-dp-text-btn,
 .sync-wheel-item, .wpa-tab, .wpa-default-btn, .wpa-link, .wpa-search button {
@@ -31,7 +31,7 @@
 @keyframes sync-ui-card-in { from { opacity: 0; transform: translateY(18px) scale(0.97); } to { opacity: 1; transform: none; } }
 @keyframes sync-ui-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
-/* ---------- ব্যাকড্রপ + শিট (ফোনে নিচ থেকে, ডেস্কটপে মাঝখানে) ---------- */
+/* ---------- Backdrop + sheet (from bottom on mobile, centered on desktop) ---------- */
 .sync-ui-backdrop {
     position: fixed;
     inset: 0;
@@ -196,7 +196,7 @@
 @keyframes sync-ui-tick { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* ==========================================================================
-   তারিখ ও সময় (SyncDateTimePicker)
+   Date & time (SyncDateTimePicker)
    ========================================================================== */
 .sync-dt-trigger {
     position: relative;
@@ -348,7 +348,7 @@
 .sync-dp-link:hover { background: rgba(182, 243, 77, 0.1); }
 .sync-dp-link:active { transform: scale(0.95); }
 
-/* হুইল */
+/* Wheel */
 .sync-dp-wheels { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 0 6px; }
 .sync-dp-colon { font-size: 1.6rem; font-weight: 800; color: var(--mongo); padding-bottom: 3px; }
 .sync-wheel { position: relative; width: 92px; height: calc(var(--wheel-h, 220px)); }
@@ -410,7 +410,7 @@
 .sync-dp-text-btn.danger:hover { background: rgba(255, 93, 108, 0.12); color: var(--danger); }
 .sync-dp-next { display: none; }
 
-/* ফোনে: তারিখ ও সময় ধাপে ধাপে */
+/* Mobile: date and time step by step */
 @media (max-width: 820px) {
     .sync-dp { max-width: none; }
     .sync-dp.is-step-date .sync-dp-time { display: none; }
@@ -421,7 +421,7 @@
     .sync-dp .sync-wheel { --wheel-h: 236px; width: 104px; }
 }
 
-/* ডেস্কটপ: ক্যালেন্ডার ও সময় পাশাপাশি */
+/* Desktop: calendar and time side by side */
 @media (min-width: 821px) {
     .sync-dp { max-width: 720px; }
     .sync-dp-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 22px; align-items: start; padding-bottom: 12px; }
@@ -503,7 +503,7 @@
     border: 1px solid rgba(0, 237, 100, 0.24);
 }
 
-/* ফর্ম */
+/* Form */
 .wpa-input {
     width: 100%;
     min-height: 48px;
@@ -562,7 +562,7 @@
 .wpa-meta span { padding: 3px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; color: var(--text-2); background: rgba(255, 255, 255, 0.06); }
 .wpa-warn { margin-top: 9px; padding: 9px 12px; border-radius: 12px; font-size: 0.78rem; line-height: 1.45; color: #ffcf6b; background: rgba(255, 207, 107, 0.09); border: 1px solid rgba(255, 207, 107, 0.22); }
 
-/* স্লাইডার-সুইচ */
+/* Slider switch */
 .wpa-switch-row { display: flex; gap: 13px; align-items: flex-start; padding: 13px 14px; border-radius: 16px; cursor: pointer; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.18); transition: border-color 0.2s, background-color 0.2s; }
 .wpa-switch-row.is-on { border-color: rgba(0, 237, 100, 0.45); background: rgba(0, 237, 100, 0.07); }
 .wpa-switch-row input { position: absolute; opacity: 0; pointer-events: none; }
@@ -578,7 +578,7 @@
 .wpa-progress i { display: block; width: 100%; height: 100%; transform-origin: left; background: var(--grad-brand); transition: transform 0.2s linear; }
 .wpa-submit { width: 100%; }
 
-/* ক্যাটাগরি */
+/* Category */
 .wpa-cat-add { display: flex; gap: 8px; margin-bottom: 14px; }
 .wpa-cat-add .sync-btn { min-height: 48px; }
 .wpa-cat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -604,7 +604,7 @@
 .wpa-cat-lock { width: 40px; flex-shrink: 0; }
 .wpa-rename { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 0; }
 
-/* লাইব্রেরি */
+/* Library */
 .wpa-lib-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .wpa-lib-head h3 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
 .wpa-lib-head p { margin-top: 3px; font-size: 0.84rem; color: var(--text-2); }
@@ -701,7 +701,7 @@
 .wpa-empty b { color: var(--text); font-size: 0.98rem; }
 .wpa-empty span { font-size: 0.84rem; }
 
-/* ভাসমান move বার */
+/* Floating move bar */
 .wpa-movebar {
     position: sticky;
     bottom: 18px;
@@ -726,7 +726,7 @@
 .wpa-movebar-row .sync-ss-trigger { flex: 1; }
 .wpa-movebar-row .sync-btn { min-height: 44px; }
 
-/* ফোন */
+/* Mobile */
 @media (max-width: 820px) {
     .wpa { gap: 12px; }
     .wpa-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

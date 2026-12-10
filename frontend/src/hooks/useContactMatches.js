@@ -29,7 +29,7 @@ export default function useContactMatches() {
                 setStatus("denied");
                 return;
             }
-            // সার্ভার/নেটওয়ার্কের ভুল হলে আসল কারণটা দেখানো, যাতে বোঝা যায় কী হয়েছে
+            // Show the actual error reason on server/network failures so the user knows what went wrong
             setErrorMsg(
                 err?.response
                     ? extractErrorMessage(err, "Server error")
@@ -39,7 +39,7 @@ export default function useContactMatches() {
         }
     }, []);
 
-    // permission আগেই দেওয়া থাকলে খুলতেই অটো মিলিয়ে নেয়
+    // Auto-sync on open if permission was already granted
     useEffect(() => {
         if (mode !== "native") return;
         let alive = true;

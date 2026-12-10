@@ -1,8 +1,8 @@
 /* ==========================================================================
    Sync — Navbar + Buttons NEXT
-   • মোবাইল: ভাসমান dock; active আইকন উপরে উঠে গোল গ্রেডিয়েন্ট বাবল হয়, নিচে লেবেল
-   • ডেস্কটপ: সাইড rail; active আইটেমে বাঁ দিকে অ্যাকসেন্ট বার + টিন্ট
-   • বাটন: নতুন আকৃতি, রঙিন glow, শিন; শুধু transform/opacity অ্যানিমেট → lag নেই
+   • Mobile: floating dock; active icon lifts into a round gradient bubble with label below
+   • Desktop: side rail; active item gets a left accent bar + tint
+   • Buttons: new shape, colored glow, sheen; animates transform/opacity only -> zero lag
    ========================================================================== */
 
 /* ---------------- Buttons ---------------- */
@@ -25,7 +25,7 @@
     isolation: isolate;
     box-shadow: 0 10px 22px -10px var(--btn-glow), inset 0 1px 0 rgba(255, 255, 255, 0.38);
 }
-/* আগের blur glow বন্ধ; তার জায়গায় রঙিন box-shadow + শিন */
+/* Disable previous blur glow; replaced with colored box-shadow + sheen */
 .sync-btn.primary::after {
     content: "";
     position: absolute;
@@ -62,13 +62,13 @@
     .sync-icon-btn:hover { background: var(--grad-soft); color: var(--mongo); }
 }
 
-/* Light মোডে বাটন: সাদা লেখা + নরম shadow */
+/* Buttons in Light mode: white text + soft shadow */
 html[data-theme="light"] .sync-btn.primary { color: #fff; }
 html[data-theme="light"] .sync-btn.secondary { background: var(--bg-1); box-shadow: 0 1px 2px rgba(16, 35, 28, 0.06); }
 html[data-theme="light"] .sync-btn.secondary:hover:not(:disabled) { background: #f0f8f4; }
 html[data-theme="light"] .sync-btn.danger { background: rgba(224, 40, 59, 0.08); border-color: rgba(224, 40, 59, 0.28); color: #c81f33; }
 
-/* ---------------- Navbar: সাধারণ (রঙ/ব্যাজ) ---------------- */
+/* ---------------- Navbar: shared (colors/badges) ---------------- */
 .sync-nav-rail {
     background: var(--bg-1);
     border: 1px solid var(--line);
@@ -124,7 +124,7 @@ html[data-theme="light"] .sync-nav-rail { background: #fff; box-shadow: 0 16px 3
     .sync-nav-rail .sync-nav-item .sync-nav-label { font-size: 0.64rem; }
 }
 
-/* ---------------- Mobile floating dock (portrait/ছোট স্ক্রিন) ---------------- */
+/* ---------------- Mobile floating dock (portrait/small screens) ---------------- */
 @media (max-width: 820px) and (min-height: 541px), (max-width: 560px) {
     .sync-app-shell .sync-nav-rail {
         height: 70px;
@@ -161,7 +161,7 @@ html[data-theme="light"] .sync-nav-rail { background: #fff; box-shadow: 0 16px 3
 
     .sync-nav-rail .sync-nav-icon-wrap { width: 46px; height: 46px; border-radius: 17px; }
 
-    /* active: আইকন উপরে উঠে গ্রেডিয়েন্ট বাবল; dock-রঙের রিং দিয়ে "কাটা" ইফেক্ট */
+    /* active: icon lifts into a gradient bubble; dock-colored ring creates a "cutout" effect */
     .sync-app-shell .sync-nav-rail .sync-nav-item.active .sync-nav-icon-wrap {
         transform: translateY(-15px) scale(1.06);
         background: var(--grad-btn);

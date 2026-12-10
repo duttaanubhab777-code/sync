@@ -1,7 +1,7 @@
 import { encodeQr } from "./qrEncoder.js";
 import { qrInitials } from "./qrLink.js";
 
-// Sync লোগোর রঙ (গাঢ় করে নেওয়া, যাতে সাদা প্যানেলে স্ক্যানারের কন্ট্রাস্ট ভালো থাকে)
+// Sync logo color (darkened for strong scanner contrast on a white panel)
 const C_DEEP = "#0e5a3e";
 const C_LEAF = "#16804d";
 const C_TEAL = "#0d7f7a";
@@ -41,10 +41,10 @@ const brandGradient = (ctx, x, y, w, h) => {
     return g;
 };
 
-// QR-এর মডিউল আঁকা: পাশাপাশি মডিউল জুড়ে গোলাকার "তরল" ডিজাইন, তিন কোণে গোল finder, মাঝখানে ফাঁকা গোল জায়গা
+// Render QR modules: rounded "liquid" style joining adjacent modules, rounded finders in three corners, circular cutout in center
 function drawQrBody(ctx, qr, x0, y0, m) {
     const { size, modules } = qr;
-    const holeR = size * 0.2 * m; // মাঝের ছবির জায়গা (ECC-H এর সীমার অনেক ভেতরে)
+    const holeR = size * 0.2 * m; // Center avatar cutout (well within ECC-H tolerance)
     const cx = x0 + (size * m) / 2;
     const cy = y0 + (size * m) / 2;
 
@@ -66,12 +66,12 @@ function drawQrBody(ctx, qr, x0, y0, m) {
             const B = dark(x, y + 1) && !inHole(x, y + 1);
             const px = x0 + x * m;
             const py = y0 + y * m;
-            // কোনো কোণের দুই পাশেই প্রতিবেশী না থাকলে সেই কোণ গোল
+            // Round a corner if it has no neighbors on either adjacent side
             const tl = !L && !T ? r : 0;
             const tr = !R && !T ? r : 0;
             const br = !R && !B ? r : 0;
             const bl = !L && !B ? r : 0;
-            // একটু বড় করে আঁকা, যাতে জোড়ায় সূক্ষ্ম ফাঁক না থাকে
+            // Draw slightly oversized to prevent hairline gaps between joined modules
             const e = 0.4;
             const ax = px - (L ? e : 0);
             const ay = py - (T ? e : 0);
@@ -91,7 +91,7 @@ function drawQrBody(ctx, qr, x0, y0, m) {
     }
     ctx.fill();
 
-    // finder: বাইরে গোল রিং + ভেতরে গোল স্কয়ার
+    // Finder: outer rounded ring + inner rounded square
     const finder = (fx, fy) => {
         const x = x0 + fx * m;
         const y = y0 + fy * m;
@@ -114,7 +114,7 @@ function drawQrBody(ctx, qr, x0, y0, m) {
 }
 
 function drawCenterBadge(ctx, cx, cy, holeR, img, initials, m) {
-    // বাইরের সাদা গোল, তারপর ব্র্যান্ড গ্রেডিয়েন্ট রিং, তারপর ছবি/অক্ষর
+    // Outer white circle, then brand gradient ring, then photo/initials
     const outer = holeR + m * 0.55;
     ctx.save();
     ctx.beginPath();
@@ -164,24 +164,24 @@ const fitText = (ctx, text, maxW, startPx, weight) => {
     return px;
 };
 
-// ফুল কার্ড (শেয়ার/ডাউনলোডের ছবিও এটাই)
+// Full card (also used for share/download image)
 export async function renderQrCard(canvas, { link, name, username, avatar }) {
     try {
         await document.fonts?.ready;
     } catch {
-        /* ফন্ট না পেলে system font */
+        /* Fall back to system font if unavailable */
     }
     const [avatarImg, logoImg] = await Promise.all([loadImage(avatar), loadImage("/logo-mark.webp")]);
 
     const W = 720;
     const H = 980;
-    const dpr = 2; // পরিষ্কার ছবির জন্য ১৪৪০×১৯৬০
+    const dpr = 2; // 1440×1960 for a crisp output image
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // ব্যাকগ্রাউন্ড
+    // Background
     ctx.save();
     ctx.beginPath();
     rr(ctx, 0, 0, W, H, 56);
@@ -202,7 +202,7 @@ export async function renderQrCard(canvas, { link, name, username, avatar }) {
     glow(W - 60, H - 120, 480, "rgba(31,167,176,0.26)");
     ctx.restore();
 
-    // হেডার: লোগো + Sync
+    // Header: logo + Sync
     const logoS = 64;
     ctx.font = `800 46px ${FONT}`;
     ctx.textBaseline = "middle";
@@ -218,7 +218,7 @@ export async function renderQrCard(canvas, { link, name, username, avatar }) {
     ctx.textAlign = "left";
     ctx.fillText(wm, hx + logoS + 16, 52 + logoS / 2 + 2);
 
-    // সাদা প্যানেল
+    // White panel
     const panel = 560;
     const px = (W - panel) / 2;
     const py = 160;
@@ -233,14 +233,14 @@ export async function renderQrCard(canvas, { link, name, username, avatar }) {
     ctx.restore();
 
     const qr = encodeQr(link);
-    const quiet = 2; // সাদা কিনারা (মডিউলে)
+    const quiet = 2; // White quiet zone (in modules)
     const pad = 22;
     const m = (panel - pad * 2) / (qr.size + quiet * 2);
     const origin = px + pad + quiet * m;
     const { cx, cy, holeR } = drawQrBody(ctx, qr, origin, py + pad + quiet * m, m);
     drawCenterBadge(ctx, cx, cy, holeR, avatarImg, qrInitials(name, username), m);
 
-    // নিচের লেখা
+    // Bottom text
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
     const title = String(name || username || "Sync user");

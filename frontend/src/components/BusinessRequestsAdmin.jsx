@@ -43,7 +43,7 @@ const fmt = value => {
     });
 };
 
-// reject-এর কারণ লেখার ছোট পপআপ (native prompt নয়, অ্যাপের নিজের স্টাইলে)
+// Compact modal for entering a rejection reason (styled to match the app instead of native prompt)
 function RejectDialog({ row, busy, onCancel, onConfirm }) {
     const [note, setNote] = useState("");
     useEffect(() => {
@@ -107,7 +107,7 @@ function RejectDialog({ row, busy, onCancel, onConfirm }) {
     );
 }
 
-// Admin / Super Admin: Business অনুরোধ দেখা, approve, reject, suspend / restore
+// Admin / Super Admin: view, approve, reject, suspend / restore Business requests
 export default function BusinessRequestsAdmin({
     flashSuccess,
     flashError,
@@ -221,7 +221,7 @@ export default function BusinessRequestsAdmin({
         } finally {
             setLoading(false);
         }
-        // flashError প্রতি রেন্ডারে নতুন ফাংশন, তাই শুধু filter/page বদলালে লোড
+        // flashError is recreated every render, so only reload when filter/page changes
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filter, page]);
 

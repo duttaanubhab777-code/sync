@@ -361,7 +361,7 @@ const chatSlice = createSlice({
                 }
             }
         },
-        // ব্যর্থ মেসেজ আবার "পাঠানো হচ্ছে" অবস্থায় (Retry চাপলে)
+        // Reset failed message back to "sending" state (on Retry click)
         markMessageRetrying(state, action) {
             const { conversationId, clientMsgId } = action.payload;
             const bucket = ensureConvBucket(state, conversationId);
@@ -372,7 +372,7 @@ const chatSlice = createSlice({
                 msg.errorCode = null;
             }
         },
-        // বাতিল/মুছে ফেলা আপলোড-মেসেজ চ্যাট থেকে সরানো
+        // Remove cancelled/deleted upload message from chat
         removeLocalMessage(state, action) {
             const { conversationId, clientMsgId } = action.payload;
             const bucket = state.messagesByConv[String(conversationId)];
@@ -400,7 +400,7 @@ const chatSlice = createSlice({
             );
             if (idx !== -1) {
                 bucket.items[idx] = { ...message, optimistic: false, failed: false };
-                // sync/socket আগেই একই মেসেজ এনে থাকলে দ্বিতীয় কপি সরানো
+                // Remove duplicate copy if sync/socket already delivered the same message
                 bucket.items = bucket.items.filter(
                     (m, i) =>
                         i === idx ||
@@ -829,7 +829,7 @@ const chatSlice = createSlice({
                     );
                     bucket.items = [...older, ...bucket.items];
                 } else {
-                    // চ্যাট আবার খুললে/রিফ্রেশে যেসব মেসেজ এখনো আপলোড বা পাঠানো চলছে সেগুলো হারাবে না
+                    // Preserve messages still uploading or sending when reopening/refreshing chat
                     const serverClientIds = new Set(
                         messages.map(m => m.clientMsgId).filter(Boolean)
                     );

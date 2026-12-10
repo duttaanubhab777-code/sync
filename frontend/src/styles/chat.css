@@ -503,7 +503,7 @@
     background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
     animation: sync-shimmer 1.2s linear infinite;
 }
-/* compress / signature আনার সময় (শতাংশ জানা নেই): একটা আলো বারের ওপর দিয়ে চলতে থাকে */
+/* While compressing / fetching signature (unknown percentage): shimmer light sweeps across bar */
 .sync-upload-fill.indeterminate {
     width: 38%;
     transition: none;
@@ -842,7 +842,7 @@
     font-weight: 800;
 }
 
-/* চ্যাট হেডারের ডান পাশের অ্যাকশন বাটন */
+/* Action buttons on the right side of the chat header */
 .sync-chat-header-right {
     display: flex;
     align-items: center;

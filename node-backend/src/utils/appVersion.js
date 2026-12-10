@@ -1,14 +1,14 @@
-// Android APK-র User-Agent-এ "SyncApp/1.0.<build>" থাকে (GitHub Actions বসায়)।
-//  - ওয়েব/PWA/অন্য ক্লায়েন্ট      -> null  (অ্যাপ নয়, কিছু রেকর্ড হয় না)
-//  - পুরনো APK ("SyncApp/1.0")      -> 0     (build নম্বর নেই, সবচেয়ে পুরনো ধরা হয়)
-//  - নতুন APK ("SyncApp/1.0.32")    -> 32
+// Android APK User-Agent contains "SyncApp/1.0.<build>" (injected by GitHub Actions).
+//  - Web/PWA/other clients        -> null  (not the app, nothing recorded)
+//  - Legacy APK ("SyncApp/1.0")   -> 0     (no build number, treated as oldest)
+//  - New APK ("SyncApp/1.0.32")   -> 32
 export const parseAppBuild = userAgent => {
     const m = /SyncApp\/1\.0(?:\.(\d+))?(?![\d.])/.exec(String(userAgent || ""));
     if (!m) return null;
     return m[1] ? Number(m[1]) : 0;
 };
 
-// latest থেকে কত build পিছিয়ে: build অজানা (null) বা latest অজানা হলে null
+// Builds behind latest: returns null if current build or latest is unknown
 export const buildsBehind = (build, latestBuild) => {
     if (build === null || build === undefined) return null;
     if (!latestBuild) return null;

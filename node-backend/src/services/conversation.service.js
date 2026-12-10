@@ -5,8 +5,8 @@ import { isUserOnline } from "../socket/store.js";
 
 export const POPULATE_MEMBERS = { path: "members", select: PUBLIC_USER_FIELDS };
 
-// meId দিলে সেই ইউজারের নিজের unread সংখ্যা ও (direct চ্যাটে) partner যোগ হয়।
-// meId না দিলে "সবার জন্য এক" payload হয় (socket broadcast-এ এটাই ব্যবহার করো)।
+// When meId is provided, includes that user's unread count and (for direct chats) the partner.
+// When meId is omitted, builds a shared payload for everyone (use this for socket broadcasts).
 export const serializeConversation = (conv, meId) => {
     const o =
         typeof conv.toObject === "function"
@@ -51,15 +51,15 @@ export const serializeConversation = (conv, meId) => {
     return out;
 };
 
-// নির্দিষ্ট ইউজারদের সব ডিভাইসে ইভেন্ট পাঠানো
-// (খালি তালিকায় io.to([]) সবাইকে পাঠিয়ে দেয়, তাই আগে থামানো হয়)
+// Emit event to all devices of the specified users
+// (Calling io.to([]) with an empty list broadcasts to everyone, so return early)
 export const emitToUsers = (io, userIds, event, payload) => {
     const rooms = [...new Set(userIds.map(id => `user:${idOf(id)}`))];
     if (rooms.length === 0) return;
     io.to(rooms).emit(event, payload);
 };
 
-// নতুন চ্যাটে ঢুকলে এই ইউজারদের চলতি socket গুলো conv রুমে ঢোকানো (typing/presence এর জন্য)
+// Join these users' active sockets into the conv room when entering a new chat (for typing/presence)
 export const joinConversationRoom = (io, userIds, conversationId) => {
     const rooms = userIds.map(id => `user:${idOf(id)}`);
     if (rooms.length === 0) return;
@@ -72,7 +72,7 @@ export const leaveConversationRoom = (io, userIds, conversationId) => {
     io.in(rooms).socketsLeave(`conv:${conversationId}`);
 };
 
-// আমার সব direct চ্যাটের অপর পক্ষের id (এদেরকেই "contact" ধরা হয়)
+// IDs of the other party in all of my direct chats (treated as "contacts")
 export const getContactIds = async userId => {
     const convs = await Conversation.find(
         { type: "direct", members: userId },
@@ -87,7 +87,7 @@ export const getContactIds = async userId => {
     return [...set];
 };
 
-// ইউজারের সব চ্যাট মিলিয়ে মোট না-পড়া মেসেজ (অ্যাপ আইকনের badge সংখ্যা, WhatsApp-এর মতো)
+// Total unread messages across all of the user's chats (app icon badge count, like WhatsApp)
 export const getTotalUnread = async userId => {
     const key = String(userId || "");
     if (!mongoose.isValidObjectId(key)) return 0;

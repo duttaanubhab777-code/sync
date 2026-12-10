@@ -1,12 +1,12 @@
 /* ==========================================================================
-   Fixes: স্ক্রিন উচ্চতা, landscape লেআউট, মোবাইল Contact পেজ
-   এই ফাইল সবার শেষে লোড হয় (index.css)
+   Fixes: viewport height, landscape layout, mobile Contact page
+   Loaded last (index.css)
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   ১) স্ক্রিন উচ্চতা
-   --app-h কে main.jsx এর initViewportHeight() আসল মাপ দিয়ে বসায়।
-   JS এর আগে/ছাড়া 100vh বা 100dvh (যা ব্রাউজার বোঝে) ফলব্যাক।
+   1) Viewport height
+   --app-h is set to the actual measurement by initViewportHeight() in main.jsx.
+   Falls back to 100vh or 100dvh (whichever browser supports) before/without JS.
    -------------------------------------------------------------------------- */
 :root {
     --app-h: 100vh;
@@ -33,7 +33,7 @@ body,
     min-height: 0;
 }
 
-/* স্ক্রল হওয়া সব কনটেইনারে ছোঁয়া স্ক্রল মসৃণ ও পেজের বাইরে "ঝুলে" না যায় */
+/* Smooth touch scrolling on all scroll containers without overscroll bounce outside the page */
 .sync-messages-viewport,
 .sync-conv-list,
 .sync-stories-list,
@@ -48,7 +48,7 @@ body,
     overscroll-behavior-y: contain;
 }
 
-/* flex ভেতরে স্ক্রল কনটেইনার যেন সঙ্কুচিত হতে পারে (না হলে স্ক্রল না হয়ে বাইরে উপচে যায়) */
+/* Allow scroll containers inside flex to shrink (otherwise they overflow instead of scrolling) */
 .sync-workspace,
 .sync-main-frame,
 .sync-chat-layout,
@@ -62,7 +62,7 @@ body,
 }
 
 /* --------------------------------------------------------------------------
-   ২) Landscape (ফোন আড়াআড়ি ধরলে): নিচের dock এর বদলে বাঁ পাশে সরু rail
+   2) Landscape (phone held sideways): slim left rail instead of bottom dock
    -------------------------------------------------------------------------- */
 @media (orientation: landscape) and (max-height: 540px) and (min-width: 561px) {
     .sync-app-shell {
@@ -107,7 +107,7 @@ body,
 
     .sync-global-topbar { height: 34px; min-height: 34px; padding: 0 10px; }
 
-    /* কম উচ্চতায় হেডার/কম্পোজার ছোট */
+    /* Compact header/composer on short viewports */
     .sync-pane-header { min-height: 50px; }
     .sync-sidebar-controls { padding: 0 12px 8px; }
     .sync-chat-header { min-height: 54px; }
@@ -115,10 +115,10 @@ body,
     .sync-composer-wrap { padding: 4px 10px 6px; padding-bottom: max(6px, var(--safe-bottom)); }
     .sync-msg-bubble { max-width: min(72%, 560px); }
 
-    /* চ্যাট লিস্ট: বেশি চওড়া স্ক্রিনে সারি টানটান না হয়ে মাঝখানে থাকে */
+    /* Chat list: center rows instead of stretching across wide screens */
     .sync-conv-list { padding: 0 12px 8px; }
 
-    /* ইনফো ড্রয়ার: পুরো স্ক্রিন না ঢেকে পাশ থেকে প্যানেল */
+    /* Info drawer: side panel instead of covering full screen */
     .sync-info-drawer {
         left: auto;
         width: min(420px, 100%);
@@ -126,7 +126,7 @@ body,
         animation-name: sync-slide-left;
     }
 
-    /* বটম শিট/মোডাল: আড়াআড়ি স্ক্রিনে চওড়া না হয়ে মাঝখানে, উচ্চতা ভেতরে স্ক্রল */
+    /* Bottom sheet/modal: centered instead of full-width in landscape, scrollable inner height */
     .sync-modal-card {
         max-width: 560px;
         margin: 0 auto;
@@ -137,14 +137,14 @@ body,
     .sync-attach-sheet { max-height: calc(var(--app-h) * 0.96); overflow-y: auto; }
     .sync-more-panel { max-width: 520px; margin: 0 auto; max-height: calc(var(--app-h) * 0.96); overflow-y: auto; }
 
-    /* প্রোফাইল / অ্যাডমিন / আপডেট পেজ */
+    /* Profile / Admin / Updates pages */
     .sync-profile-page,
     .sync-admin-page { padding: 12px 18px 24px; }
     .sync-profile-container { max-width: 780px; gap: 12px; }
     .sync-profile-card { padding: 16px; gap: 12px; }
     .sync-profile-cover { height: 80px; }
 
-    /* ---------- Login / Register: বাঁয়ে ছোট ব্র্যান্ড, ডানে ফর্ম ---------- */
+    /* ---------- Login / Register: compact brand on left, form on right ---------- */
     .sync-auth-page {
         grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
         align-content: stretch;
@@ -161,7 +161,7 @@ body,
     .sync-auth-card { padding: 18px 20px; border-radius: 22px; max-width: 520px; }
     .sync-auth-head h1 { font-size: 1.3rem; }
 
-    /* ---------- Contact পেজ ---------- */
+    /* ---------- Contact page ---------- */
     .sync-contact-page { padding: 8px 18px 20px; }
     .sync-contact-main { margin: 8px auto 14px; max-width: 640px; }
     .sync-contact-card { padding: 18px 22px; border-radius: 22px; }
@@ -176,13 +176,13 @@ body,
     .sync-cf-ctl input { height: 42px; }
     .sync-cf-ctl textarea { min-height: 84px; }
 
-    /* স্টোরি viewer */
+    /* Story viewer */
     .sync-story-player { padding: 8px 14px 10px; }
 }
 
 /* --------------------------------------------------------------------------
-   ৩) Contact পেজ — মোবাইল (portrait) এ পুরো অ্যাপের মতো বড়, আঙুল-বান্ধব
-   (আগে ডেস্কটপের ছোট ফন্ট/ছোট বক্স সরু হয়ে থাকত)
+   3) Contact page — full app-sized, thumb-friendly on mobile (portrait)
+   (previously rendered narrow with desktop's small fonts/boxes)
    -------------------------------------------------------------------------- */
 @media (max-width: 560px) {
     .sync-contact-page {
@@ -218,7 +218,7 @@ body,
     .sync-collab-note { max-width: none; font-size: 0.78rem; }
 }
 
-/* খুব ছোট ফোনে উপরের বারে বাটন উপচে না যায় */
+/* Prevent top bar buttons from overflowing on very small phones */
 @media (max-width: 380px) {
     .sync-contact-brand { font-size: 0.96rem; gap: 5px; }
     .sync-contact-brand img { width: 27px; height: 27px; }
@@ -229,9 +229,9 @@ body,
 
 
 /* --------------------------------------------------------------------------
-   Contact পেজ: কার্ড সরু (≈270px) হয়ে যাওয়ার সমাধান
-   আগে chat-এর "Contact message card"-এর স্টাইল একই class নামে (sync-contact-card/head/sub)
-   এই পেজেও ঢুকে পড়ত। ওটা এখন sync-cmsg-* নামে আলাদা; এখানে পেজের কার্ড পুরো প্রস্থ নেওয়ার নিশ্চয়তা।
+   Contact page: fix narrow card (~270px) issue
+   Previously chat's "Contact message card" styles collided via shared class names (sync-contact-card/head/sub)
+   on this page. Those are now separated as sync-cmsg-*; this ensures the page card takes full width.
    -------------------------------------------------------------------------- */
 .sync-contact-main { width: 100%; max-width: 620px; }
 .sync-contact-card { width: 100%; max-width: none; display: block; }
@@ -242,7 +242,7 @@ body,
 }
 
 /* --------------------------------------------------------------------------
-   Admin → Login History (শেষ ২০টা লগইন: কে, কোন IP, IST সময়)
+   Admin -> Login History (last 20 logins: who, IP, IST time)
    -------------------------------------------------------------------------- */
 .sync-loginlog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sync-loginlog-state { display: flex; align-items: center; gap: 8px; padding: 18px 4px; }
@@ -353,7 +353,7 @@ body,
 }
 
 /* --------------------------------------------------------------------------
-   Admin → App Versions (কে কোন Android build-এ, latest থেকে কত পিছনে)
+   Admin -> App Versions (which Android build each user is on, how far behind latest)
    -------------------------------------------------------------------------- */
 .sync-appver-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .sync-appver-stat { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg-1); }

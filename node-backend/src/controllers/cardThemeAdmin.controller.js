@@ -11,7 +11,7 @@ import {
     validateThemeTokens
 } from "../../../shared/card-themes.js";
 
-// GET /api/v1/admin/card-themes — সব থিম দেখা (active + deprecated)
+// GET /api/v1/admin/card-themes — list all themes (active + deprecated)
 export const listAdminCardThemes = asyncHandler(async (req, res) => {
     const overrides = await CardTheme.find().lean();
     const themes = mergeThemeCatalogue(overrides, { includeDeprecated: true });
@@ -26,7 +26,7 @@ export const listAdminCardThemes = asyncHandler(async (req, res) => {
     );
 });
 
-// PUT /api/v1/admin/card-themes/:id — নতুন থিম তৈরি বা আপডেট (ভার্সন অটো-ইনক্রিমেন্ট + অডিট লগ)
+// PUT /api/v1/admin/card-themes/:id — create or update a theme (auto-increments version + audit log)
 export const upsertAdminCardTheme = asyncHandler(async (req, res) => {
     const id = sanitizeThemeId(req.params.id);
     if (!id) throw new ApiError(400, "Invalid theme id");
@@ -70,7 +70,7 @@ export const upsertAdminCardTheme = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, { theme: doc }, "Card theme saved"));
 });
 
-// POST /api/v1/admin/card-themes/:id/deprecate — ডিলিট করার আগে deprecated মার্ক করা
+// POST /api/v1/admin/card-themes/:id/deprecate — mark as deprecated before deleting
 export const deprecateAdminCardTheme = asyncHandler(async (req, res) => {
     const id = sanitizeThemeId(req.params.id);
     if (!id) throw new ApiError(400, "Invalid theme id");
@@ -115,7 +115,7 @@ export const deprecateAdminCardTheme = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, { theme: doc }, "Card theme deprecated"));
 });
 
-// DELETE /api/v1/admin/card-themes/:id — শুধু deprecated থিমই ডিলিট করা যাবে (active সরাসরি ডিলিট বন্ধ)
+// DELETE /api/v1/admin/card-themes/:id — only deprecated themes can be deleted (direct deletion of active themes is blocked)
 export const deleteAdminCardTheme = asyncHandler(async (req, res) => {
     const id = sanitizeThemeId(req.params.id);
     if (!id) throw new ApiError(400, "Invalid theme id");

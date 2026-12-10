@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# `npx cap add android` এর পর চালানো হয় (GitHub Actions থেকে)।
-# অ্যাপের permission, আইকন, splash, Firebase (google-services.json), WhatsApp-style push notification
-# ও version এখানে সেট হয়, তাই android/ ফোল্ডার repo তে রাখতে হয় না।
+# Executed after `npx cap add android` (from GitHub Actions).
+# Configures app permissions, icons, splash screen, Firebase (google-services.json), WhatsApp-style push notifications,
+# and version here so the android/ folder doesn't need to be committed to the repo.
 set -euo pipefail
 cd "$(dirname "$0")/.."   # mobile/
 
@@ -17,14 +17,14 @@ SPLASH_BG="#031512"
 NOTIF_COLOR="#00ED64"
 VERSION_CODE="${VERSION_CODE:-1}"
 
-# ImageMagick: নতুন ভার্সনে `magick`, পুরনোতে `convert`
+# ImageMagick: `magick` in newer versions, `convert` in older ones
 IM="$(command -v magick || command -v convert || true)"
 if [ -z "$IM" ]; then
     echo "ImageMagick পাওয়া যায়নি (apt install imagemagick)" >&2
     exit 1
 fi
 
-# ---------- 0. Firebase google-services.json বসানো ----------
+# ---------- 0. Place Firebase google-services.json ----------
 if [ -f "google-services.json" ]; then
     cp -f "google-services.json" "android/app/google-services.json"
     echo "google-services.json copied to android/app/google-services.json"
@@ -32,7 +32,7 @@ else
     echo "WARNING: mobile/google-services.json পাওয়া যায়নি!" >&2
 fi
 
-# ---------- 1. Permissions ও Firebase Messaging Service (AndroidManifest.xml) ----------
+# ---------- 1. Permissions and Firebase Messaging Service (AndroidManifest.xml) ----------
 python3 - "$MANIFEST" <<'PY'
 import sys
 path = sys.argv[1]
@@ -53,21 +53,21 @@ perms = [
     "android.permission.ACCESS_COARSE_LOCATION",
     "android.permission.RECORD_AUDIO",
     "android.permission.READ_CONTACTS",
-    # @capacitor-community/contacts এর permission alias READ + WRITE দুটোই ধরে। WRITE_CONTACTS manifest-এ না থাকলে
-    # Capacitor "Missing the following permissions in AndroidManifest.xml" বলে request রিজেক্ট করে দেয়,
-    # ফলে Contacts permission-এর ডায়ালগ কখনোই আসে না। (অ্যাপ কোনো contact লেখে না, শুধু পড়ে।)
+    # @capacitor-community/contacts permission alias expects both READ + WRITE. Without WRITE_CONTACTS in the manifest,
+    # Capacitor rejects the request with "Missing the following permissions in AndroidManifest.xml",
+    # so the Contacts permission dialog never appears. (The app never writes contacts, only reads them.)
     "android.permission.WRITE_CONTACTS",
     "android.permission.MODIFY_AUDIO_SETTINGS",
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.VIBRATE",
     "android.permission.WAKE_LOCK",
     "android.permission.RECEIVE_BOOT_COMPLETED",
-    # আপলোড চলাকালীন অ্যাপ minimize করলেও OS যেন প্রসেস না মারে (UploadKeepAliveService)
+    # Prevent the OS from killing the process if the app is minimized during an upload (UploadKeepAliveService)
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
-    # নোটিফিকেশনের "Update Now" দিয়ে নামানো APK ইনস্টল করার জন্য
+    # Required to install the APK downloaded via the notification's "Update Now" button
     "android.permission.REQUEST_INSTALL_PACKAGES",
-    # অ্যাপ আইকনের unread badge সংখ্যা (বিভিন্ন কোম্পানির লঞ্চারের জন্য)
+    # App icon unread badge count (for various OEM launchers)
     "com.sec.android.provider.badge.permission.READ",
     "com.sec.android.provider.badge.permission.WRITE",
     "com.htc.launcher.permission.READ_SETTINGS",
@@ -118,13 +118,13 @@ app_extras = """
             </intent-filter>
         </service>
 
-        <!-- ছবি/ভিডিও আপলোড background-এ চালু রাখার foreground service -->
+        <!-- Foreground service to keep image/video uploads running in the background -->
         <service
             android:name=".UploadKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- অ্যাপ আপডেট: নোটিফিকেশনের "Update Now" বাটন -> ডাউনলোড -> ইনস্টল -->
+        <!-- App update: notification "Update Now" button -> download -> install -->
         <receiver
             android:name=".UpdateActionReceiver"
             android:exported="false" />
@@ -158,9 +158,9 @@ app_extras = """
 if "SyncMessagingService" not in s:
     s = s.replace("</application>", app_extras + "    </application>", 1)
 
-# Android App Links: https://<sync-domain>/u/<username> (QR code / শেয়ার করা লিংক) অ্যাপেই খুলবে।
-# Google Lens, ক্যামেরা বা ব্রাউজার থেকে লিংকে ট্যাপ করলে ব্রাউজারের বদলে সরাসরি Sync অ্যাপ।
-# যাচাই হয় https://<domain>/.well-known/assetlinks.json দিয়ে (node-backend সেটা serve করে)।
+# Android App Links: https://<sync-domain>/u/<username> (QR code / shared link) opens directly in the app.
+# Tapping the link in Google Lens, camera, or browser launches the Sync app instead of the browser.
+# Verified via https://<domain>/.well-known/assetlinks.json (served by node-backend).
 if "android:autoVerify" not in s:
     import json, re
     host = "sync-5lfm.onrender.com"
@@ -177,13 +177,13 @@ if "android:autoVerify" not in s:
                 <data android:scheme="https" android:host="{host}" android:pathPrefix="/u/" />
             </intent-filter>
         """
-    # Capacitor-এর টেমপ্লেটে প্রথম <activity> হলো MainActivity
+    # The first <activity> in Capacitor's template is MainActivity
     s = s.replace("</activity>", link_filter + "</activity>", 1)
 
 open(path, "w", encoding="utf-8").write(s)
 PY
 
-# ---------- 2. App icon (adaptive + legacy) এবং Notification status bar icon ----------
+# ---------- 2. App icon (adaptive + legacy) and Notification status bar icon ----------
 mkdir -p "$RES/mipmap-anydpi-v26" "$RES/values" "$RES/drawable"
 
 for pair in mdpi:48:108:24 hdpi:72:162:36 xhdpi:96:216:48 xxhdpi:144:324:72 xxxhdpi:192:432:96; do
@@ -223,12 +223,12 @@ for name in ic_launcher ic_launcher_round; do
 XML
 done
 
-# ---------- 2b. Native Java Classes: MainActivity.java ও SyncMessagingService.java ----------
+# ---------- 2b. Native Java Classes: MainActivity.java and SyncMessagingService.java ----------
 JAVA_DIR="$APP/java/com/sync/chat"
-# ---------- নোটিফিকেশন সাউন্ড (res/raw) ----------
-# নাম শুধু lowercase [a-z0-9_]; sounds.js এর notify/done চাইম থেকে রেন্ডার করা
+# ---------- Notification sounds (res/raw) ----------
+# Names must be lowercase [a-z0-9_] only; rendered from the notify/done chimes in sounds.js
 mkdir -p "$RES/raw"
-# ভয়েস রেকর্ডিংয়ের in-app সাউন্ড (SoundPool দিয়ে বাজে, WebView-এর অডিও-মোডের ওপর নির্ভর করে না)
+# In-app voice recording sounds (played via SoundPool, independent of WebView audio mode)
 for f in sync_notify sync_notice rec_start rec_pause rec_play rec_delete; do
     if [ -f "assets/sounds/$f.ogg" ]; then
         cp -f "assets/sounds/$f.ogg" "$RES/raw/$f.ogg"
@@ -284,9 +284,9 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    // ---- ভয়েস রেকর্ডিংয়ের সাউন্ড (start/pause/play/delete) ----
-    // WebView-এর Web Audio/<audio> মাইক চালু থাকলে কেটে যায় বা দেরিতে বাজে। নোটিফিকেশনের মতোই
-    // নেটিভ SoundPool-এ বাজালে মাইক চালু থাকলেও সাউন্ড সঙ্গে সঙ্গে ও প্রতিবার বাজে।
+    // ---- Voice recording sounds (start/pause/play/delete) ----
+    // WebView Web Audio/<audio> gets clipped or delayed while the mic is active. Just like notifications,
+    // playing via native SoundPool ensures the sound plays immediately and reliably even with the mic active.
     private static android.media.SoundPool syncSoundPool;
     private static final java.util.Map<String, Integer> syncSoundIds = new java.util.HashMap<>();
     private static final java.util.Set<Integer> syncSoundReady =
@@ -326,7 +326,7 @@ public class MainActivity extends BridgeActivity {
             android.media.SoundPool pool = syncSoundPool;
             Integer id = name != null ? syncSoundIds.get(name) : null;
             if (pool == null || id == null || !syncSoundReady.contains(id)) return false;
-            // আগের রেকর্ডিং-সাউন্ড (যেমন শেষ না-হওয়া start) থামিয়ে নতুনটা বাজে
+            // Stop any previous recording sound (e.g., an unfinished start) before playing the new one
             if (syncLastStream != 0) pool.stop(syncLastStream);
             int stream = pool.play(id, 1f, 1f, 1, 0, 1f);
             syncLastStream = stream;
@@ -336,9 +336,9 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    // ফোনের Back বাটন: আগে ওয়েব অংশকে সামলাতে দেয় (পপআপ বন্ধ / আগের পেজে ফেরা)।
-    // একদম হোম পেজে থাকলে অ্যাপ বন্ধ না করে শুধু মিনিমাইজ করে (WhatsApp-এর মতো)।
-    // (@capacitor/app প্লাগিন নেই, তাই আগে Back চাপলেই পুরো অ্যাপ বন্ধ হয়ে যেত)
+    // Hardware Back button: let the web layer handle it first (close popups / go to previous page).
+    // When already on the home page, minimize the app instead of closing it (WhatsApp-style).
+    // (Without @capacitor/app plugin, pressing Back previously closed the entire app)
     private void registerSyncBackHandler() {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -410,7 +410,7 @@ public class MainActivity extends BridgeActivity {
             pendingTargetUrl = targetUrl;
         }
 
-        // QR / প্রোফাইল লিংক (https://<domain>/u/<username>) থেকে অ্যাপ খুললে সরাসরি ওই চ্যাটে
+        // Opening the app from a QR / profile link (https://<domain>/u/<username>) navigates straight to that chat
         android.net.Uri data = intent.getData();
         if (data != null && Intent.ACTION_VIEW.equals(intent.getAction())) {
             String path = data.getPath();
@@ -445,7 +445,7 @@ public class MainActivity extends BridgeActivity {
             return url != null ? url : "";
         }
 
-        // QR কার্ডের ছবি শেয়ার: WebView-তে navigator.share(files) চলে না, তাই নেটিভ Share sheet
+        // Share QR card image: navigator.share(files) doesn't work in WebView, so use the native Share sheet
         @JavascriptInterface
         public boolean shareImage(String base64Png, String fileName, String text) {
             try {
@@ -477,7 +477,7 @@ public class MainActivity extends BridgeActivity {
             }
         }
 
-        // QR কার্ডের ছবি গ্যালারিতে (Pictures/Sync) সেভ
+        // Save QR card image to the gallery (Pictures/Sync)
         @JavascriptInterface
         public boolean saveImage(String base64Png, String fileName) {
             try {
@@ -510,13 +510,13 @@ public class MainActivity extends BridgeActivity {
             }
         }
 
-        // ওয়েব অংশ মোট unread পাঠায় → লঞ্চার আইকনে badge (০ হলে মুছে যায়)
+        // Web layer sends total unread count → launcher icon badge (0 clears it)
         @JavascriptInterface
         public void setBadge(int count) {
             BadgeHelper.set(MainActivity.this, count);
         }
 
-        // ভয়েস রেকর্ডিংয়ের সাউন্ড: rec_start / rec_pause / rec_play / rec_delete (সফল হলে true)
+        // Voice recording sound: rec_start / rec_pause / rec_play / rec_delete (returns true on success)
         @JavascriptInterface
         public boolean playSound(String name) {
             return playSyncSound(name);
@@ -527,7 +527,7 @@ public class MainActivity extends BridgeActivity {
             BadgeHelper.set(MainActivity.this, 0);
         }
 
-        // আপলোড চলাকালীন foreground service চালু/বন্ধ (ওয়েব অংশের outbox ডাকে)
+        // Start/stop foreground service during uploads (called by the web layer's outbox)
         @JavascriptInterface
         public void setUploadActive(boolean active, String text) {
             if (active) {
@@ -565,8 +565,8 @@ import android.os.IBinder;
 import android.os.PowerManager;
 import androidx.core.app.NotificationCompat;
 
-// ছবি/ভিডিও আপলোড চলাকালীন চালু থাকে। অ্যাপ minimize বা স্ক্রিন অফ করলেও Android প্রসেসটা মেরে ফেলে না,
-// তাই WebView-এর আপলোড (ওয়েব অংশের outbox) মাঝপথে থামে না। আপলোড শেষ হলে ওয়েব অংশ এটা বন্ধ করে দেয়।
+// Runs while image/video uploads are in progress so Android won't kill the process if the app is minimized or screen is off,
+// keeping WebView uploads (web outbox) from stalling mid-way. Stopped by the web layer once uploads finish.
 public class UploadKeepAliveService extends Service {
     private static final String CHANNEL_ID = "sync_upload_v1";
     private static final int NOTIF_ID = 7421;
@@ -582,7 +582,7 @@ public class UploadKeepAliveService extends Service {
                 ctx.startService(i);
             }
         } catch (Exception ignored) {
-            // অ্যাপ ব্যাকগ্রাউন্ডে থাকলে Android 12+ শুরু করতে দেয় না; তখন সাধারণ আপলোডই চলবে
+            // Android 12+ forbids starting a foreground service from the background; fall back to normal upload in that case
         }
     }
 
@@ -652,7 +652,7 @@ public class UploadKeepAliveService extends Service {
             if (pm == null) return;
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sync:upload");
             wakeLock.setReferenceCounted(false);
-            wakeLock.acquire(30 * 60 * 1000L); // সর্বোচ্চ ৩০ মিনিট; আটকে থাকলেও ব্যাটারি শেষ করবে না
+            wakeLock.acquire(30 * 60 * 1000L); // Max 30 minutes; prevents battery drain even if something gets stuck
         } catch (Exception ignored) {
         }
     }
@@ -681,8 +681,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import me.leolin.shortcutbadger.ShortcutBadger;
 
-// অ্যাপ আইকনের unread সংখ্যা (WhatsApp-এর মতো)। Samsung, Xiaomi, Oppo/Realme, Vivo, Huawei, Sony ইত্যাদির লঞ্চারে কাজ করে।
-// Pixel/AOSP লঞ্চারে সংখ্যা আসে নোটিফিকেশনের number থেকে (SyncMessagingService এ বসানো হয়)।
+// App icon unread count (WhatsApp-style). Works on Samsung, Xiaomi, Oppo/Realme, Vivo, Huawei, Sony, etc. launchers.
+// On Pixel/AOSP launchers, the count comes from the notification number (set in SyncMessagingService).
 public final class BadgeHelper {
     private static final String PREFS = "sync_badge";
     private static final String KEY = "count";
@@ -704,7 +704,7 @@ public final class BadgeHelper {
                 ShortcutBadger.removeCount(context.getApplicationContext());
             }
         } catch (Throwable ignored) {
-            // কিছু লঞ্চার badge সাপোর্ট করে না, সমস্যা নেই
+            // Some launchers don't support badges; safe to ignore
         }
     }
 
@@ -777,11 +777,11 @@ public class SyncMessagingService extends MessagingService {
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
 
-        // Sync-এর নিজস্ব চাইম (res/raw/sync_notify.ogg ও sync_notice.ogg)
+        // Sync's custom chimes (res/raw/sync_notify.ogg and sync_notice.ogg)
         Uri messageSoundUri = soundUri(context, "sync_notify");
         Uri noticeSoundUri = soundUri(context, "sync_notice");
 
-        // পুরনো চ্যানেলের সাউন্ড লক হয়ে থাকে, তাই v2 চ্যানেল মুছে v3 বানানো হয়
+        // Old channel sounds are locked by the OS, so delete v2 channels and create v3
         nm.deleteNotificationChannel("sync_messages_v2");
         nm.deleteNotificationChannel("sync_notices_v2");
 
@@ -853,7 +853,7 @@ public class SyncMessagingService extends MessagingService {
         String noticeId = valueOr(data, "noticeId", "");
         String storyId = valueOr(data, "storyId", "");
 
-        // মেসেজ ফোনে পৌঁছেছে: অ্যাপ বন্ধ থাকলেও সার্ভারকে জানানো, যাতে প্রেরকের ডাবল টিক হয়
+        // Message arrived on device: notify the server even if the app is closed so the sender sees double ticks
         final String ackToken = valueOr(data, "ackToken", "");
         final String ackUserId = valueOr(data, "ackUserId", "");
         final String ackUrl = valueOr(data, "ackUrl", "");
@@ -880,7 +880,7 @@ public class SyncMessagingService extends MessagingService {
         if (title.isEmpty()) title = "Sync";
         if (body.isEmpty()) body = "You have a new message";
 
-        // ইউজার যদি অ্যাপ খুলে ঠিক ওই চ্যাটেই থাকে, তবে চ্যাটের উপরে বাড়তি পপআপ দেখানো হবে না
+        // If the user has the app open on that exact chat, suppress the extra popup notification
         if (
             !"notice".equals(type) &&
             MainActivity.isAppInForeground &&
@@ -899,13 +899,13 @@ public class SyncMessagingService extends MessagingService {
             return;
         }
 
-        // নতুন অ্যাপ ভার্সন: "Update Now" বাটনসহ আলাদা নোটিফিকেশন (চ্যাট/নোটিশের সাথে মেশে না)
+        // New app version: dedicated notification with an "Update Now" button (kept separate from chats/notices)
         if ("app_update".equals(type)) {
             AppUpdateHelper.showUpdateNotification(this, data);
             return;
         }
 
-        // সার্ভার থেকে আসা মোট unread (badgeCount) ও এই চ্যাটের unread (chatUnread)
+        // Total unread (badgeCount) and per-chat unread (chatUnread) from the server
         int badgeCount = parseCount(valueOr(data, "badgeCount", ""), -1);
         int chatUnread = parseCount(valueOr(data, "chatUnread", ""), 0);
         if (!"notice".equals(type) && badgeCount >= 0) {
@@ -1041,7 +1041,7 @@ public class SyncMessagingService extends MessagingService {
             .setGroup(GROUP_KEY_CHATS)
             .setContentIntent(contentIntent);
 
-        // লঞ্চারের সংখ্যা: প্রতিটা চ্যাটের নোটিফিকেশনে ওই চ্যাটের unread (যোগ করলে মোট হয়)
+        // Launcher count: each chat notification carries that chat's unread count (summing to the total)
         if (chatUnread > 0) {
             builder.setNumber(chatUnread);
             builder.setBadgeIconType(NotificationCompat.BADGE_ICON_LARGE);
@@ -1259,7 +1259,7 @@ public class SyncMessagingService extends MessagingService {
             os.close();
             conn.getResponseCode();
         } catch (Exception ignored) {
-            // নেট না থাকলে অ্যাপ খোলার সময় delivered হবে
+            // If offline, it will be marked delivered when the app opens
         } finally {
             if (conn != null) conn.disconnect();
         }
@@ -1371,7 +1371,7 @@ public class SyncMessagingService extends MessagingService {
 }
 JAVA
 
-# ---------- 2c. অ্যাপ আপডেট: নোটিফিকেশন "Update Now" -> ডাউনলোড -> ইনস্টল ----------
+# ---------- 2c. App update: notification "Update Now" -> download -> install ----------
 mkdir -p "$RES/xml"
 cat > "$RES/xml/sync_update_paths.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
@@ -1386,7 +1386,7 @@ package com.sync.chat;
 
 import androidx.core.content.FileProvider;
 
-// Capacitor-এর নিজের FileProvider-এর সাথে যেন সংঘাত না হয়, তাই আলাদা সাবক্লাস
+// Separate subclass to avoid conflicting with Capacitor's own FileProvider
 public class SyncUpdateFileProvider extends FileProvider {
 }
 JAVA
@@ -1414,8 +1414,8 @@ import java.io.File;
 import java.util.Map;
 
 /**
- * Android অ্যাপের নিজস্ব আপডেট: নতুন ভার্সনের নোটিফিকেশনে "Update Now" চাপলে
- * APK ডাউনলোড হয়, শেষ হলে ইনস্টলার খোলে (ফোনের নিয়মে শেষে একবার "Install" চাপতে হয়)।
+ * Built-in Android app updater: tapping "Update Now" on a new version notification
+ * downloads the APK and launches the installer once done (Android requires a final "Install" tap).
  */
 public class AppUpdateHelper {
     public static final String CHANNEL_UPDATES = "sync_updates_v1";
@@ -1500,7 +1500,7 @@ public class AppUpdateHelper {
         return PendingIntent.getBroadcast(context, req, intent, piFlags());
     }
 
-    /** FCM "app_update" ডাটা থেকে "Update Now" বাটনসহ নোটিফিকেশন */
+    /** Notification with "Update Now" button built from FCM "app_update" data */
     public static void showUpdateNotification(Context context, Map<String, String> data) {
         int build = parseInt(data.get("build"));
         String version = data.get("version") != null ? data.get("version") : "";
@@ -1512,7 +1512,7 @@ public class AppUpdateHelper {
             ? data.get("body")
             : "Improvements and bug fixes.";
 
-        // ইতিমধ্যে এই (বা নতুন) ভার্সন থাকলে কিছু দেখানো হবে না
+        // Do not show if this version (or a newer one) is already installed
         if (build > 0 && installedBuild(context) >= build) return;
 
         ensureChannel(context);
@@ -1571,7 +1571,7 @@ public class AppUpdateHelper {
         return dir == null ? null : new File(dir, "Sync-" + build + ".apk");
     }
 
-    /** সর্বশেষ নামানো APK (যদি ঠিকমতো নামা শেষ হয়) */
+    /** Most recently downloaded APK (if downloaded completely) */
     public static File readyApk(Context context) {
         SharedPreferences sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         int build = sp.getInt("done_build", 0);
@@ -1593,11 +1593,11 @@ public class AppUpdateHelper {
         }
     }
 
-    /** "Update Now": APK নামানো শুরু (ফোনের Download Manager নিজেই progress নোটিফিকেশন দেখায়) */
+    /** "Update Now": start APK download (system DownloadManager shows its own progress notification) */
     public static void startDownload(Context context, String url, int build, String version) {
         SharedPreferences sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
 
-        // এই build আগেই নামানো থাকলে আবার না নামিয়ে সরাসরি ইনস্টল
+        // If this build is already downloaded, install it directly without re-downloading
         File existing = apkFile(context, build);
         if (build > 0 && sp.getInt("done_build", 0) == build && existing != null && existing.exists() && existing.length() > 0) {
             showReadyNotification(context, build, version);
@@ -1638,7 +1638,7 @@ public class AppUpdateHelper {
         return id != -1 && sp.getLong("download_id", -1) == id;
     }
 
-    /** ডাউনলোড শেষ হলে DownloadManager-এর broadcast থেকে ডাকা হয় */
+    /** Invoked from DownloadManager's broadcast when the download finishes */
     public static void onDownloadFinished(Context context, long id) {
         SharedPreferences sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         int build = sp.getInt("pending_build", 0);
@@ -1666,7 +1666,7 @@ public class AppUpdateHelper {
         if (ok && f != null && f.exists() && f.length() > 0) {
             sp.edit().putInt("done_build", build).apply();
             showReadyNotification(context, build, version);
-            // অ্যাপ খোলা থাকলে সাথে সাথে ইনস্টলার, নইলে নোটিফিকেশনে চাপলে
+            // Launch the installer immediately if the app is open; otherwise open it when the notification is tapped
             if (MainActivity.isAppInForeground) launchInstaller(context);
         } else {
             showFailedNotification(context, url, build, version);
@@ -1732,7 +1732,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-// নোটিফিকেশনের "Update Now" / "Later" বাটন
+// Notification "Update Now" / "Later" buttons
 public class UpdateActionReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -1764,7 +1764,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-// APK ডাউনলোড শেষ হলে (শুধু আমাদের নামানোটাই ধরে)
+// When APK download completes (only handles downloads initiated by us)
 public class UpdateDownloadReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -1790,7 +1790,7 @@ import android.widget.Toast;
 import androidx.core.content.FileProvider;
 import java.io.File;
 
-// স্বচ্ছ, ইউআই-হীন Activity: "Install unknown apps" অনুমতি না থাকলে সেটিংস খুলে দেয়, তারপর সিস্টেম ইনস্টলার চালায়
+// Transparent, UI-less Activity: opens settings if "Install unknown apps" permission is missing, then launches the system installer
 public class InstallActivity extends Activity {
     private boolean waitingForPermission = false;
     private boolean leftForSettings = false;
@@ -1862,7 +1862,7 @@ public class InstallActivity extends Activity {
 }
 JAVA
 
-# ---------- 3. Splash screen (PWA-র মতো: গাঢ় ব্যাকগ্রাউন্ডে গোল লোগো) ----------
+# ---------- 3. Splash screen (PWA-style: circular logo on dark background) ----------
 TMP="$(mktemp -d)"
 CIRCLE_PX=640
 
@@ -1934,14 +1934,14 @@ if [ "$FOUND" -eq 0 ]; then
 fi
 rm -rf "$TMP"
 
-# ---------- 4. Version (প্রতি বিল্ডে বাড়ে, তাই নতুন APK পুরনোটার ওপর ইনস্টল হয়) ----------
+# ---------- 4. Version (increments every build so new APKs install over older ones) ----------
 sed -i -E "s/versionCode [0-9]+/versionCode ${VERSION_CODE}/" "$GRADLE"
 sed -i -E "s/versionName \"[^\"]*\"/versionName \"1.0.${VERSION_CODE}\"/" "$GRADLE"
 
 # ---------- 4b. Firebase Messaging dependency ----------
-# SyncMessagingService, Capacitor-এর MessagingService (FirebaseMessagingService) কে extend করে ও RemoteMessage ব্যবহার করে।
-# push-notifications plugin firebase-messaging কে `implementation` দিয়ে নেয়, তাই app module এ তা দেখা যায় না
-# (compileDebugJavaWithJavac: "cannot access FirebaseMessagingService"). তাই app এ সরাসরি যোগ করা হলো।
+# SyncMessagingService extends Capacitor's MessagingService (FirebaseMessagingService) and uses RemoteMessage.
+# The push-notifications plugin includes firebase-messaging via `implementation`, so it isn't visible to the app module
+# (compileDebugJavaWithJavac: "cannot access FirebaseMessagingService"). Added directly to the app module instead.
 python3 - "$GRADLE" <<'PY'
 import re, sys
 path = sys.argv[1]
@@ -1957,7 +1957,7 @@ open(path, "w", encoding="utf-8").write(s)
 print("firebase-messaging dependency added")
 PY
 
-# ---------- 5. Signing: repo-র debug.keystore স্পষ্টভাবে বসানো ----------
+# ---------- 5. Signing: explicitly configure the repo's debug.keystore ----------
 python3 - "$GRADLE" "$(pwd)/debug.keystore" <<'PY'
 import re, sys
 path, keystore = sys.argv[1], sys.argv[2]

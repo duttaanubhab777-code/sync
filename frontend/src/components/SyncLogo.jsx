@@ -1,8 +1,8 @@
 import React from "react";
 
 // size: mini | bar | nav | auth | splash | hero | stage | cover
-// glow: লোগোর পেছনে নরম আলো (বক্স/ব্যাকগ্রাউন্ড নয়)
-// spin: লোডিং স্প্ল্যাশে লোগো ঘোরে
+// glow: soft ambient glow behind the logo (no box/background)
+// spin: rotates the logo on the loading splash
 export default function SyncLogo({
     size = "auth",
     glow = false,

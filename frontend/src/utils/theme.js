@@ -1,6 +1,6 @@
-// Business অ্যাকাউন্টের হলুদ থিম চালু/বন্ধ করার সহজ হেলপার।
-// থিমটা শুধু <html data-skin="business"> থাকলে লাগে (styles/business-theme.css);
-// সাধারণ ইউজারের UI-তে কিছুই বদলায় না।
+// Simple helper to toggle the yellow Business account theme.
+// The theme only applies when <html data-skin="business"> is set (styles/business-theme.css);
+// Nothing changes in the UI for regular users.
 const SKIN_KEY = "sync_skin";
 const SKIN_BUSINESS = "business";
 const THEME_COLOR_DEFAULT = "#031512";
@@ -14,15 +14,15 @@ export function applyBusinessSkin(enabled) {
     if (enabled) root.setAttribute("data-skin", SKIN_BUSINESS);
     else root.removeAttribute("data-skin");
 
-    // রিলোডে প্রথম আঁকার আগেই থিম বসানোর জন্য (index.html-এর ছোট স্ক্রিপ্ট এটা পড়ে)
+    // Applies the theme before first paint on reload (read by the inline script in index.html)
     try {
         if (enabled) localStorage.setItem(SKIN_KEY, SKIN_BUSINESS);
         else localStorage.removeItem(SKIN_KEY);
     } catch {
-        // storage বন্ধ থাকলে সমস্যা নেই, শুধু রিলোডে প্রথম ঝলকে সবুজ দেখাতে পারে
+        // Safe if storage is unavailable; reload may just briefly flash green
     }
 
-    // ব্রাউজার/অ্যান্ড্রয়েডের স্ট্যাটাস বারের রঙ
+    // Browser/Android status bar color
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
         const light = root.getAttribute("data-theme") === "light";
@@ -34,7 +34,7 @@ export function applyBusinessSkin(enabled) {
 }
 
 // ---------------------------------------------------------------------------
-// Light / Dark / System থিম (<html data-theme="light"|"dark">)
+// Light / Dark / System theme (<html data-theme="light"|"dark">)
 // ---------------------------------------------------------------------------
 const THEME_KEY = "sync_theme"; // "light" | "dark" | "system"
 const LIGHT_COLOR = "#eef6f2";
@@ -71,13 +71,13 @@ function paintTheme(theme) {
     }
 }
 
-// origin = {x, y} (px) দিলে সেখান থেকে বৃত্তাকারে নতুন থিম ছড়িয়ে পড়ে
+// When origin = {x, y} (px) is provided, the new theme expands radially from that point
 export function setThemePref(pref, origin) {
     try {
         if (pref === "system") localStorage.removeItem(THEME_KEY);
         else localStorage.setItem(THEME_KEY, pref);
     } catch {
-        // storage বন্ধ থাকলে শুধু এই সেশনে কাজ করবে
+        // If storage is unavailable, applies only for the current session
     }
     const next = resolveTheme(pref);
     const root = document.documentElement;
@@ -94,7 +94,7 @@ export function setThemePref(pref, origin) {
     }
 }
 
-// অ্যাপ শুরুতে একবার; System মোডে OS বদলালে নিজে বদলায়
+// Run once on app startup; in System mode, updates automatically when OS theme changes
 export function initTheme() {
     paintTheme(resolveTheme(getThemePref()));
     if (window.matchMedia) {

@@ -3,8 +3,8 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, X } from "lucide-react";
 import { pushBackHandler } from "../../services/backNavigation.js";
 
-// ব্রাউজারের সাদা <select> এর বদলে Sync-এর নিজস্ব ডিজাইনের dropdown।
-// ডেস্কটপে: ট্রিগারের নিচে ভাসমান প্যানেল। ফোনে: নিচ থেকে উঠে আসা শিট।
+// Sync's custom-styled dropdown replacing the default white browser <select>.
+// Desktop: floating panel below the trigger. Mobile: bottom sheet sliding up.
 // options: [{ value, label, hint?, count?, icon? }]
 
 const MOBILE_QUERY = "(max-width: 820px)";
@@ -62,7 +62,7 @@ export default function SyncSelect({
         setOpen(false);
     };
 
-    // ডেস্কটপে প্যানেলের জায়গা হিসাব (জায়গা না থাকলে ওপরে খোলে)
+    // Calculate desktop panel placement (opens upward if there is not enough space below)
     const place = useCallback(() => {
         const el = triggerRef.current;
         if (!el) return;
@@ -140,7 +140,7 @@ export default function SyncSelect({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, mobile]);
 
-    // খোলার পর বাছা অপশনটা দেখা যায় এমন জায়গায় আনা
+    // Scroll the selected option into view after opening
     useEffect(() => {
         if (!open) return;
         const t = setTimeout(() => {

@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState, useId } from "react";
 
 // ---------------------------------------------------------------------------
-// হালকা SVG চার্ট (কোনো লাইব্রেরি নেই → ছোট বান্ডল, lag নেই)
-// অ্যানিমেশন: শুধু transform/opacity/stroke-dashoffset (GPU-friendly)
+// Lightweight SVG charts (zero dependencies → small bundle, no lag)
+// Animations: transform/opacity/stroke-dashoffset only (GPU-friendly)
 // ---------------------------------------------------------------------------
 
 const fmt = n => (Number(n) || 0).toLocaleString();
@@ -13,7 +13,7 @@ const shortDay = iso => {
         : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 };
 
-// সংখ্যা 0 থেকে গুনে ওঠে (একবার মাউন্টে ও মান বদলালে)
+// Counts up from 0 (on initial mount and whenever the value changes)
 export function useCountUp(value, duration = 900) {
     const target = Number(value) || 0;
     const [shown, setShown] = useState(0);
@@ -47,7 +47,7 @@ export const CountUp = ({ value, placeholder = "—" }) => {
     return <>{fmt(v)}</>;
 };
 
-// মসৃণ (catmull-rom → bezier) পাথ
+// Smooth (Catmull-Rom → Bezier) path
 function smoothPath(pts) {
     if (pts.length < 2) return "";
     let d = `M ${pts[0][0]} ${pts[0][1]}`;
@@ -65,7 +65,7 @@ function smoothPath(pts) {
     return d;
 }
 
-// ছোট ট্রেন্ড-লাইন (stat card-এর ভিতরে)
+// Mini sparkline trend (inside stat cards)
 export const Sparkline = ({ data = [], color = "var(--tone)" }) => {
     const id = useId().replace(/:/g, "");
     const w = 120;
@@ -94,7 +94,7 @@ export const Sparkline = ({ data = [], color = "var(--tone)" }) => {
     );
 };
 
-// গতকাল/আজ তুলনা → ▲ +x% ব্যাজ
+// Yesterday vs. today comparison → ▲ +x% badge
 export const Delta = ({ data = [] }) => {
     if (data.length < 4) return null;
     const half = Math.floor(data.length / 2);
@@ -110,7 +110,7 @@ export const Delta = ({ data = [] }) => {
     );
 };
 
-// বড় ইন্টারঅ্যাকটিভ এরিয়া চার্ট (touch/hover করলে টুলটিপ)
+// Large interactive area chart (tooltip on touch/hover)
 export const AreaChart = ({ days = [], series = [], height = 210 }) => {
     const id = useId().replace(/:/g, "");
     const wrapRef = useRef(null);
@@ -234,7 +234,7 @@ export const AreaChart = ({ days = [], series = [], height = 210 }) => {
     );
 };
 
-// দিন-ভিত্তিক বার চার্ট (নিচ থেকে বেড়ে ওঠে)
+// Daily bar chart (grows upward from the baseline)
 export const BarChart = ({ days = [], data = [], color = "var(--mongo)", height = 170 }) => {
     const [hover, setHover] = useState(null);
     if (!days.length) return <div className="adm-empty">No data yet</div>;
@@ -274,7 +274,7 @@ export const BarChart = ({ days = [], data = [], color = "var(--mongo)", height 
     );
 };
 
-// রিং গেজ (যেমন: অনলাইন % বা ব্লক %)
+// Ring gauge (e.g., online % or blocked %)
 export const RingGauge = ({ value = 0, total = 0, color = "var(--mongo)", label, size = 92 }) => {
     const r = 38;
     const c = 2 * Math.PI * r;

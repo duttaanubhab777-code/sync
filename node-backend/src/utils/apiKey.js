@@ -8,7 +8,7 @@ import {
 
 const KEY_RE = /^(sk_live_[0-9a-f]{8})_([A-Za-z0-9_-]{20,})$/;
 
-// নতুন API Key তৈরি: prefix খোঁজার জন্য (গোপন নয়), secret ১৯২-বিট র‍্যান্ডম, DB-তে SHA-256 hash
+// Generate new API Key: prefix for lookup (non-secret), 192-bit random secret, SHA-256 hash stored in DB
 export const generateApiKey = () => {
     const prefix = "sk_live_" + randomBytes(4).toString("hex");
     const secret = randomBytes(24).toString("base64url");
@@ -22,7 +22,7 @@ export const parseApiKey = raw => {
     return match ? { prefix: match[1], secret: match[2] } : null;
 };
 
-// timing-safe তুলনা যাতে সাইড-চ্যানেল অ্যাটাক সম্ভব না হয়
+// Timing-safe comparison to prevent side-channel attacks
 export const keyMatches = (secret, expectedHash) => {
     if (!secret || !expectedHash) return false;
     const expectedStr = String(expectedHash);
@@ -35,7 +35,7 @@ export const keyMatches = (secret, expectedHash) => {
     return actual.length === expected.length && timingSafeEqual(actual, expected);
 };
 
-// ড্যাশবোর্ড থেকে কী না বদলিয়েই কপি করার জন্য AES-256-GCM এনক্রিপশন (ডাটাবেসে কখনো plaintext নয়)
+// AES-256-GCM encryption so keys can be copied from the dashboard without rotation (never plaintext in DB)
 const getEncryptionSecret = () => {
     const raw =
         process.env.API_KEY_ENCRYPTION_SECRET ||

@@ -1,6 +1,6 @@
 import mongoose, { Schema } from "mongoose";
 
-// SenderTemplate: Business-এর কাস্টম মেসেজ টেমপ্লেট (নতুন/সম্পাদিত হলে Admin অনুমোদন লাগে)
+// SenderTemplate: Business custom message template (requires Admin approval when created/edited)
 const senderTemplateSchema = new Schema(
     {
         owner: {

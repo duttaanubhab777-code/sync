@@ -1,36 +1,36 @@
 import mongoose, { Schema } from "mongoose";
 
-// Admin/Super Admin-এর পাঠানো নোটিস (সবাইকে popup হিসেবে দেখানো হয়)
+// Notice sent by Admin/Super Admin (shown to everyone as a popup)
 const noticeSchema = new Schema(
     {
         title: { type: String, required: true, trim: true, maxlength: 120 },
         body: { type: String, required: true, trim: true, maxlength: 1000 },
-        // ঐচ্ছিক ছবি (Cloudinary URL)
+        // Optional image (Cloudinary URL)
         image: {
             url: { type: String, default: "" },
             publicId: { type: String, default: "" }
         },
-        // ঐচ্ছিক: popup-এ live countdown দেখাবে (যেমন "অফার শেষ হবে ...")
+        // Optional: shows a live countdown in the popup (e.g., "Offer ends in ...")
         countdownTo: { type: Date, default: null },
-        // কে পাঠিয়েছে (platform admin / super admin)
+        // Sent by (platform admin / super admin)
         createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
-        // এই সময়ের পর নোটিস আর কাউকে দেখানো হবে না (TTL index দিয়ে নিজে থেকে মুছেও যায়)
+        // Notice is no longer shown after this time (and auto-deleted via TTL index)
         expiresAt: { type: Date, required: true, index: true }
     },
     { timestamps: true }
 );
 
-noticeSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 3600 }); // sweeper আগে ছবি মোছে
+noticeSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 3600 }); // Sweeper deletes the image first
 noticeSchema.index({ createdAt: -1 });
 
 export const Notice = mongoose.model("Notice", noticeSchema);
 
-// কে কোন নোটিসে "OK" চেপেছে। আলাদা collection, তাই নোটিসের document ফুলে যায় না
+// Tracks who tapped "OK" on which notice. Separate collection to keep the notice document from bloating
 const noticeAckSchema = new Schema(
     {
         notice: { type: Schema.Types.ObjectId, ref: "Notice", required: true },
         user: { type: Schema.Types.ObjectId, ref: "User", required: true },
-        // নোটিসের সাথেই মেয়াদ শেষে মুছে যাবে
+        // Automatically expires alongside the notice
         expiresAt: { type: Date, required: true }
     },
     { timestamps: true }

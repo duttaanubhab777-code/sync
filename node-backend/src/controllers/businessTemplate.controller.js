@@ -196,7 +196,7 @@ export const deleteMyTemplate = asyncHandler(async (req, res) => {
 });
 
 // GET /api/v1/business/logs
-// নতুন BusinessDeliveryLog + এই আপডেটের আগে পাঠানো পুরোনো Message ইতিহাস একসাথে মার্জ করে দেখায় (কোড কখনো নয়)
+// Merge new BusinessDeliveryLog entries with older Message history sent before this update (never exposes codes)
 export const listMyDeliveryLogs = asyncHandler(async (req, res) => {
     assertApprovedBusiness(req.user);
 
@@ -219,7 +219,7 @@ export const listMyDeliveryLogs = asyncHandler(async (req, res) => {
     );
     const identityIds = [...identityToSender.keys()];
 
-    // ১) নতুন BusinessDeliveryLog থেকে শেষ ১০০টা
+    // 1) Latest 100 entries from the new BusinessDeliveryLog
     const directLogs = await BusinessDeliveryLog.find({ owner: req.user._id })
         .sort({ createdAt: -1 })
         .limit(100)
@@ -229,7 +229,7 @@ export const listMyDeliveryLogs = asyncHandler(async (req, res) => {
         directLogs.map(l => l.requestId).filter(Boolean)
     );
 
-    // ২) এই আপডেটের আগে পাঠানো পুরোনো মেসেজগুলো (messages কালেকশন থেকে অটো-ব্যাকফিল)
+    // 2) Older messages sent before this update (auto-backfilled from the messages collection)
     let legacyEntries = [];
     if (identityIds.length) {
         const oldMsgs = await Message.find({

@@ -62,23 +62,23 @@ import {
 
 const router = Router();
 
-// platform Admin বা Super Admin ছাড়া কেউ ঢুকতে পারবে না (group admin-ও না)
+// Accessible only to platform Admin or Super Admin (not group admins)
 router.use(verifyJWT, verifyAdmin);
 
 router.get("/stats", getStats);
 
 router.get("/users", listUsers);
-// শেষ ২০টা লগইন (IP ও সময় সহ): Admin ও Super Admin দুজনেই দেখতে পারবে
+// Last 20 logins (with IP and timestamp): visible to both Admin and Super Admin
 router.get("/login-history", listLoginHistory);
 router.post("/users/:id/block", blockUserByAdmin);
 router.delete("/users/:id/block", unblockUserByAdmin);
 router.delete("/users/:id", deleteUserByAdmin);
-// নতুন admin বানানো এবং admin বানানো/সরানো শুধু Super Admin পারবে
+// Creating new admins and promoting/removing admins is restricted to Super Admin only
 router.post("/admins", verifySuperAdmin, validate(createAdminSchema), createAdmin);
 router.post("/users", verifySuperAdmin, validate(createAdminSchema), createUserByAdmin);
 router.patch("/users/:id/role", verifySuperAdmin, setUserRole);
 
-// Business অ্যাকাউন্ট অনুরোধ ও পরিচালনা (Admin ও Super Admin)
+// Business account requests and management (Admin and Super Admin)
 router.get("/business-requests", listBusinessRequests);
 router.post("/business-requests/:id/approve", approveBusinessRequest);
 router.post(
@@ -94,13 +94,13 @@ router.post("/business-templates/:id/reject", validate(rejectBusinessSchema), re
 router.get("/business-senders", listAllBusinessSenders);
 router.patch("/business-senders/:id/first-party", verifySuperAdmin, setSenderFirstParty);
 
-// Sync কার্ড থিম রেজিস্ট্রি (Admin + Super Admin, delete-এর আগে deprecate বাধ্যতামূলক)
+// Sync card theme registry (Admin + Super Admin, deprecation required before delete)
 router.get("/card-themes", listAdminCardThemes);
 router.put("/card-themes/:id", upsertAdminCardTheme);
 router.post("/card-themes/:id/deprecate", deprecateAdminCardTheme);
 router.delete("/card-themes/:id", deleteAdminCardTheme);
 
-// Email Sender OTP Studio অ্যাপ ভেরিফিকেশন কিউ (শেয়ার্ড অ্যাডমিন কিউ)
+// Email Sender OTP Studio app verification queue (shared admin queue)
 router.get("/app-links", listAdminAppLinks);
 router.post("/app-links/:id/approve", approveAdminAppLink);
 router.post("/app-links/:id/reject", rejectAdminAppLink);
@@ -119,12 +119,12 @@ router.post("/notices", createNotice);
 router.delete("/notices/:id", deleteNotice);
 router.post("/broadcast", broadcastFromSync);
 
-// Android অ্যাপের কোন ইউজার কোন ভার্সনে + আপডেট না করা ইউজারদের Sync থেকে মেসেজ (Admin ও Super Admin)
+// Track which Android app version each user is on + send Sync messages to outdated users (Admin and Super Admin)
 router.get("/app-versions", listAppVersions);
 router.post("/app-versions/notify", notifyUsersToUpdate);
 
-// চ্যাট wallpaper: Admin ও Super Admin দুজনেই যোগ/default/মোছা করতে পারবে
-// "/wallpapers/default" অবশ্যই "/wallpapers/:id"-এর আগে থাকতে হবে
+// Chat wallpaper: both Admin and Super Admin can add/set default/delete
+// "/wallpapers/default" must be defined before "/wallpapers/:id"
 router.get("/wallpapers", adminListWallpapers);
 router.post("/wallpapers", createWallpaper);
 router.put("/wallpapers/default", setDefaultWallpaper);
@@ -132,7 +132,7 @@ router.patch("/wallpapers/move", moveWallpapers);
 router.patch("/wallpapers/:id", renameWallpaper);
 router.delete("/wallpapers/:id", deleteWallpaper);
 
-// wallpaper ক্যাটাগরি: যোগ / নাম বদল / মোছা
+// Wallpaper categories: add / rename / delete
 router.post("/wallpaper-categories", createWallpaperCategory);
 router.patch("/wallpaper-categories/:id", renameWallpaperCategory);
 router.delete("/wallpaper-categories/:id", deleteWallpaperCategory);

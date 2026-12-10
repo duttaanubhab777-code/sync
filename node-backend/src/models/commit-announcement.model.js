@@ -1,10 +1,10 @@
 import mongoose, { Schema } from "mongoose";
 
-// GitHub commit থেকে যাওয়া অ্যানাউন্সমেন্টের হিসাব: একই commit দুবার ঘোষণা হয় না
+// Tracks announcements sent from GitHub commits so the same commit is never announced twice
 const commitAnnouncementSchema = new Schema(
     {
         sha: { type: String, required: true, unique: true, index: true },
-        // একাধিক commit জুড়ে একটা সারাংশ গেলে বাকি SHA গুলোও এখানে থাকে
+        // When a single summary covers multiple commits, the remaining SHAs are also stored here
         subject: { type: String, default: "", maxlength: 200 },
         tag: { type: String, default: "Update", maxlength: 40 },
         deliveredCount: { type: Number, default: 0 },

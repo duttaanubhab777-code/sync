@@ -94,7 +94,7 @@ export const getInitials = name => {
 
 export const DEFAULT_ABOUT = "Hey there! I'm using Sync";
 
-// পুরনো ডিফল্ট bio-তে কিবোর্ড ইমোজি ছিল, UI-তে সেটা পরিষ্কার টেক্সট হিসেবে দেখাই
+// Legacy default bios contained keyboard emojis; render them as clean text in the UI
 export const cleanAbout = text => {
     const value = String(text || "").trim();
     if (!value || /^hello\s*!?\s*i am using sync/i.test(value)) {
@@ -103,7 +103,7 @@ export const cleanAbout = text => {
     return value;
 };
 
-// নাম থেকে 0–5 টোন (অ্যাভাটারের গ্রেডিয়েন্ট রঙ ঠিক করতে)
+// Derive tone 0–5 from name (to pick the avatar gradient color)
 export const getAvatarTone = name => {
     const str = String(name || "");
     let hash = 0;

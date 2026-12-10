@@ -1,8 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// প্রোডাকশনে (Render-এ) একই Express সার্ভার থেকেই frontend/dist এবং /api ও /socket.io চলে।
-// লোকাল ডেভেলপমেন্টে (npm run dev) Vite 5173 পোর্টে চলে এবং নিচের proxy দিয়ে 5000 পোর্টের Node ব্যাকএন্ডে যুক্ত হয়।
+// In production (on Render), the same Express server serves frontend/dist alongside /api and /socket.io.
+// In local development (npm run dev), Vite runs on port 5173 and proxies to the Node backend on port 5000 below.
 export default defineConfig({
     plugins: [react()],
     publicDir: "../assets",

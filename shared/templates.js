@@ -1,4 +1,4 @@
-// Sync Business Messaging — নিরাপদ প্লেইন-টেক্সট টেমপ্লেট ভ্যালিডেটর ও রেন্ডারার (কোনো HTML/eval নয়)
+// Sync Business Messaging — safe plain-text template validator and renderer (no HTML/eval)
 const ALLOWED_SYSTEM_VARS = new Set(["code", "business", "minutes", "name"]);
 const VAR_RE = /\{\{\s*([a-zA-Z][a-zA-Z0-9_.]{0,29})\s*\}\}/g;
 const CONTROL_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;

@@ -2,14 +2,14 @@ import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Loader2 } from "lucide-react";
 
-// window.confirm এর বদলে অ্যাপের স্টাইলের কনফার্ম ডায়ালগ
+// App-styled confirmation dialog replacing window.confirm
 export default function ConfirmDialog({
     icon: Icon,
     title,
     message,
     confirmLabel = "Confirm",
     cancelLabel = "Cancel",
-    // "danger" (ডিফল্ট, লাল) শুধু মোছা/সাইন-আউটের মতো ধ্বংসাত্মক কাজে; "primary" (সবুজ) স্বাভাবিক কাজে, যেমন মেসেজ পাঠানো
+    // Use "danger" (default, red) only for destructive actions like delete/sign-out; "primary" (green) for normal actions like sending a message
     tone = "danger",
     busy = false,
     onConfirm,

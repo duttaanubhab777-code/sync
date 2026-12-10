@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import connectDB, { migratePhoneIndex, prepareDatabase } from "./db/db.js";
 import { app } from "./app.js";
 import { initSocket } from "./socket/index.js";
-// ডাটাবেস মডেলগুলো রেজিস্টার করা যাতে prepareDatabase ইনডেক্স তৈরি করতে পারে
+// Register database models so prepareDatabase can build indexes
 import "./models/user.model.js";
 import "./models/business-request.model.js";
 import "./models/business-sender.model.js";
@@ -35,23 +35,23 @@ import { getSuperAdminEmails } from "./utils/superAdmin.js";
 
 const port = process.env.PORT || 8000;
 
-// Express অ্যাপ দিয়ে HTTP সার্ভার তৈরি এবং তাতে Socket.IO যুক্ত করা
+// Create HTTP server from the Express app and attach Socket.IO
 const server = http.createServer(app);
 const io = initSocket(server);
 
-// কন্ট্রোলার থেকেও যেন io ব্যবহার করা যায় সেজন্য app-এ সেট করে রাখা
+// Store io on app so controllers can access it as well
 app.set("io", io);
 
-// Render-এর load balancer-এর idle timeout-এর চেয়ে বেশি রাখা, নইলে মাঝেমধ্যে 502 আসে
+// Keep higher than Render's load balancer idle timeout to prevent intermittent 502s
 server.keepAliveTimeout = 65_000;
 server.headersTimeout = 66_000;
 
-// Render Cold Start-এ যাতে সাথে সাথে পোর্ট ও /health রেসপন্স করে, তাই আগে server.listen চালু করা
+// Start server.listen first so Render cold starts bind the port and answer /health immediately
 server.listen(port, "0.0.0.0", () => {
     console.log(`[Sync Server] Running on http://0.0.0.0:${port}`);
 });
 
-// ব্যাকগ্রাউন্ডে MongoDB কানেকশন ও ইনডেক্স প্রস্তুত করা
+// Establish MongoDB connection and prepare indexes in the background
 (async () => {
     await connectDB();
     await migrateTtlIndexes();
@@ -70,10 +70,10 @@ server.listen(port, "0.0.0.0", () => {
     startOtpRedactionSweeper();
 })();
 
-// .env-এর SUPER_ADMIN_EMAILS তালিকার সাথে ডাটাবেস মিলিয়ে নেওয়া:
-//  - তালিকার ইমেইলের অ্যাকাউন্ট আগে থেকে থাকলেও Super Admin হয়ে যায়
-//  - তালিকা থেকে সরানো ইমেইলের Super Admin অধিকার চলে যায় (সাধারণ user হয়ে যায়)
-//  - তালিকা পুরো ফাঁকা থাকলে কাউকে নামানো হয় না (ভুলে সবাই admin-হীন হয়ে না যায়)
+// Sync database roles with the SUPER_ADMIN_EMAILS list in .env:
+//  - Accounts whose email is in the list are promoted to Super Admin even if they already existed
+//  - Emails removed from the list lose Super Admin privileges (demoted to regular user)
+//  - If the list is completely empty, no one is demoted (prevents accidentally locking out all admins)
 async function ensureSuperAdmins() {
     const emails = getSuperAdminEmails();
     if (emails.length === 0) return;
@@ -106,7 +106,7 @@ async function ensureSuperAdmins() {
     }
 }
 
-// Render নতুন ডিপ্লয় করার সময় SIGTERM পাঠালে নিরাপদে বন্ধ হওয়া
+// Graceful shutdown when Render sends SIGTERM during a new deployment
 const shutdown = signal => {
     console.log(`[${signal}] shutting down gracefully...`);
 

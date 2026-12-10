@@ -1,12 +1,12 @@
 import rateLimit from "express-rate-limit";
 
-// সীমা পার হলে সব এরর যে আকারে যায়, সেই আকারেই JSON ফেরত দেওয়া
+// Return rate-limit errors in the same JSON format as all other API errors
 const tooMany = message => (_req, res) =>
     res
         .status(429)
         .json({ success: false, statusCode: 429, message, errors: [] });
 
-// সব /api রিকোয়েস্টের জন্য: প্রতি IP-তে মিনিটে ৩০০টা
+// For all /api requests: 300 per minute per IP
 export const apiLimiter = rateLimit({
     windowMs: 60_000,
     limit: 300,
@@ -15,7 +15,7 @@ export const apiLimiter = rateLimit({
     handler: tooMany("Too many requests, please slow down")
 });
 
-// register/login-এ পাসওয়ার্ড অনুমান ঠেকাতে: ১৫ মিনিটে ২০টা ব্যর্থ চেষ্টা (সফল হলে গোনা হয় না)
+// Prevent password guessing on register/login: 20 failed attempts per 15 minutes (successes not counted)
 export const authLimiter = rateLimit({
     windowMs: 15 * 60_000,
     limit: 20,
@@ -25,7 +25,7 @@ export const authLimiter = rateLimit({
     handler: tooMany("Too many attempts, try again after some time")
 });
 
-// OTP ইমেইল পাঠানো: সফল হলেও গোনা হয় (ইমেইল-বোমা ঠেকাতে), প্রতি IP-তে ১৫ মিনিটে ১০টা
+// Sending OTP emails: counts successes too (prevents email bombing), 10 per 15 minutes per IP
 export const otpSendLimiter = rateLimit({
     windowMs: 15 * 60_000,
     limit: 10,
@@ -34,7 +34,7 @@ export const otpSendLimiter = rateLimit({
     handler: tooMany("Too many code requests, try again after some time")
 });
 
-// OTP যাচাই: প্রতি IP-তে ১৫ মিনিটে ৩০টা ব্যর্থ চেষ্টা (ইমেইল-প্রতি সীমা controller-এ আলাদা আছে)
+// OTP verification: 30 failed attempts per 15 minutes per IP (per-email limit is handled separately in the controller)
 export const otpVerifyLimiter = rateLimit({
     windowMs: 15 * 60_000,
     limit: 30,
@@ -44,7 +44,7 @@ export const otpVerifyLimiter = rateLimit({
     handler: tooMany("Too many attempts, try again after some time")
 });
 
-// link preview: অন্য সাইটে রিকোয়েস্ট যায়, তাই আলাদা সীমা — প্রতি IP-তে মিনিটে ১২০টা (cache থাকায় বেশিরভাগই সস্তা)
+// Link preview: makes outbound requests to external sites, so separate limit — 120 per minute per IP (mostly cheap due to cache)
 export const linkPreviewLimiter = rateLimit({
     windowMs: 60_000,
     limit: 120,
@@ -53,7 +53,7 @@ export const linkPreviewLimiter = rateLimit({
     handler: tooMany("Too many link previews, please slow down")
 });
 
-// register ফর্মে username আছে কিনা দেখা: টাইপ করার সময় বারবার ডাকা হয়, তাই প্রতি IP-তে মিনিটে ৬০টা
+// Username availability check on register form: called repeatedly while typing, so 60 per minute per IP
 export const usernameCheckLimiter = rateLimit({
     windowMs: 60_000,
     limit: 60,

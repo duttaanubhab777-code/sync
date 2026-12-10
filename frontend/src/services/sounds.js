@@ -1,13 +1,13 @@
-// Sync-এর নিজস্ব সাউন্ড: কোনো অডিও ফাইল নেই, সব Web Audio API দিয়ে তৈরি।
-// এতে ফাইল সাইজ বাড়ে না, কপিরাইটের ঝামেলা নেই, আর সুরগুলো Sync-এর নিজের।
+// Sync's custom sounds: no audio files, all synthesized with Web Audio API.
+// Keeps bundle size down, avoids copyright issues, and gives Sync its own signature tones.
 //
-// নির্ভরযোগ্যতার ৩টা নিয়ম (ভয়েস রেকর্ডিংয়ের সময় সাউন্ড কখনও বাজে, কখনও বাজে না — এই সমস্যার সমাধান):
-//  1. ভারী সাউন্ড (pluck/swoosh/thump) আগে থেকেই বাফারে বানিয়ে রাখা হয় (pre-render)।
-//     বাজানোর সময় আর গণিতের লুপ চলে না, শুধু একটা BufferSource চালু হয় — তাই UI আটকায় না, lag হয় না।
-//  2. মাইক খুললে/রেকর্ডার চললে মোবাইলে AudioContext suspended/interrupted হয়ে যায়।
-//     তাই বাজানোর আগে নিশ্চিত করা হয় context "running"; না হলে resume, তাতেও না হলে নতুন context।
-//     আর দেরিতে (stale) বেজে ওঠা সাউন্ড বাদ দেওয়া হয়, যাতে ভুল সময়ে শব্দ না আসে।
-//  3. recording-এর সাউন্ড আর কোনো debounce-এ আটকায় না, যাতে pause/play দ্রুত চাপলেও প্রতিবার বাজে।
+// 3 reliability rules (fixes the issue where voice recording sounds play inconsistently):
+//  1. Heavy sounds (pluck/swoosh/thump) are pre-rendered into buffers ahead of time.
+//     At playback time there's no math loop—just a BufferSource start—so no UI blocking or lag.
+//  2. Opening the mic/running the recorder causes mobile AudioContext to become suspended/interrupted.
+//     So before playing we ensure context is "running"; if not, resume, and if that fails, create a new context.
+//     Stale delayed sounds are dropped so audio never plays at the wrong moment.
+//  3. Recording sounds are not gated by debounce, so rapid pause/play taps play every time.
 
 const STORAGE_KEY = "sync-sounds";
 
@@ -24,7 +24,7 @@ const AudioCtxClass =
         ? window.AudioContext || window.webkitAudioContext
         : null;
 
-// resume-এর জন্য সর্বোচ্চ অপেক্ষা; এর বেশি দেরি হলে সাউন্ডটা আর বাজানো হয় না
+// Max wait for resume; if delayed longer, skip playing the sound
 const RESUME_TIMEOUT_MS = 280;
 const MAX_STALE_MS = 450;
 
@@ -34,7 +34,7 @@ const createCtx = () => {
     if (!AudioCtxClass) return null;
     try {
         const c = new AudioCtxClass({ latencyHint: "interactive" });
-        // কোনো কারণে (ফোন কল, মাইক চালু, ট্যাব ব্যাকগ্রাউন্ড) থেমে গেলে নিজে থেকেই চালু করার চেষ্টা
+        // Auto-attempt to resume if paused for any reason (phone call, mic open, tab backgrounded)
         c.onstatechange = () => {
             if (c === ctx && (c.state === "suspended" || c.state === "interrupted")) {
                 c.resume().catch(() => {});
@@ -56,7 +56,7 @@ const getCtx = () => {
     return ctx;
 };
 
-// রেকর্ডিংয়ের waveform-ও যেন একই context ব্যবহার করে (দ্বিতীয় AudioContext মোবাইলে সাউন্ড কেটে দেয়)
+// Share the same context with the recording waveform (a second AudioContext cuts off sound on mobile)
 export const getSharedAudioContext = () => getCtx();
 
 export const resumeAudio = () => {
@@ -64,7 +64,7 @@ export const resumeAudio = () => {
     return c ? c.resume().catch(() => {}) : Promise.resolve();
 };
 
-// context যেন "running" হয়ে যায় — সর্বোচ্চ RESUME_TIMEOUT_MS অপেক্ষা করে
+// Ensure context reaches "running" — waits at most RESUME_TIMEOUT_MS
 const waitRunning = c =>
     new Promise(resolve => {
         if (isRunning(c)) return resolve(true);
@@ -83,15 +83,15 @@ const waitRunning = c =>
         }
     });
 
-// প্রথম touch/click-এর আগে ব্রাউজার সাউন্ড চালাতে দেয় না, তাই ইউজারের প্রথম ইশারাতেই চালু করে নেওয়া হয়।
-// context সত্যিই "running" না হওয়া পর্যন্ত listener থাকে (iOS-এ প্রথমবার ব্যর্থ হতে পারে)।
+// Browsers block audio before first touch/click, so unlock on the user's first gesture.
+// Keep listener attached until context is truly "running" (can fail on first attempt on iOS).
 const UNLOCK_EVENTS = ["pointerdown", "touchstart", "touchend", "click", "keydown"];
 if (typeof window !== "undefined") {
     const unlock = () => {
         const c = getCtx();
         if (!c) return;
         try {
-            // নিঃশব্দ ১ ফ্রেম বাজালে iOS পুরোপুরি unlock হয়
+            // Playing 1 silent frame fully unlocks iOS audio
             const s = c.createBufferSource();
             s.buffer = c.createBuffer(1, 1, c.sampleRate);
             s.connect(c.destination);
@@ -111,7 +111,7 @@ if (typeof window !== "undefined") {
     UNLOCK_EVENTS.forEach(ev =>
         window.addEventListener(ev, unlock, { passive: true, capture: true })
     );
-    // ট্যাবে ফিরলে বা ফোনের অডিও ফিরে এলে আবার চালু
+    // Resume when returning to the tab or when phone audio is restored
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible" && ctx && !isRunning(ctx)) {
             ctx.resume().catch(() => {});
@@ -119,9 +119,9 @@ if (typeof window !== "undefined") {
     });
 }
 
-// ---------------- হালকা (oscillator) সাউন্ড: অডিও থ্রেডেই চলে, CPU লাগে না ----------------
+// ---------------- Lightweight (oscillator) sounds: run on audio thread, negligible CPU ----------------
 
-// একটা নোট: ফ্রিকোয়েন্সি, শুরুর সময়, দৈর্ঘ্য, ওয়েভ টাইপ, ভলিউম, চাইলে স্লাইড
+// Single note: frequency, start time, duration, wave type, volume, optional pitch slide
 const note = (
     c,
     { freq, at = 0, dur = 0.2, type = "sine", gain = 0.16, slideTo = null }
@@ -140,22 +140,22 @@ const note = (
     osc.stop(t0 + dur + 0.03);
 };
 
-// ঘণ্টার মতো নোট: মূল সুর + একটু উঁচু হারমোনিক
+// Bell-like note: fundamental tone + slightly higher harmonic
 const bell = (c, freq, at, dur, gain) => {
     note(c, { freq, at, dur, type: "sine", gain });
     note(c, { freq: freq * 2.01, at, dur: dur * 0.6, type: "sine", gain: gain * 0.35 });
 };
 
-// ---------------- নিজের হাতে গণিত দিয়ে বানানো সাউন্ড (sin · cos · tan) ----------------
-// প্রতিটা নমুনা (sample) সরাসরি সূত্র থেকে বসানো হয়। একবারই বানিয়ে cache করা হয়।
+// ---------------- Hand-crafted math-synthesized sounds (sin · cos · tan) ----------------
+// Each sample is computed directly from formulas. Generated once and cached.
 const TWO_PI = Math.PI * 2;
 
-// tan দিয়ে নরম saturation: কড়া ক্লিপিং ছাড়াই সুরে উষ্ণতা আসে, আউটপুট -1..1
+// Soft saturation via tan: adds warmth without harsh clipping, output in -1..1
 const TAN_K = 0.85;
 const TAN_NORM = Math.tan(TAN_K);
 const softTan = x => Math.tan(Math.max(-1, Math.min(1, x)) * TAN_K) / TAN_NORM;
 
-// একটা layer (স্তর) রেন্ডার করে: echo দিলে ফিডব্যাক-ডিলে যোগ হয় (ছোট ঘরের প্রতিধ্বনির মত)
+// Renders a layer: optional echo adds feedback delay (like a small room reverb)
 const renderLayer = (rate, { dur, gain = 0.2, fn, echo = 0, echoFb = 0.3 }) => {
     const n = Math.max(1, Math.floor(dur * rate));
     const data = new Float32Array(n);
@@ -169,8 +169,8 @@ const renderLayer = (rate, { dur, gain = 0.2, fn, echo = 0, echoFb = 0.3 }) => {
     return data;
 };
 
-// কাচ/মারিম্বার মত "pluck": FM সিন্থ। sin দিয়ে সুর, ভেতরে cos-ফেজের মডুলেটর,
-// মডুলেশন ইনডেক্স দ্রুত কমে যায় বলে শুরুতে ঝকঝকে, তারপর নরম হয়ে মিলিয়ে যায়।
+// Glass/marimba-like "pluck": FM synth. sin carrier with cos-phase modulator,
+// modulation index decays quickly for a crisp attack that softens as it fades.
 const pluck = ({ f, at = 0, dur = 0.3, gain = 0.22, idx = 2.4, ratio = 2, decay = 8, echo = 0.085 }) => ({
     at,
     dur,
@@ -188,7 +188,7 @@ const pluck = ({ f, at = 0, dur = 0.3, gain = 0.22, idx = 2.4, ratio = 2, decay 
     }
 });
 
-// বাতাসের "ঝুউউশ": sin-হ্যাশ noise → state-variable band-pass filter, কেন্দ্র-ফ্রিকোয়েন্সি hi → lo গড়ায়
+// Airy "whoosh": sin-hash noise -> state-variable band-pass filter, center frequency sweeps hi -> lo
 const swoosh = rate => ({ dur = 0.28, at = 0, gain = 0.2, from = 5200, to = 500 }) => {
     let low = 0;
     let band = 0;
@@ -210,7 +210,7 @@ const swoosh = rate => ({ dur = 0.28, at = 0, gain = 0.2, from = 5200, to = 500 
     };
 };
 
-// নিচু গোল "থাপ": sin-এর ফ্রিকোয়েন্সি দ্রুত নামে
+// Low round "thump": sin frequency drops rapidly
 const thump = ({ at = 0, dur = 0.16, gain = 0.3, f0 = 170, f1 = 55 }) => ({
     at,
     dur,
@@ -221,7 +221,7 @@ const thump = ({ at = 0, dur = 0.16, gain = 0.3, f0 = 170, f1 = 55 }) => ({
     }
 });
 
-// কয়েকটা layer মিলিয়ে একটাই বাফার বানায়
+// Mixes multiple layers into a single buffer
 const mixLayers = (rate, layers) => {
     const rendered = layers.map(l => ({
         offset: Math.floor((l.at || 0) * rate),
@@ -235,62 +235,62 @@ const mixLayers = (rate, layers) => {
     return out;
 };
 
-// buf: আগে থেকে রেন্ডার-করা বাফার সাউন্ড · osc: oscillator সাউন্ড
+// buf: pre-rendered buffer sound · osc: oscillator sound
 const buf = layersFn => ({ layersFn });
 const osc = play => ({ play });
 
 const SOUNDS = {
-    // ভয়েস রেকর্ড শুরু: দুটো ঝকঝকে নোট, ওপরে ওঠা (E5 → B5)
+    // Voice record start: two bright ascending notes (E5 -> B5)
     recStart: buf(() => [
         pluck({ f: 659.25, dur: 0.22, gain: 0.2, decay: 11 }),
         pluck({ f: 987.77, at: 0.07, dur: 0.26, gain: 0.2, decay: 10 })
     ]),
-    // pause: নরম নামমুখী দুই নোট (G5 → D5), গোল ও শান্ত
+    // pause: two soft descending notes (G5 -> D5), round and calm
     recPause: buf(() => [
         pluck({ f: 783.99, dur: 0.24, gain: 0.22, idx: 1.4, ratio: 1, decay: 9 }),
         pluck({ f: 587.33, at: 0.1, dur: 0.3, gain: 0.22, idx: 1.2, ratio: 1, decay: 8 })
     ]),
-    // play/resume: তিন নোটের দ্রুত আরোহী arpeggio (D5 → A5 → D6), উজ্জ্বল
+    // play/resume: fast three-note ascending arpeggio (D5 -> A5 -> D6), bright
     recPlay: buf(() => [
         pluck({ f: 587.33, dur: 0.2, gain: 0.19, idx: 2.8, decay: 11 }),
         pluck({ f: 880, at: 0.065, dur: 0.22, gain: 0.19, idx: 2.8, decay: 11 }),
         pluck({ f: 1174.66, at: 0.13, dur: 0.3, gain: 0.2, idx: 2.8, decay: 9 })
     ]),
-    // delete: বাতাসের ঝুউউশ + নামমুখী দুই নোট + শেষে নিচু থাপ
+    // delete: airy whoosh + two descending notes + low thump at the end
     recDelete: buf(rate => [
         swoosh(rate)({ dur: 0.3, gain: 0.22 }),
         pluck({ f: 523.25, at: 0.04, dur: 0.22, gain: 0.16, idx: 1.6, ratio: 1, decay: 12, echo: 0 }),
         pluck({ f: 349.23, at: 0.13, dur: 0.24, gain: 0.16, idx: 1.6, ratio: 1, decay: 12, echo: 0 }),
         thump({ at: 0.24, gain: 0.3 })
     ]),
-    // মেসেজ পাঠানো: ছোট উঁচু-হওয়া "ফুট"
+    // Message sent: short rising "pop"
     send: osc(c => {
         note(c, { freq: 420, slideTo: 760, dur: 0.11, type: "sine", gain: 0.15 });
         note(c, { freq: 1180, at: 0.07, dur: 0.06, type: "triangle", gain: 0.05 });
     }),
-    // চালু চ্যাটে মেসেজ আসা: নরম দুই নোটের ঘণ্টা
+    // Message received in active chat: soft two-note bell
     receive: osc(c => {
         bell(c, 659, 0, 0.16, 0.13);
         bell(c, 988, 0.1, 0.24, 0.12);
     }),
-    // অন্য চ্যাটে/ব্যাকগ্রাউন্ডে মেসেজ আসা: চার নোটের ছোট চাইম
+    // Message received in another chat/background: short four-note chime
     notify: osc(c => {
         [523, 659, 784, 1047].forEach((f, i) => bell(c, f, i * 0.085, 0.28, 0.12));
     }),
-    // পাঠাতে ব্যর্থ: নিচু নামমুখী দুই সুর
+    // Send failed: two low descending tones
     error: osc(c => {
         note(c, { freq: 247, dur: 0.16, type: "triangle", gain: 0.12 });
         note(c, { freq: 185, at: 0.14, dur: 0.24, type: "triangle", gain: 0.12 });
     }),
-    // আপলোড শেষ: দ্রুত উঠে যাওয়া "টুং"
+    // Upload complete: quick rising "ding"
     done: osc(c => {
         bell(c, 880, 0, 0.14, 0.12);
         bell(c, 1320, 0.08, 0.26, 0.12);
     })
 };
 
-// ---------------- বাফার cache ----------------
-// Float32Array গুলো sampleRate অনুযায়ী একবারই বানানো হয়; AudioBuffer যেকোনো context-এ চলে।
+// ---------------- Buffer cache ----------------
+// Float32Arrays are generated once per sampleRate; AudioBuffer works on any context.
 const PRELOAD_RATE = 44100;
 const bufferCache = {};
 
@@ -307,7 +307,7 @@ const getBuffer = (c, name) => {
     return bufferCache[name];
 };
 
-// একটা একটা করে, ফাঁকা সময়ে বানানো হয় — যাতে কোনো frame আটকে না যায়
+// Built one at a time during idle periods so no frame is blocked
 let prewarmStarted = false;
 function prewarm() {
     if (prewarmStarted || !ctx) return;
@@ -320,7 +320,7 @@ function prewarm() {
             if (ctx && ctx.state !== "closed") getBuffer(ctx, name);
             getAudioPool(name);
         } catch {
-            // পরে বাজানোর সময় আবার চেষ্টা হবে
+            // Will retry later on playback
         }
         schedule(step);
     };
@@ -331,10 +331,10 @@ function prewarm() {
     schedule(step);
 }
 
-// ---------------- নিশ্চিত-বাজার ব্যাকআপ: HTMLAudio + WAV ----------------
-// মাইক খুললে মোবাইলে (বিশেষ করে Android WebView) AudioContext থেমে যায়, আর resume হতে সময় লাগে বা হয়ই না।
-// তখন সাউন্ড হারিয়ে যেত। তাই context "running" না থাকলে একই সাউন্ড আগে-থেকে-বানানো WAV হিসেবে
-// <audio> দিয়ে বাজে — এর AudioContext লাগে না, তাই সঙ্গে সঙ্গে বাজে।
+// ---------------- Guaranteed-playback fallback: HTMLAudio + WAV ----------------
+// Opening the mic on mobile (especially Android WebView) suspends AudioContext, and resuming can be slow or fail.
+// Sounds would be lost then. So when context isn't "running", play the same sound as a pre-built WAV
+// via <audio> — requires no AudioContext, so it plays immediately.
 const toWavBlobUrl = (samples, rate) => {
     const n = samples.length;
     const bytes = new ArrayBuffer(44 + n * 2);
@@ -360,7 +360,7 @@ const toWavBlobUrl = (samples, rate) => {
     return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
 };
 
-const POOL = 2; // দ্রুত পরপর চাপলে একটার ওপর আরেকটা বাজতে পারে
+const POOL = 2; // Rapid consecutive taps can overlap playback
 const audioPool = {};
 
 const getAudioPool = name => {
@@ -394,7 +394,7 @@ const playFallback = name => {
         try {
             el.currentTime = 0;
         } catch {
-            // metadata এখনো আসেনি — ঠিক আছে, শুরু থেকেই বাজবে
+            // Metadata not loaded yet — fine, will play from the beginning
         }
         const p = el.play();
         if (p && p.catch) p.catch(() => {});
@@ -418,8 +418,8 @@ const startSound = (c, name) => {
     src.start(0);
 };
 
-// মেসেজ সাউন্ডে একসাথে অনেক মেসেজ এলে কানফাটা শব্দ এড়াতে ন্যূনতম বিরতি।
-// recording-এর সাউন্ডে প্রায় কোনো বিরতি নেই, যাতে দ্রুত pause/play চাপলেও প্রতিবার বাজে।
+// Minimum interval for message sounds to avoid overwhelming audio when many messages arrive at once.
+// Almost no cooldown for recording sounds so rapid pause/play taps play every time.
 const MIN_GAP = { recStart: 60, recPause: 60, recPlay: 60, recDelete: 60 };
 const DEFAULT_GAP = 220;
 const lastPlayed = {};
@@ -431,11 +431,11 @@ const rebuildCtx = () => {
     return getCtx();
 };
 
-// ---------------- রেকর্ডিং সাউন্ড: নেটিভ (SoundPool) → ogg ফাইল → সিন্থ ----------------
-// ১) APK-তে নোটিফিকেশনের মতো নেটিভ Android সাউন্ড (SyncNativeNotif.playSound): WebView-এর অডিও-মোড/মাইকের
-//    ওপর নির্ভর করে না, তাই রেকর্ডিংয়ের সময়ও সবসময় বাজে। (এর জন্য নতুন APK লাগে)
-// ২) পুরনো APK/ব্রাউজারে: /sounds/*.ogg ফাইল <audio> দিয়ে — আগে থেকে লোড করা থাকে।
-// ৩) ফাইল না পেলে/বাজাতে না পারলে: আগের Web Audio সিন্থ (নিচের playSynth)।
+// ---------------- Recording sounds: native (SoundPool) -> ogg file -> synth ----------------
+// 1) On APK, native Android sound like notifications (SyncNativeNotif.playSound): doesn't depend on WebView's
+//    audio mode/mic, so it always plays even while recording. (Requires a newer APK)
+// 2) On older APK/browsers: preloaded /sounds/*.ogg files via <audio>.
+// 3) If files are missing/unplayable: fallback to Web Audio synth (playSynth below).
 const FILE_SOUNDS = {
     recStart: "rec_start",
     recPause: "rec_pause",
@@ -453,7 +453,7 @@ const getFilePool = name => {
                 const el = new Audio(`/sounds/${FILE_SOUNDS[name]}.ogg`);
                 el.preload = "auto";
                 el.addEventListener("error", () => {
-                    filePool[name] = null; // ফাইল লোড হয়নি → এরপর থেকে সিন্থ
+                    filePool[name] = null; // File failed to load -> use synth from now on
                 });
                 el.load();
                 els.push(el);
@@ -466,8 +466,8 @@ const getFilePool = name => {
     return filePool[name];
 };
 
-// এক সময়ে একটাই রেকর্ডিং-সাউন্ড: নতুনটা বাজলে আগেরটা (যেমন শেষ না-হওয়া start সাউন্ড) থামে,
-// তাই দ্রুত start→delete চাপলে সাউন্ড জট পাকায় না।
+// Only one recording sound at a time: starting a new one stops the previous (e.g., unfinished start sound),
+// so rapid start->delete taps don't overlap messily.
 const stopFileSounds = except => {
     Object.keys(filePool).forEach(k => {
         if (k === except || !filePool[k]) return;
@@ -501,7 +501,7 @@ const playNative = name => {
             return true;
         }
     } catch {
-        // নেটিভ ব্যর্থ হলে পরের ধাপে
+        // Fall through to next step if native fails
     }
     return false;
 };
@@ -526,7 +526,7 @@ const playFile = (name, onFail) => {
     }
 };
 
-// স্টার্টআপে ফাইলগুলো আগেই নামিয়ে রাখা, যাতে প্রথমবারেই দেরি না হয়
+// Preload files on startup to avoid delay on first play
 if (typeof window !== "undefined") {
     setTimeout(() => {
         if (!window.SyncNativeNotif || typeof window.SyncNativeNotif.playSound !== "function") {
@@ -554,23 +554,23 @@ const playSynth = (name, requestedAt) => {
     if (!c) return;
 
     const fire = target => {
-        // দেরিতে (stale) বেজে ওঠা শব্দ বাদ: ভুল মুহূর্তে শব্দ আসার চেয়ে না আসা ভালো
+        // Drop stale delayed sound: better silent than playing at the wrong moment
         if (performance.now() - requestedAt > MAX_STALE_MS) return;
         try {
             startSound(target, name);
         } catch {
-            // সাউন্ড চালাতে না পারলে অ্যাপ থামবে না
+            // App shouldn't crash if sound playback fails
         }
     };
 
-    // স্বাভাবিক পথ: context চালু আছে → সঙ্গে সঙ্গে বাজাও (কোনো async দেরি নেই)
+    // Normal path: context is running -> play immediately (no async delay)
     if (isRunning(c)) {
         fire(c);
         return;
     }
 
-    // মাইক/রেকর্ডার চালু হওয়ায় context থেমে গেছে: অপেক্ষা না করে ব্যাকআপ (<audio>) দিয়ে এখনই বাজাও,
-    // আর পরের বারের জন্য পেছনে context-টা আবার চালু করার চেষ্টা চলুক
+    // Context suspended due to mic/recorder: play immediately via fallback (<audio>) without waiting,
+    // while attempting to resume context in the background for next time
     if (SOUNDS[name].layersFn && playFallback(name)) {
         waitRunning(c).then(ok => {
             if (!ok) rebuildCtx();
@@ -578,7 +578,7 @@ const playSynth = (name, requestedAt) => {
         return;
     }
 
-    // oscillator সাউন্ড: resume করে বাজাও, না হলে (যেমন iOS "interrupted") নতুন context বানিয়ে আবার চেষ্টা
+    // Oscillator sound: resume and play; if that fails (e.g., iOS "interrupted"), create a new context and retry
     waitRunning(c).then(ok => {
         if (ok) return fire(c);
         const fresh = rebuildCtx();
@@ -596,7 +596,7 @@ export const setSoundEnabled = value => {
     try {
         localStorage.setItem(STORAGE_KEY, enabled ? "on" : "off");
     } catch {
-        // storage বন্ধ থাকলে শুধু এই সেশনে কাজ করবে
+        // If storage is disabled, persists only for this session
     }
     if (enabled) playSound("done");
 };

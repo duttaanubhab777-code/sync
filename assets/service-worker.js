@@ -1,23 +1,23 @@
 // Sync PWA service worker (v7)
-// - App shell precache (logo + icons), পরের বার অফলাইনেও UI খুলবে
-// - Vite এর hashed /assets/* ফাইল: cache-first (immutable)
-// - HTML: network-first (৪ সেকেন্ডের বেশি লাগলে cached shell), তাই ধীর নেটে অ্যাপ আটকে থাকে না
-// - Cloudinary ছবি (প্রোফাইল ছবি, চ্যাটের ছবি, স্টোরি ছবি, wallpaper): একবার নামলে ডিভাইসে থাকে (সংখ্যার সীমা নেই)
-// - /api ও /socket.io কখনো cache হয় না
-// - Cloudinary ভিডিও/ভয়েস: পুরো ফাইল একবার নেমে ডিভাইসে থাকে; Range (seek) রিকোয়েস্ট cache থেকেই মেটানো হয়
-// - Background Sync ("sync-outbox") + ট্যাব বন্ধ হ্যান্ডঅফ: ট্যাব কেটে দিলেও বা নেট ফিরলে
-//   IndexedDB-র বাকি চ্যাট মিডিয়া ও স্টোরি ব্যাকগ্রাউন্ডে আপলোড ও পোস্ট করে (WhatsApp-এর মতো)
+// - App shell precache (logo + icons), so the UI still opens offline next time
+// - Vite's hashed /assets/* files: cache-first (immutable)
+// - HTML: network-first (falls back to cached shell after 4 seconds), so the app doesn't hang on slow networks
+// - Cloudinary images (profile photos, chat images, story images, wallpapers): cached permanently on-device once downloaded (no count limit)
+// - /api and /socket.io are never cached
+// - Cloudinary video/voice: full file is cached on-device once downloaded; Range (seek) requests are served from cache
+// - Background Sync ("sync-outbox") + tab-close handoff: even if the tab is closed or network returns later,
+//   uploads and posts pending chat media and stories from IndexedDB in the background (like WhatsApp)
 //
-// গুরুত্বপূর্ণ: নিচের "স্থায়ী" cache (images, wallpapers) ভার্সন বাড়ালেও মোছা হয় না।
-// শুধু shell/assets পুরনো ভার্সন মোছা হয়। ইউজার নিজে ব্রাউজার/অ্যাপ ডেটা মুছলে তবেই ছবি যায়।
+// Important: the "permanent" caches below (images, wallpapers) are not deleted even when bumping the version.
+// Only old shell/assets versions are cleared. Images are only removed if the user manually clears browser/app data.
 const VERSION = "v7";
 const SHELL_CACHE = `sync-shell-${VERSION}`;
 const ASSET_CACHE = `sync-assets-${VERSION}`;
-const IMAGE_CACHE = "sync-images-v1"; // স্থায়ী
-const MEDIA_CACHE = "sync-media-v1"; // স্থায়ী (ভিডিও/ভয়েস)
-const PERSISTENT_CACHES = [IMAGE_CACHE, MEDIA_CACHE, "sync-wallpapers-v1", "sync-meta-v1"]; // কখনো মোছা হবে না
-// ছবির সংখ্যার সীমা নেই (WhatsApp-এর মতো সব সেভ থাকে)। শুধু ডিভাইসের স্টোরেজ quota-র
-// এই অংশ ভরলে তবেই সবচেয়ে পুরনো ছবিগুলো সরানো হয়, যাতে ব্রাউজার পুরো cache একসাথে না মোছে।
+const IMAGE_CACHE = "sync-images-v1"; // Permanent
+const MEDIA_CACHE = "sync-media-v1"; // Permanent (video/voice)
+const PERSISTENT_CACHES = [IMAGE_CACHE, MEDIA_CACHE, "sync-wallpapers-v1", "sync-meta-v1"]; // Never deleted
+// No image count limit (everything is saved like WhatsApp). Only when device storage quota
+// reaches this threshold are the oldest images evicted, preventing the browser from wiping the entire cache at once.
 const QUOTA_LIMIT = 0.8;
 const TRIM_BATCH = 50;
 const NAV_TIMEOUT_MS = 4000;
@@ -65,7 +65,7 @@ self.addEventListener("activate", event => {
 });
 
 // ---------------------------------------------------------------------------
-// Background Outbox Runner (ট্যাব কেটে দিলেও বা অফলাইন থেকে অনলাইনে এলে ব্যাকগ্রাউন্ডে পাঠানো)
+// Background Outbox Runner (sends queued items in the background when the tab closes or reconnects)
 // ---------------------------------------------------------------------------
 const OUTBOX_DB = "sync-outbox";
 const OUTBOX_DB_VER = 2;
@@ -247,7 +247,7 @@ const swUploadToCloudinary = async (job, auth) => {
                 body: fd
             });
             if (!res.ok) {
-                // signature মেয়াদোত্তীর্ণ হলে chunkState মুছে ফেলা যাতে পরের রিট্রাই নতুন করে শুরু হয়
+                // Clear chunkState if the signature expired so the next retry starts fresh
                 if (res.status === 400 || res.status === 401) {
                     job.chunkState = null;
                     await idbRun(OUTBOX_JOBS, "readwrite", os => os.put(job));
@@ -290,13 +290,13 @@ const processOutboxInSW = async ({ force = false } = {}) => {
     if (swOutboxRunning) return;
     swOutboxRunning = true;
     try {
-        // কোনো ট্যাব খোলা ও দৃশ্যমান থাকলে পেজের নিজের outbox.js-ই কাজ করছে — দুজন একসাথে না চালানো
+        // If a tab is open and visible, the page's own outbox.js is already running — avoid running both at once
         if (!force) {
             const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
             const hasVisibleWindow = wins.some(w => w.visibilityState === "visible");
             if (hasVisibleWindow) return;
         } else {
-            // pagehide-এর পর ট্যাব বন্ধ হতে একটু সময় দেওয়া
+            // Give the tab a moment to finish closing after pagehide
             await new Promise(r => setTimeout(r, 900));
             const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
             const hasVisibleWindow = wins.some(w => w.visibilityState === "visible");
@@ -396,7 +396,7 @@ const processOutboxInSW = async ({ force = false } = {}) => {
             }
         }
 
-        // ব্যর্থ হলে throw করি যাতে ব্রাউজারের Background Sync নেট এলেই আবার রিট্রাই করে
+        // Throw on failure so the browser's Background Sync retries automatically when the network returns
         if (hadRetryableError) {
             throw new Error("RETRY_OUTBOX");
         }
@@ -411,9 +411,9 @@ self.addEventListener("sync", event => {
     }
 });
 
-// Android APK-তে প্লাগিন থাকলে ছবি/ভিডিও ফোনের Data স্টোরেজে ফাইল হিসেবে সেভ হয় (nativeMedia.js)।
-// তখন পেজ আমাদের জানায় (NATIVE_STORE মেসেজ) আর এখানে আবার cache করা হয় না (দুবার জায়গা নিত)।
-// প্লাগিন না থাকলে (পুরনো APK) বা PWA/ওয়েবসাইটে এই cache-ই কাজ করে।
+// On Android APK with the plugin available, images/videos are saved as files in the phone's Data storage (nativeMedia.js).
+// In that case the page notifies us (NATIVE_STORE message) and we skip caching here to avoid storing duplicates.
+// Without the plugin (older APKs) or on PWA/web, this cache handles storage.
 const NATIVE_FLAG = "/__native_store__";
 const META_CACHE = "sync-meta-v1";
 let nativeStore = null;
@@ -466,7 +466,7 @@ const trimImages = async () => {
     if (trimming) return;
     trimming = true;
     try {
-        // কোটা ভরা থাকলে আগে পুরনো ভিডিও, তারপর পুরনো ছবি সরানো (৫০টা করে), যতক্ষণ না জায়গা হয়
+        // If quota is full, evict oldest videos first, then oldest images (50 at a time), until space is freed
         while (await overQuota()) {
             let removed = 0;
             for (const name of [MEDIA_CACHE, IMAGE_CACHE]) {
@@ -490,7 +490,7 @@ const trimImages = async () => {
 const isCloudinaryMedia = url =>
     url.hostname === "res.cloudinary.com" && url.pathname.includes("/video/");
 
-// cache-এ থাকা পূর্ণ ফাইল থেকে Range রিকোয়েস্টের উত্তর (ভিডিও seek/স্ট্রিমের জন্য দরকার)
+// Serve Range requests from the full cached file (needed for video seeking/streaming)
 const serveRange = async (request, cached) => {
     const range = request.headers.get("range");
     if (!range) return cached;

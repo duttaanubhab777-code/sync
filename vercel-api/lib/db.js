@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// Vercel serverless-এ cold start কমাতে global-এ MongoDB সংযোগ ক্যাশ করা
+// Cache MongoDB connection on global to reduce cold starts in Vercel serverless
 let cached = globalThis.__syncVercelMongo;
 if (!cached) {
     cached = globalThis.__syncVercelMongo = { conn: null, promise: null };

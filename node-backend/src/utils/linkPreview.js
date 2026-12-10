@@ -1,9 +1,9 @@
-// WhatsApp-এর মত link preview: URL-এর পেজ থেকে title / description / image (Open Graph) বের করে।
-// সার্ভার অন্যের দেওয়া URL-এ রিকোয়েস্ট পাঠায়, তাই SSRF ঠেকানো সবচেয়ে জরুরি:
-//   - শুধু http/https এবং পোর্ট 80/443
-//   - DNS-এর উত্তরে private/internal IP থাকলে কানেকশনই হয় না (connect-এর মুহূর্তে যাচাই, rebinding-proof)
-//   - redirect প্রতিবার নতুন করে যাচাই, সর্বোচ্চ ৪ বার
-//   - ৫ সেকেন্ড টাইমআউট, ৫১২ KB-এর বেশি পড়া হয় না, শুধু HTML
+// WhatsApp-style link preview: extracts title / description / image (Open Graph) from a URL's page.
+// Since the server fetches user-supplied URLs, SSRF protection is critical:
+//   - Only http/https and ports 80/443
+//   - Abort connection if DNS resolves to any private/internal IP (checked at connect time, rebinding-proof)
+//   - Re-validate every redirect hop, max 4 redirects
+//   - 5-second timeout, max 512 KB read, HTML only
 import http from "node:http";
 import https from "node:https";
 import dns from "node:dns";
@@ -16,14 +16,14 @@ const TIMEOUT_MS = 5000;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const NEGATIVE_TTL_MS = 10 * 60 * 1000;
 const CACHE_MAX = 500;
-// Instagram/Facebook/অনেক সাইট শেয়ার-বটের জন্য Open Graph দেয়, সাধারণ ব্রাউজারকে লগইন/consent পেজ দেখায়।
-// তাই আগে বট UA, না পেলে ব্রাউজার UA দিয়ে আবার চেষ্টা।
+// Instagram/Facebook and many sites serve Open Graph to share bots, while showing login/consent walls to regular browsers.
+// So try bot UA first, then fall back to browser UA if nothing is found.
 const USER_AGENTS = [
     "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 ];
 
-// ---------- IP যাচাই ----------
+// ---------- IP Validation ----------
 const isPrivateV4 = ip => {
     const p = ip.split(".").map(Number);
     if (p.length !== 4 || p.some(n => Number.isNaN(n))) return true;
@@ -65,10 +65,10 @@ export const isPrivateIp = raw => {
             (first & 0xff00) === 0xff00 // multicast
         );
     }
-    return true; // IP-ই না হলে ধরে নিই অনিরাপদ
+    return true; // Treat as unsafe if not a valid IP
 };
 
-// DNS উত্তরের সবকটা IP public না হলে কানেকশন বাতিল
+// Abort connection if any resolved DNS IP is not public
 const safeLookup = (hostname, options, callback) => {
     const cb = typeof options === "function" ? options : callback;
     const opts = typeof options === "function" ? {} : options || {};
@@ -100,7 +100,7 @@ export const normalizeUrl = raw => {
     return u;
 };
 
-// ---------- একটা hop ----------
+// ---------- Single Hop ----------
 const requestOnce = (url, userAgent, accept) =>
     new Promise((resolve, reject) => {
         const lib = url.protocol === "https:" ? https : http;
@@ -146,7 +146,7 @@ const readBody = (res, limit) =>
         stream.on("data", chunk => {
             chunks.push(chunk);
             size += chunk.length;
-            // <head> শেষ হলেই যথেষ্ট
+            // Stop reading once </head> is reached
             if (size >= limit || /<\/head>/i.test(chunk.toString("latin1")))
                 finish();
         });
@@ -156,7 +156,7 @@ const readBody = (res, limit) =>
         setTimeout(finish, TIMEOUT_MS + 2000).unref?.();
     });
 
-// ---------- HTML পার্স ----------
+// ---------- HTML Parsing ----------
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const decodeEntities = s =>
     String(s || "")
@@ -188,7 +188,7 @@ const absolute = (value, base) => {
     try {
         const u = new URL(decodeEntities(value).trim(), base);
         if (!["http:", "https:"].includes(u.protocol)) return "";
-        // https পেজে http ছবি browser ব্লক করে, তাই https-এ তোলা
+        // Browsers block http images on https pages, so upgrade to https
         if (u.protocol === "http:") u.protocol = "https:";
         return u.href.length > 2000 ? "" : u.href;
     } catch {
@@ -261,7 +261,7 @@ const decodeBody = (buf, contentType) => {
     }
 };
 
-// ---------- মূল ফাংশন (redirect ফলো করে) ----------
+// ---------- Main Function (follows redirects) ----------
 const fetchPage = async (startUrl, userAgent) => {
     let url = startUrl;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -295,20 +295,20 @@ const fetchPage = async (startUrl, userAgent) => {
     return null;
 };
 
-// বট UA-তে না পেলে ব্রাউজার UA-তে আবার
+// Retry with browser UA if bot UA returns no preview
 const fetchGeneric = async url => {
     for (const ua of USER_AGENTS) {
         try {
             const preview = await fetchPage(url, ua);
             if (preview) return preview;
         } catch {
-            /* পরের UA */
+            /* next UA */
         }
     }
     return null;
 };
 
-// ---------- YouTube / Vimeo / TikTok / Spotify: oEmbed (বট-ব্লক এড়ায়, সবসময় thumbnail দেয়) ----------
+// ---------- YouTube / Vimeo / TikTok / Spotify: oEmbed (avoids bot blocks, always provides thumbnail) ----------
 const youtubeId = u => {
     const host = u.hostname.replace(/^(www|m|music)\./, "");
     let id = null;
@@ -377,7 +377,7 @@ const fetchProvider = async url => {
             siteName: "YouTube",
             title: clean(data?.title, 140) || "YouTube video",
             description: clean(data?.author_name, 220),
-            // oEmbed ফেল করলেও thumbnail আইডি থেকেই পাওয়া যায়
+            // Even if oEmbed fails, thumbnail can still be derived from the video ID
             image:
                 absolute(data?.thumbnail_url, canonical) ||
                 `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`,
@@ -401,7 +401,7 @@ const fetchProvider = async url => {
                 };
             }
         } catch {
-            /* সাধারণ পদ্ধতিতে চেষ্টা */
+            /* fallback to standard method */
         }
     }
     return null;
@@ -410,7 +410,7 @@ const fetchProvider = async url => {
 const fetchPreview = async url =>
     (await fetchProvider(url)) || (await fetchGeneric(url));
 
-// ---------- cache + একই URL একসাথে এলে একবারই fetch ----------
+// ---------- Cache + deduplicate concurrent fetches for the same URL ----------
 const cache = new Map(); // url -> { at, ttl, value }
 const inflight = new Map();
 
@@ -428,7 +428,7 @@ export const getLinkPreview = async rawUrl => {
         try {
             value = await fetchPreview(url);
         } catch {
-            value = null; // সাইট ডাউন/ব্লক: preview ছাড়াই চলবে
+            value = null; // Site down/blocked: proceed without preview
         }
         if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
         cache.set(key, {

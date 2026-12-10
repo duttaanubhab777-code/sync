@@ -10,9 +10,9 @@ import {
     formatReleaseDate
 } from "../services/appUpdate.js";
 
-const WAIT_SECONDS = 5; // নোটিসের মতোই ৫ সেকেন্ড পর বাটন চালু হয়
-const SHOW_DELAY_MS = 3200; // boot splash শেষ হওয়ার পর পপআপ আসে
-const LATER_MS = 12 * 60 * 60 * 1000; // "Later" চাপলে ১২ ঘণ্টা আর দেখায় না
+const WAIT_SECONDS = 5; // Enable button after 5 seconds, just like notices
+const SHOW_DELAY_MS = 3200; // Show popup after the boot splash finishes
+const LATER_MS = 12 * 60 * 60 * 1000; // Tapping "Later" suppresses it for 12 hours
 
 const laterKey = build => `sync_update_later_${build}`;
 const wasPostponed = build => {
@@ -83,7 +83,7 @@ export default function UpdatePopup() {
         try {
             localStorage.setItem(laterKey(build), String(Date.now()));
         } catch {
-            // storage বন্ধ থাকলে শুধু এই সেশনে লুকাবে
+            // If storage is disabled, hide for this session only
         }
         setClosed(true);
     };

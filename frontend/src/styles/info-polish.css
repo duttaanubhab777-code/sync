@@ -308,7 +308,7 @@
     .sync-rx-btn, .sync-emoji-cell { transition: none; }
 }
 
-/* ---------- Chat reactions: SVG আইকনের সাইজ ---------- */
+/* ---------- Chat reactions: SVG icon sizing ---------- */
 .sync-reaction-pill .sync-pill-emoji { display: inline-flex; font-size: 1.55rem; line-height: 1; }
 .sync-rx-tab { display: inline-flex; align-items: center; gap: 5px; }
 .sync-rx-tab .sync-rx { font-size: 1.6rem; }

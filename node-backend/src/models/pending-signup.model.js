@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
-// OTP যাচাই না হওয়া পর্যন্ত নতুন ইউজারের তথ্য এখানে থাকে। আসল User তৈরি হয় শুধু সঠিক OTP দিলে।
-// পাসওয়ার্ড এখানেও সাদা লেখায় থাকে না (bcrypt hash), OTP-ও না (HMAC hash)।
+// Stores new user details until OTP is verified. Real User is created only upon valid OTP.
+// Password is never stored in plaintext here either (bcrypt hash), nor is OTP (HMAC hash).
 const pendingSignupSchema = new mongoose.Schema(
     {
         email: {
@@ -13,7 +13,7 @@ const pendingSignupSchema = new mongoose.Schema(
         },
         username: { type: String, required: true, lowercase: true, trim: true },
         fullName: { type: String, required: true, trim: true },
-        // Business রেজিস্ট্রেশনে ফোন ঐচ্ছিক, তাই required সরানো হয়েছে
+        // Phone is optional for Business registration, so required was removed
         phoneNumber: { type: String, trim: true, default: "" },
         accountType: {
             type: String,
@@ -37,13 +37,13 @@ const pendingSignupSchema = new mongoose.Schema(
         lastSentAt: { type: Date, required: true },
         ipAddress: { type: String, default: null },
 
-        // এই সময়ে MongoDB নিজে ডকুমেন্ট মুছে ফেলে (TTL)
+        // MongoDB automatically deletes the document at this time (TTL)
         expiresAt: { type: Date, required: true }
     },
     { timestamps: true }
 );
 
-// TTL index: expiresAt পার হলেই MongoDB ডকুমেন্ট মুছে দেয় (প্রতি ~১ মিনিটে পরীক্ষা করে)
+// TTL index: MongoDB deletes the document once expiresAt passes (checked every ~1 minute)
 pendingSignupSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const PendingSignup = mongoose.model(

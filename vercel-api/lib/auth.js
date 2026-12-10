@@ -27,13 +27,13 @@ const keyMatches = (secret, expectedHash) => {
     return a.length === b.length && timingSafeEqual(a, b);
 };
 
-// সব Business Messaging এন্ডপয়েন্টে কমন প্রমাণীকরণ ও নিরাপত্তা যাচাই
+// Common authentication and security checks for all Business Messaging endpoints
 export const authenticateSender = async req => {
     if (String(process.env.BUSINESS_MESSAGING_ENABLED || "true").toLowerCase() === "false") {
         throw httpError(503, "Sync Business Messaging is temporarily paused");
     }
 
-    // API key শুধু সার্ভার থেকে ব্যবহার হবে — ব্রাউজার থেকে কল (Origin হেডার) ব্লক
+    // API key is server-to-server only — block browser calls (Origin header)
     if (req.headers?.origin) {
         throw httpError(403, "API keys must be used from a backend server, not a browser");
     }
@@ -48,7 +48,7 @@ export const authenticateSender = async req => {
         .select("+keyHash")
         .populate("identityUser owner");
 
-    // সময় সমান রাখতে: sender না পেলেও একটা ভুয়া hash-এর সাথে তুলনা চালানো হয়
+    // Constant-time protection: run hash comparison against a dummy hash even if sender is not found
     const ok = keyMatches(parsed.secret, sender?.keyHash || "0".repeat(64));
     if (!sender || !ok) throw httpError(401, "Unauthorized");
 

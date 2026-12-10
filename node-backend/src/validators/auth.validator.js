@@ -67,7 +67,7 @@ export const registerSchema = z
                     message: "Business name must be at most 60 characters"
                 });
             }
-            // Business অ্যাকাউন্টে ফোন ঐচ্ছিক; দিলে তবেই ফরম্যাট যাচাই
+            // Phone is optional for Business accounts; validate format only if provided
             if (v.phoneNumber && !INDIAN_PHONE_RE.test(v.phoneNumber)) {
                 ctx.addIssue({
                     code: "custom",
@@ -84,7 +84,7 @@ export const registerSchema = z
         }
     });
 
-// Super Admin নতুন Admin বা সাধারণ User বানানোর সময় ফোন বাধ্যতামূলক, avatar লাগে না
+// Phone is required when Super Admin creates a new Admin or regular User; avatar is not required
 export const createAdminSchema = z.object({
     ...baseUserFields,
     phoneNumber: z
@@ -111,7 +111,7 @@ export const loginSchema = z.object({
     password: z.string().min(1, "Password is required")
 });
 
-// ---------- OTP দিয়ে register ----------
+// ---------- Register with OTP ----------
 const emailField = z
     .string()
     .trim()
@@ -130,7 +130,7 @@ export const verifyOtpSchema = z.object({
 // POST /api/v1/auth/register/resend-otp
 export const resendOtpSchema = z.object({ email: emailField });
 
-// ---------- পাসওয়ার্ড ভুলে গেলে / বদলাতে ----------
+// ---------- Forgot / Change Password ----------
 const newPasswordField = z
     .string()
     .min(8, "Password must be at least 8 characters")
@@ -149,7 +149,7 @@ export const forgotPasswordResetSchema = z.object({
     newPassword: newPasswordField
 });
 
-// POST /api/v1/auth/change-password   (লগইন করা অবস্থায়)
+// POST /api/v1/auth/change-password   (while logged in)
 export const changePasswordSchema = z
     .object({
         currentPassword: z.string().min(1, "Current password is required"),

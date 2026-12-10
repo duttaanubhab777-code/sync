@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// "আমাকে Business করুন" অনুরোধ (সরাসরি Business রেজিস্ট্রেশন ও সাধারণ ইউজারের upgrade — দুটোই এখানে জমা হয়)
+// "Make me a Business" requests (both direct Business registrations and regular user upgrades are stored here)
 const businessRequestSchema = new mongoose.Schema(
     {
         user: {
@@ -27,7 +27,7 @@ const businessRequestSchema = new mongoose.Schema(
             maxlength: 500,
             default: ""
         },
-        // signup = রেজিস্ট্রেশনের সময় সরাসরি Business বেছে নিয়েছে; upgrade = পরে প্রোফাইল/Business পেজ থেকে আবেদন
+        // signup = chose Business directly during registration; upgrade = applied later from profile/Business page
         source: {
             type: String,
             enum: ["signup", "upgrade"],
@@ -48,7 +48,7 @@ const businessRequestSchema = new mongoose.Schema(
             type: Date,
             default: null
         },
-        // reject হলে অ্যাডমিনের দেওয়া কারণ
+        // Reason provided by admin on rejection
         note: {
             type: String,
             trim: true,
@@ -59,7 +59,7 @@ const businessRequestSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
-// একজন ইউজারের একসাথে একটাই pending অনুরোধ থাকতে পারবে
+// A user can have at most one pending request at a time
 businessRequestSchema.index(
     { user: 1 },
     { unique: true, partialFilterExpression: { status: "pending" } }

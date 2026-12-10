@@ -1,6 +1,6 @@
 name: Build Android APK
 
-# শুধু mobile/ কোড বদলালে (বা হাতে চালালে) APK বানায়। সাইটের UI/ব্যাকএন্ড আপডেটে নতুন APK লাগে না, কারণ অ্যাপ লাইভ সাইট থেকেই লোড হয়।
+# Builds the APK only when mobile/ code changes (or when triggered manually). Site UI/backend updates don't require a new APK since the app loads from the live site.
 #
 # Why there is no `paths:` filter any more: path filters cannot see empty commits and cannot be combined with
 # commit-message conditions. Every push to main now starts a run, and the cheap `check` job decides whether the
@@ -139,7 +139,7 @@ jobs:
             - name: Checkout
               uses: actions/checkout@v4
               with:
-                  fetch-depth: 0 # আগের build থেকে কী বদলেছে (release description) বের করতে পুরো history লাগে
+                  fetch-depth: 0 # Full history is needed to determine what changed since the previous build (for the release description)
 
             # Build number = highest existing remote tag android-v1.0.N + 1 (1 if none). run_number is NOT used any more,
             # because it also counts failed/cancelled/skipped runs and made the number jump. It only advances when a release
@@ -178,7 +178,7 @@ jobs:
             - name: Install ImageMagick (icon & splash)
               run: sudo apt-get update -y && sudo apt-get install -y imagemagick
 
-            # অ্যাপ নিজের build নম্বর জানে User-Agent থেকে ("SyncApp/1.0.<build>"), তাই নতুন ভার্সন আছে কিনা মিলিয়ে দেখতে পারে
+            # The app knows its own build number from the User-Agent ("SyncApp/1.0.<build>"), so it can check if a newer version is available
             - name: Stamp build number into the app
               env:
                   VERSION_CODE: ${{ steps.version.outputs.number }}
@@ -193,14 +193,14 @@ jobs:
                   VERSION_CODE: ${{ steps.version.outputs.number }}
               run: bash scripts/customize-android.sh
 
-            # প্রতিবার একই signing key ব্যবহার হয়, তাই নতুন APK পুরনো অ্যাপের ওপর আপডেট হিসেবে বসে
+            # Uses the same signing key every time so the new APK installs as an update over the existing app
             - name: Use fixed signing key
               run: |
                   mkdir -p ~/.android
                   cp debug.keystore ~/.android/debug.keystore
 
-            # Maven Central / Google repo থেকে কিছু POM "Could not find" (404) আসছিল, ফলে build ১২ সেকেন্ডেই ফেল করত।
-            # তাই Google-এর Maven Central mirror fallback হিসেবে যোগ করা হলো, আর ব্যর্থ হলে ৩ বার পর্যন্ত আবার চেষ্টা হয়।
+            # Some POMs from Maven Central / Google repo were returning "Could not find" (404), causing the build to fail in 12 seconds.
+            # Added Google's Maven Central mirror as a fallback, with up to 3 retries on failure.
             - name: Add Maven mirror fallback for Gradle
               run: |
                   mkdir -p ~/.gradle/init.d
@@ -230,9 +230,9 @@ jobs:
                   done
                   exit 1
 
-            # APK সত্যিই fixed key দিয়ে sign হলো কিনা আর versionCode ঠিক বসল কিনা লগে দেখায়।
-            # প্রতি build-এ SHA-256 একই না থাকলে ফোনে আপডেট না বসে "package conflicts" আসবে।
-            # (এই লগের fingerprint = debug.keystore-এর fingerprint হওয়া উচিত)
+            # Logs whether the APK was actually signed with the fixed key and whether versionCode was set properly.
+            # If SHA-256 doesn't match across builds, updating on a phone will fail with "package conflicts".
+            # (The fingerprint in this log should match debug.keystore's fingerprint)
             - name: Verify APK signature and version
               run: |
                   BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
@@ -245,7 +245,7 @@ jobs:
                   echo "actual  =$GOT"
                   [ "$EXPECT" = "$GOT" ] || { echo "APK is NOT signed with debug.keystore" >&2; exit 1; }
 
-            # Contacts permission APK-তে সত্যিই আছে কিনা (না থাকলে permission ডায়ালগ আসবে না) আর প্লাগিন native-এ রেজিস্টার হয়েছে কিনা দেখে
+            # Verifies that the Contacts permission is actually in the APK (otherwise the permission dialog won't appear) and that the plugin is registered natively
             - name: Verify contacts permission and plugin
               run: |
                   BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
@@ -269,7 +269,7 @@ jobs:
                   path: mobile/Sync.apk
                   retention-days: 30
 
-            # Release description: আগের build-এর পর থেকে যে commit গুলো এসেছে সেগুলো লিস্ট করে
+            # Release description: lists the commits made since the previous build
             - name: Build release notes
               working-directory: ${{ github.workspace }}
               env:
@@ -299,8 +299,8 @@ jobs:
                   } > RELEASE_NOTES.md
                   cat RELEASE_NOTES.md
 
-            # আগে একটাই "android-latest" release ছিল। এখন প্রতি build-এর নিজস্ব release থাকে (অ্যাপের Version history এর জন্য),
-            # তাই পুরনো android-latest একবার মুছে ফেলা হয়। না থাকলে কিছু হয় না।
+            # Previously there was a single "android-latest" release. Now each build gets its own release (for the app's Version history),
+            # so the old android-latest release is deleted once. No-op if it doesn't exist.
             - name: Retire the old android-latest release
               working-directory: ${{ github.workspace }}
               env:
@@ -317,9 +317,9 @@ jobs:
                   files: mobile/Sync.apk
                   make_latest: true
 
-            # নতুন APK release হলে Android অ্যাপের ব্যবহারকারীদের "Update Now" বাটনসহ নোটিফিকেশন পাঠাতে সার্ভারকে জানায়।
-            # GitHub repo → Settings → Secrets-এ APP_UPDATE_NOTIFY_SECRET দিলে এটা কাজ করে (সার্ভারের .env-এর মানের সাথে এক)।
-            # না দিলে বাদ যায়; তখনও সার্ভার নিজে প্রতি ৫ মিনিটে নতুন release খুঁজে নোটিফিকেশন পাঠায়।
+            # Notifies the server to send Android app users a notification with an "Update Now" button when a new APK is released.
+            # Works when APP_UPDATE_NOTIFY_SECRET is set in GitHub repo → Settings → Secrets (matching the server's .env value).
+            # Skipped if unset; the server still polls for new releases every 5 minutes and sends notifications automatically.
             # Skipped when a commit message in the push contains [skip announce]. The release is still published; the server
             # also polls GitHub every 5 minutes, so users may still get the notification a little later from there.
             - name: Notify Android users about the update

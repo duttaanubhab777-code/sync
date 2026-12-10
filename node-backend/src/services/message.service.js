@@ -13,9 +13,9 @@ export const POPULATE_REPLY = {
 
 const RANK = { sent: 0, delivered: 1, seen: 2 };
 
-// দেওয়া মেসেজগুলোর status (sent → delivered → seen) নতুন করে হিসাব করে DB-তে লেখে,
-// তারপর প্রেরকদের রিয়েল-টাইমে জানায়।
-// গ্রুপে "delivered"/"seen" হয় তখনই, যখন প্রেরক বাদে সব সদস্য পেয়ে/দেখে ফেলেছে।
+// Recalculates status (sent → delivered → seen) for the given messages and persists to DB,
+// then notifies senders in real time.
+// In groups, a message becomes "delivered"/"seen" only when all members except the sender have received/seen it.
 const refreshStatuses = async (io, messageIds, byUserId) => {
     if (messageIds.length === 0) return;
 
@@ -39,7 +39,7 @@ const refreshStatuses = async (io, messageIds, byUserId) => {
         convs.map(c => [String(c._id), c.members.map(String)])
     );
 
-    const upgrades = new Map(); // নতুন status -> [message]
+    const upgrades = new Map(); // New status -> [message]
     for (const m of msgs) {
         const senderId = String(m.sender);
         const others = (membersOf.get(String(m.conversationId)) || []).filter(
@@ -70,7 +70,7 @@ const refreshStatuses = async (io, messageIds, byUserId) => {
             { $set: { status } }
         );
 
-        // (প্রেরক, চ্যাট) ধরে ভাগ করে একটা করে ইভেন্ট
+        // Group by (sender, chat) and emit one event per pair
         const groups = new Map();
         for (const m of list) {
             const key = `${m.sender}|${m.conversationId}`;
@@ -95,14 +95,14 @@ const refreshStatuses = async (io, messageIds, byUserId) => {
     }
 };
 
-// userId-র ফোনে মেসেজ পৌঁছে গেছে (Double Tick)
+// Message delivered to userId's phone (Double Tick)
 export const markDelivered = async (io, userId, messageIds) => {
     const ids = [...new Set((messageIds || []).map(String))]
         .filter(isObjectId)
         .slice(0, 500);
     if (ids.length === 0) return;
 
-    // অন্যের পাঠানো আর আমার জন্য এখনো delivered হয়নি এমন মেসেজ
+    // Messages sent by others that are not yet delivered to me
     const msgs = await Message.find(
         {
             _id: { $in: ids },
@@ -113,7 +113,7 @@ export const markDelivered = async (io, userId, messageIds) => {
     ).lean();
     if (msgs.length === 0) return;
 
-    // ইউজার সত্যিই ওই চ্যাটের সদস্য কিনা
+    // Verify user is actually a member of that chat
     const convIds = [...new Set(msgs.map(m => String(m.conversationId)))];
     const myConvs = await Conversation.find(
         { _id: { $in: convIds }, members: userId },
@@ -132,7 +132,7 @@ export const markDelivered = async (io, userId, messageIds) => {
     await refreshStatuses(io, allowed, userId);
 };
 
-// userId এই চ্যাটের মেসেজ দেখেছে (Blue Tick) + তার unread সংখ্যা ০
+// userId has seen messages in this chat (Blue Tick) + reset their unread count to 0
 export const markSeen = async (
     io,
     userId,
@@ -147,13 +147,13 @@ export const markSeen = async (
     ).lean();
     if (!conv) return;
 
-    // timestamps: false — "দেখা" হলে যেন চ্যাট লিস্টের ক্রম বদলে না যায়
+    // timestamps: false — marking as "seen" should not alter chat list ordering
     await Conversation.updateOne(
         { _id: conv._id },
         { $set: { [`unread.${userId}`]: 0 } },
         { timestamps: false }
     );
-    // ইউজারের অন্য ডিভাইসেও unread ০ করার জন্য
+    // Also reset unread count to 0 on the user's other devices
     io.to(`user:${userId}`).emit("conversation:read", {
         conversationId: conv._id
     });
@@ -174,7 +174,7 @@ export const markSeen = async (
 
     const ids = unseen.map(m => m._id);
     const now = new Date();
-    // দেখা মানেই পাওয়া, তাই delivered-ও ভরে দেওয়া
+    // Seen implies delivered, so populate delivered as well
     await Message.updateMany(
         { _id: { $in: ids }, "deliveredTo.user": { $ne: userId } },
         { $push: { deliveredTo: { user: userId, deliveredAt: now } } }

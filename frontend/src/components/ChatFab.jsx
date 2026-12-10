@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { MessageSquarePlus, QrCode, UserPlus, Users, X } from "lucide-react";
 
-// WhatsApp-স্টাইল floating বাটন (শুধু মোবাইলে দেখায়, CSS দিয়ে)।
-// চাপলে "New chat" আর "New group" ওপরে উঠে আসে। লিস্ট নিচে স্ক্রল করলে ছোট হয়ে লুকায়, ওপরে স্ক্রল করলে ফিরে আসে।
-// স্ক্রলের সময় re-render হয় না (শুধু classList বদলায়), তাই lag হয় না।
+// WhatsApp-style floating action button (mobile only, controlled via CSS).
+// Expands "New chat" and "New group" upward on tap. Shrinks/hides on scroll down, reappears on scroll up.
+// Zero re-renders on scroll (only toggles classList), keeping it lag-free.
 export default function ChatFab({ onNewChat, onNewGroup, onQr, scrollRef }) {
     const rootRef = useRef(null);
     const [open, setOpen] = useState(false);

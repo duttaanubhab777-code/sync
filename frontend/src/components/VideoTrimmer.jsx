@@ -4,11 +4,11 @@ import { Check, Play, Scissors, Volume2, VolumeX, X } from "lucide-react";
 import { pushBackHandler } from "../services/backNavigation.js";
 import { STORY_VIDEO_MAX_SECONDS, TRIM_MIN_SECONDS } from "../utils/video.js";
 
-// WhatsApp-এর মতো ভিডিও trim এডিটর (স্টোরি শেয়ারের আগে)।
-//   - নিচে ফিল্মস্ট্রিপ, দুই পাশে হ্যান্ডেল টেনে শুরু/শেষ বেছে নেওয়া; মাঝের অংশ ধরে টানলে পুরো উইন্ডো সরে
-//   - বাছা অংশ লুপে চলে; হ্যান্ডেল টানার সময় ওই বিন্দুর ফ্রেম দেখায় ও সময়ের বাবল ভাসে
-//   - সর্বোচ্চ maxSeconds (ডিফল্ট ২ মিনিট), সর্বনিম্ন ১s; সীমায় ঠেকলে পিল হলুদ হয়ে কেঁপে ওঠে
-// এডিটর শুধু start/end বেছে দেয়; আসল ছাঁটা হয় আপলোড কিউতে (utils/video.js)।
+// WhatsApp-style video trim editor (before sharing a story).
+//   - Filmstrip below with draggable start/end handles; dragging the middle shifts the entire window
+//   - Loops the selected range; dragging a handle previews that frame with a floating timestamp bubble
+//   - Max maxSeconds (default 2 minutes), min 1s; pill turns yellow and shakes when hitting the limit
+// The editor only selects start/end; actual trimming happens in the upload queue (utils/video.js).
 //
 // props: file, initial ({start,end}), maxSeconds, onCancel(), onDone({ start, end, total, trimmed })
 
@@ -88,7 +88,7 @@ export default function VideoTrimmer({
     rangeRef.current = range;
     durRef.current = duration;
 
-    // ---- ফাইল → object URL ----
+    // ---- File → object URL ----
     useEffect(() => {
         if (!file) return undefined;
         const u = URL.createObjectURL(file);
@@ -96,7 +96,7 @@ export default function VideoTrimmer({
         return () => URL.revokeObjectURL(u);
     }, [file]);
 
-    // ---- বন্ধ (সুন্দর slide-down) ----
+    // ---- Close (smooth slide-down) ----
     const leaveThen = useCallback(fn => {
         if (leaveTimer.current) return;
         try {
@@ -114,7 +114,7 @@ export default function VideoTrimmer({
 
     const cancel = useCallback(() => leaveThen(() => cbRef.current.onCancel?.()), [leaveThen]);
 
-    // ফোনের Back বাটন ও Esc: এডিটর বন্ধ
+    // Phone Back button and Esc: close editor
     useEffect(() => {
         const off = pushBackHandler(() => {
             cancel();
@@ -123,7 +123,7 @@ export default function VideoTrimmer({
         return off;
     }, [cancel]);
 
-    // ---- প্লে ----
+    // ---- Play ----
     const play = useCallback(async () => {
         const v = videoRef.current;
         if (!v) return;
@@ -134,14 +134,14 @@ export default function VideoTrimmer({
         try {
             await v.play();
         } catch {
-            // সাউন্ডসহ অটোপ্লে ব্লক হলে মিউট করে চালানো
+            // Fall back to muted playback if autoplay with sound is blocked
             if (!v.muted) {
                 v.muted = true;
                 setMuted(true);
                 try {
                     await v.play();
                 } catch {
-                    /* ইউজার ট্যাপ করলে চলবে */
+                    /* Will play on user tap */
                 }
             }
         }
@@ -159,7 +159,7 @@ export default function VideoTrimmer({
         if (v) v.muted = muted;
     }, [muted, url]);
 
-    // ---- মেটাডেটা: শুরুর রেঞ্জ ঠিক করা ----
+    // ---- Metadata: initialize selection range ----
     const onLoadedMetadata = e => {
         const v = e.currentTarget;
         const d = v.duration;
@@ -184,7 +184,7 @@ export default function VideoTrimmer({
         if (rangeRef.current) play();
     };
 
-    // ---- ফ্রেম লুপ: seek (frame-এ ১বার), লুপ, প্লেহেড ----
+    // ---- Frame loop: seek (once per frame), loop, playhead ----
     useEffect(() => {
         let raf = 0;
         let lastLeft = "";
@@ -204,7 +204,7 @@ export default function VideoTrimmer({
                         seekRef.current = null;
                     }
                 } else if (!dragRef.current && !v.paused && v.currentTime >= r.end - 0.04) {
-                    v.currentTime = r.start; // বাছা অংশ লুপে
+                    v.currentTime = r.start; // Loop selected segment
                 }
                 const ph = playheadRef.current;
                 if (ph) {
@@ -227,7 +227,7 @@ export default function VideoTrimmer({
         return () => cancelAnimationFrame(raf);
     }, []);
 
-    // ---- ফিল্মস্ট্রিপের থাম্বনেইল (আলাদা লুকানো ভিডিও থেকে, একটা একটা করে) ----
+    // ---- Filmstrip thumbnails (generated sequentially from a separate hidden video element) ----
     useEffect(() => {
         if (!url || !duration) return undefined;
         let cancelled = false;
@@ -271,7 +271,7 @@ export default function VideoTrimmer({
                         return next;
                     });
                 } catch {
-                    /* এই ফ্রেম বাদ — প্লেসহোল্ডারই থাকবে */
+                    /* Skip this frame — keep placeholder */
                 }
             }
         })();
@@ -287,7 +287,7 @@ export default function VideoTrimmer({
         };
     }, [url, duration]);
 
-    // ---- হ্যান্ডেল / উইন্ডো টানা ----
+    // ---- Handle / window dragging ----
     const applyRange = (s, en, kind, hit) => {
         const r = { start: s, end: en };
         rangeRef.current = r;
@@ -349,10 +349,10 @@ export default function VideoTrimmer({
         setLimitHit(false);
         const r = rangeRef.current;
         if (r) seekRef.current = r.start;
-        play(); // নতুন অংশ আবার শুরু থেকে চলে
+        play(); // Restart playback from the beginning of the new range
     };
 
-    // কিবোর্ড (ডেস্কটপ): হ্যান্ডেলে ← → = ০.১s, Shift = ১s
+    // Keyboard (desktop): ← → on handle = 0.1s, with Shift = 1s
     const nudge = kind => e => {
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
         e.preventDefault();

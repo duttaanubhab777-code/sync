@@ -3,27 +3,27 @@ import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { checkAndNotifyAndroidUpdate } from "../services/appUpdateNotify.service.js";
 
-// Android APK-র release গুলো GitHub Releases-এ থাকে (GitHub Actions বানায়)।
-// অ্যাপ ও ওয়েব এই endpoint থেকে নতুন ভার্সন, "কী বদলেছে" ও পুরনো ভার্সনের ইতিহাস পায়।
-// ব্রাউজার সরাসরি api.github.com ডাকে না (CSP ও rate limit এড়াতে), সার্ভার ক্যাশ করে দেয়।
+// Android APK releases are hosted on GitHub Releases (built by GitHub Actions).
+// The app and web fetch the latest version, "What's new", and previous version history from this endpoint.
+// The browser does not call api.github.com directly (to avoid CSP issues and rate limits); the server caches it.
 const REPO = (process.env.GITHUB_REPO || "duttaanubhab777-code/sync").trim();
-// আগে ক্যাশ ছিল ১০ মিনিট, তাই নতুন release (যেমন v1.0.10) বের হলেও অ্যাপ অনেকক্ষণ পুরনো v1.0.9-ই দেখাত।
-// এখন ক্যাশ ছোট (২ মিনিট), আর ইউজার "Check again" চাপলে (?fresh=1) ক্যাশ ভেঙে সরাসরি GitHub থেকে আনে।
+// Cache was previously 10 minutes, so even after a new release (e.g., v1.0.10), the app kept showing the old v1.0.9 for a long time.
+// Now the cache is shorter (2 minutes), and tapping "Check again" (?fresh=1) bypasses the cache to fetch directly from GitHub.
 const CACHE_MS = 2 * 60 * 1000;
-const FRESH_MIN_GAP_MS = 15 * 1000; // ?fresh=1 স্প্যাম হলে GitHub rate limit এড়াতে
+const FRESH_MIN_GAP_MS = 15 * 1000; // Avoid hitting GitHub rate limits if ?fresh=1 is spammed
 const HISTORY_LIMIT = 15;
 
 let cache = { at: 0, data: null };
 let inflightFetch = null;
 
-// "Sync Android v1.0.42" বা tag "android-v1.0.42" থেকে build নম্বর (42)
+// Extract build number (42) from "Sync Android v1.0.42" or tag "android-v1.0.42"
 const buildOf = release => {
     const hay = `${release.name || ""} ${release.tag_name || ""}`;
     const m = /v?1\.0\.(\d+)/.exec(hay);
     return m ? Number(m[1]) : 0;
 };
 
-// release body-র "### What's new" অংশের লাইনগুলো (commit hash বাদ দিয়ে)
+// Extract lines from the "### What's new" section of the release body (excluding commit hashes)
 const changesOf = body => {
     const text = String(body || "");
     const start = text.search(/###\s*What'?s new/i);
@@ -72,23 +72,23 @@ const fetchFromGitHub = async () => {
         .filter(r => !r.draft && /^android-/i.test(r.tag_name || ""))
         .map(toClientRelease)
         .filter(r => r.build > 0 && r.downloadUrl)
-        // একই build দুবার থাকলে (পুরনো android-latest ও নতুন tag) একটাই রাখা
+        // Deduplicate identical builds (old android-latest and new tag) to keep only one
         .filter((r, i, arr) => arr.findIndex(x => x.build === r.build) === i)
         .sort((a, b) => b.build - a.build);
 
     return {
         latest: releases[0] || null,
         history: releases.slice(0, HISTORY_LIMIT),
-        // সবসময় সর্বশেষ APK-তে নিয়ে যায়
+        // Always points to the latest APK
         latestDownloadUrl: `https://github.com/${REPO}/releases/latest/download/Sync.apk`,
         releasesUrl: `https://github.com/${REPO}/releases`
     };
 };
 
-// ---------- GitHub API ব্যর্থ হলে বিকল্প (rate limit / timeout) ----------
-// GitHub API-র quota (টোকেন ছাড়া ঘণ্টায় ৬০, Render-এর shared IP-তে সহজেই শেষ) ফুরোলে আগে শুধু build নম্বর
-// পাওয়া যেত, তাই v1.0.12-এর "What's new" ফাঁকা থেকে "Improvements and bug fixes" দেখাত।
-// এখন releases.atom feed পড়া হয়: এটা API quota খায় না, আর প্রতিটা release-এর "What's new" ও তারিখ দেয়।
+// ---------- Fallback when GitHub API fails (rate limit / timeout) ----------
+// When GitHub API quota ran out (60/hr unauthenticated, easily exhausted on Render's shared IP), previously only the build number
+// was retrieved, leaving "What's new" for v1.0.12 empty and showing "Improvements and bug fixes".
+// Now the releases.atom feed is parsed: it does not consume API quota and provides "What's new" and dates for every release.
 const API_BLOCK_MS = 5 * 60 * 1000;
 let apiBlockedUntil = 0;
 
@@ -100,7 +100,7 @@ const decodeEntities = t =>
         .replace(/&#0*39;|&#x27;|&apos;/gi, "'")
         .replace(/&amp;/g, "&");
 
-// atom entry-র (escape করা) HTML থেকে "What's new" এর <li> গুলো
+// Extract "What's new" <li> items from the (escaped) HTML in the atom entry
 export const changesFromHtml = html => {
     const h = decodeEntities(html);
     const sec =
@@ -139,7 +139,7 @@ export const parseReleasesAtom = xml => {
             version: `1.0.${build}`,
             publishedAt: /<updated>([^<]+)<\/updated>/.exec(e)?.[1] || null,
             changes: changesFromHtml(content),
-            // asset-এর নাম workflow-তে সবসময় Sync.apk
+            // Asset name in the workflow is always Sync.apk
             downloadUrl: `https://github.com/${REPO}/releases/download/${tag}/Sync.apk`,
             sizeBytes: 0
         });
@@ -169,7 +169,7 @@ const fetchFromAtom = async () => {
     };
 };
 
-// শেষ ভরসা: github.com/<repo>/releases/latest-এর redirect থেকে শুধু build নম্বর
+// Last resort: extract only the build number from the github.com/<repo>/releases/latest redirect
 const latestBuildFromRedirect = async () => {
     const res = await fetch(`https://github.com/${REPO}/releases/latest`, {
         redirect: "manual",
@@ -185,7 +185,7 @@ const refreshCache = async () => {
     if (inflightFetch) return inflightFetch;
     inflightFetch = (async () => {
         try {
-            // 1) GitHub API (সবচেয়ে পূর্ণ তথ্য: APK সাইজসহ)। সম্প্রতি ব্যর্থ হলে সরাসরি atom-এ
+            // 1) GitHub API (most complete info, including APK size). Fall back straight to atom if it failed recently
             if (Date.now() >= apiBlockedUntil) {
                 try {
                     cache = { at: Date.now(), data: await fetchFromGitHub() };
@@ -208,7 +208,7 @@ const refreshCache = async () => {
                     err.message
                 );
             }
-            // 3) শুধু build নম্বর
+            // 3) Build number only
             try {
                 const build = await latestBuildFromRedirect();
                 const known = cache.data?.latest?.build || 0;
@@ -247,7 +247,7 @@ const refreshCache = async () => {
                     502,
                     "Could not check for updates right now"
                 );
-            // পুরনো ক্যাশ দিয়েই চলবে, ১ মিনিট পর আবার চেষ্টা
+            // Keep serving stale cache and retry after 1 minute
             cache = { ...cache, at: Date.now() - CACHE_MS + 60 * 1000 };
         } finally {
             inflightFetch = null;
@@ -262,13 +262,13 @@ export const getAppUpdates = asyncHandler(async (req, res) => {
     const wantsFresh = req.query.fresh === "1" && age > FRESH_MIN_GAP_MS;
     const fresh = cache.data && age < CACHE_MS && !wantsFresh;
     if (!fresh) await refreshCache();
-    // ব্রাউজার/প্রক্সি যেন এই জবাব আটকে না রাখে, নইলে নতুন ভার্সন দেরিতে দেখা যায়
+    // Prevent browsers/proxies from caching this response, otherwise new versions appear delayed
     res.set("Cache-Control", "no-store");
     res.status(200).json(new ApiResponse(200, cache.data, "success"));
 });
 
-// সর্বশেষ Android release (ক্যাশ থেকে; fresh = true হলে সরাসরি GitHub থেকে)।
-// আপডেট নোটিফিকেশন সার্ভিস এটা ব্যবহার করে।
+// Latest Android release (from cache; directly from GitHub if fresh = true).
+// Used by the update notification service.
 export const getLatestRelease = async ({ fresh = false } = {}) => {
     const age = Date.now() - cache.at;
     if (!cache.data || age >= CACHE_MS || (fresh && age > FRESH_MIN_GAP_MS)) {
@@ -278,8 +278,8 @@ export const getLatestRelease = async ({ fresh = false } = {}) => {
 };
 
 // POST /api/v1/updates/notify
-// GitHub Actions নতুন APK release দেওয়ার পর এটা ডাকে (header: x-update-secret)।
-// সার্ভার নিজেই GitHub থেকে সর্বশেষ release দেখে নেয়, তাই বডির ওপর ভরসা করে না।
+// Called by GitHub Actions after publishing a new APK release (header: x-update-secret).
+// The server fetches the latest release directly from GitHub instead of trusting the request body.
 export const notifyAppUpdate = asyncHandler(async (req, res) => {
     const secret = String(process.env.APP_UPDATE_NOTIFY_SECRET || "").trim();
     const given = String(req.get("x-update-secret") || "").trim();

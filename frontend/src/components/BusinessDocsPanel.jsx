@@ -291,7 +291,7 @@ export default function BusinessDocsPanel() {
                 </div>
             </div>
 
-            {/* ধাপ-ভিত্তিক পরিষ্কার নির্দেশিকা: কোড কোথায় বসাতে হবে */}
+            {/* Clear step-by-step guide: where to place the code */}
             <ol className="sync-docs-steps">
                 <li>
                     <span className="sync-docs-step-num">1</span>

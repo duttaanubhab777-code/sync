@@ -6,19 +6,19 @@ import {
     pruneLocalMedia
 } from "./nativeMedia.js";
 
-// Wallpaper ছবি ডিভাইসে স্থায়ীভাবে জমিয়ে রাখা (Android অ্যাপ + PWA + ওয়েবসাইট — সব জায়গায় একই কোড)।
+// Persist wallpaper images permanently on device (same code for Android app + PWA + website).
 //
-// কেন আগে সমস্যা হতো: ছবি প্রতিবার চ্যাট খোলার সময় নেটওয়ার্ক থেকে আনা হতো। নেট ধীর/অস্থির হলে
-// লোড ব্যর্থ হতো আর কোনো retry ছিল না, তাই কখনো আসত কখনো আসত না।
+// Previous problem: images were fetched from network every time a chat opened. On slow/unstable networks,
+// loads failed with no retry, causing inconsistent display.
 //
-// এখন: ছবি একবার Cache Storage-এ সেভ হয় (ব্রাউজার/WebView ডেটা মুছলে তবেই যায়)।
-// পরের বার চ্যাট খুললে নেট ছাড়াই, তাৎক্ষণিক দেখায়। Cache Storage না থাকলে বা fetch ব্যর্থ হলে
-// সরাসরি URL-এ ফলব্যাক করে।
+// Now: images are saved once in Cache Storage (only cleared if browser/WebView data is wiped).
+// Next time chat opens, it renders instantly offline. Falls back to direct URL if Cache Storage
+// is unavailable or fetch fails.
 const CACHE_NAME = "sync-wallpapers-v1";
 
-// url -> blob: object URL (এই সেশনে মেমোরিতে, তাই দ্বিতীয়বার একেবারে সাথে সাথে)
+// url -> blob: object URL (in memory for this session, so subsequent lookups are instant)
 const mem = new Map();
-// একই ছবি একসাথে দুবার আনা বন্ধ
+// Deduplicate concurrent fetches for the same image
 const pending = new Map();
 
 const hasCacheApi = () =>
@@ -51,7 +51,7 @@ const download = async url => {
                     const cache = await caches.open(CACHE_NAME);
                     await cache.put(url, copy);
                 } catch {
-                    /* জায়গা নেই / private mode: মেমোরি থেকেই চলবে */
+                    /* Out of space / private mode: run from memory only */
                 }
             }
             return objectUrl;
@@ -63,7 +63,7 @@ const download = async url => {
     throw lastErr;
 };
 
-// ব্রাউজার/WebView যেন low-storage হলেও আমাদের cache নিজে থেকে মুছে না ফেলে
+// Prevent browser/WebView from auto-evicting our cache under low-storage pressure
 let persistAsked = false;
 export const requestPersistentStorage = () => {
     if (persistAsked) return;
@@ -77,12 +77,12 @@ export const requestPersistentStorage = () => {
     }
 };
 
-// শুধু ডিভাইসে সেভ করা কপি খোঁজে (নেটে যায় না)। না থাকলে "" ফেরত।
+// Checks only for a locally saved copy (no network). Returns "" if absent.
 export const lookupStoredWallpaper = async url => {
     if (!url) return "";
     const hit = mem.get(url);
     if (hit) return hit;
-    // APK: ফোনের Data স্টোরেজে ফাইল হিসেবে সেভ (Cache Storage নয়)
+    // APK: saved as a file in phone Data storage (not Cache Storage)
     if (hasNativeStore()) {
         const local = await lookupLocalMedia(url);
         if (local) mem.set(url, local);
@@ -107,7 +107,7 @@ export const lookupStoredWallpaper = async url => {
     }
 };
 
-// ডিভাইসে সেভ করা কপি (থাকলে) দেয়; না থাকলে নামিয়ে সেভ করে। ব্যর্থ হলে "" ফেরত।
+// Returns locally saved copy if present; otherwise downloads and saves it. Returns "" on failure.
 export const resolveWallpaper = url => {
     if (!url) return Promise.resolve("");
     const hit = mem.get(url);
@@ -131,7 +131,7 @@ export const resolveWallpaper = url => {
                         return objectUrl;
                     }
                 } catch {
-                    /* সেভ করা কপি নষ্ট: নতুন করে নামানো হবে */
+                    /* Saved copy corrupted: will re-download */
                     try {
                         const cache = await caches.open(CACHE_NAME);
                         await cache.delete(url);
@@ -153,7 +153,7 @@ export const resolveWallpaper = url => {
     return job;
 };
 
-// মুছে ফেলা/বদলে যাওয়া wallpaper-এর পুরনো কপি পরিষ্কার
+// Clean up old cached copies of deleted/changed wallpapers
 export const pruneWallpaperCache = async keepUrls => {
     const keep = keepUrls instanceof Set ? keepUrls : new Set(keepUrls);
     for (const [url, objectUrl] of mem.entries()) {
@@ -178,14 +178,14 @@ export const pruneWallpaperCache = async keepUrls => {
     }
 };
 
-// ব্যাকগ্রাউন্ডে সব ছবি নামিয়ে রাখা। urls আগে-দরকারি ক্রমে দিতে হবে।
+// Download all images in the background. Pass urls in priority order.
 let prefetchRun = 0;
 export const prefetchWallpapers = async urls => {
     const conn = typeof navigator !== "undefined" ? navigator.connection : null;
     const saveData = Boolean(conn && conn.saveData);
     const run = ++prefetchRun;
     const list = [...new Set(urls.filter(Boolean))];
-    // Data Saver চালু থাকলে শুধু প্রথমটা (বর্তমান wallpaper)
+    // Only download the first one (current wallpaper) when Data Saver is enabled
     const queue = saveData ? list.slice(0, 1) : list;
     let i = 0;
     const worker = async () => {
@@ -198,11 +198,11 @@ export const prefetchWallpapers = async urls => {
     await Promise.all([worker(), worker()]);
 };
 
-// React hook: ছবির URL দিলে দেখানোর মতো src দেয়।
-// - মেমোরিতে থাকলে blob (একদম তাৎক্ষণিক)
-// - না থাকলে আগে ডিভাইসের সেভ করা কপি খোঁজে (কয়েক ms, নেট লাগে না) — পেলে সেটাই দেখায়
-// - ডিভাইসে একেবারেই না থাকলে তবেই নেট থেকে URL দেখায় আর ব্যাকগ্রাউন্ডে সেভ করে রাখে
-// আগে অ্যাপ খুললেই সরাসরি URL দেখানো হতো, তাই প্রতিবার নতুন করে নামত। এখন আর হয় না।
+// React hook: takes an image URL and returns a displayable src.
+// - Returns blob immediately if in memory
+// - Otherwise checks locally saved copy first (a few ms, no network) — displays it if found
+// - Only falls back to network URL if not on device at all, while saving in the background
+// Previously showed direct URL on startup, causing re-downloads every time. Fixed now.
 export const useCachedWallpaper = url => {
     const [resolved, setResolved] = useState({ url: "", src: "" });
     const [attempt, setAttempt] = useState(0);
@@ -221,7 +221,7 @@ export const useCachedWallpaper = url => {
                 setResolved({ url, src: stored });
                 return;
             }
-            // ডিভাইসে নেই: নেট থেকে দেখাও, সাথে সাথে সেভ করো
+            // Not on device: show from network and save immediately
             setResolved({ url, src: url });
             resolveWallpaper(url);
         })();
@@ -230,7 +230,7 @@ export const useCachedWallpaper = url => {
         };
     }, [url, attempt]);
 
-    // সেভ করা কপি না পেলে, নেট ফিরলে/অ্যাপ সামনে এলে আবার চেষ্টা
+    // If saved copy wasn't found, retry when back online or when app returns to foreground
     useEffect(() => {
         if (!url || peekCachedWallpaper(url)) return undefined;
         const retry = () => {

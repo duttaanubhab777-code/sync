@@ -4,8 +4,8 @@ import { skipCompression } from "../../services/outbox.js";
 import { SEND_ORIGINAL_MAX_BYTES } from "../../services/media.js";
 import UploadProgressCard from "../UploadProgressCard.jsx";
 
-// চ্যাটের ভিডিও compress চলাকালীন কার্ড (২৫ MB-এর কম হলেই শুধু "Send original" বোতাম সহ)।
-// আলাদা কম্পোনেন্ট, যাতে প্রগ্রেসের আপডেটে পুরো ChatPage রি-রেন্ডার না হয়।
+// Card shown while a chat video is compressing (includes "Send original" button only when under 25 MB).
+// Separate component so progress updates do not re-render the entire ChatPage.
 export default function CompressingCard({ conversationId }) {
     const queue = useUploadQueue();
     const job = queue.find(

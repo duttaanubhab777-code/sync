@@ -6,7 +6,7 @@ import {
     mergeThemeCatalogue
 } from "../../../shared/card-themes.js";
 
-// GET /api/v1/themes — ভার্সনযুক্ত Sync কার্ড থিম ক্যাটালগ (ETag + 304 সাপোর্ট, কোনো সিক্রেট নেই)
+// GET /api/v1/themes — versioned Sync card theme catalog (ETag + 304 support, no secrets)
 export default async function handler(req, res) {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
@@ -23,7 +23,7 @@ export default async function handler(req, res) {
             await connectDb();
             overrides = await CardTheme.find().lean();
         } catch (dbErr) {
-            // DB সাময়িকভাবে অপ্রাপ্য হলেও built-in থিম ক্যাটালগ দিয়ে নিরাপদে উত্তর দেবে
+            // Safely responds with the built-in theme catalog even if the DB is temporarily unavailable
             console.warn("[Sync Themes API] DB read skipped, serving built-in catalogue:", dbErr?.message || dbErr);
         }
 

@@ -32,12 +32,12 @@ import {
 } from "../services/official.service.js";
 
 /*
- * নামের গোলমাল এড়াতে:
- *  - "Platform admin" = User.role === "admin" | "superAdmin"  (এই ফাইলের সব কিছু শুধু এদের জন্য)
- *  - "Group admin"    = Conversation.admins (শুধু একটা গ্রুপের ভেতরের admin, platform ক্ষমতা নেই)
+ * To avoid naming confusion:
+ *  - "Platform admin" = User.role === "admin" | "superAdmin"  (everything in this file is strictly for them)
+ *  - "Group admin"    = Conversation.admins (admin inside a single group only, no platform privileges)
  *
- * গোপনীয়তা: এখানকার কোনো API-ই মেসেজের লেখা (text/caption) ফেরত দেয় না।
- * শুধু image ও video ফাইল (সাথে কে পাঠিয়েছে, কোন চ্যাটে) দেখা যায়।
+ * Privacy: no API here ever returns message text (text/caption).
+ * Only image and video files (along with sender and chat metadata) are visible.
  */
 
 const ADMIN_USER_FIELDS =
@@ -45,7 +45,7 @@ const ADMIN_USER_FIELDS =
 
 const withOnline = u => ({ ...u, online: isUserOnline(u._id) });
 
-// actor (যে admin কাজটা করছে) target-কে বদলাতে পারবে কিনা
+// Check whether actor (the admin performing the action) is allowed to modify target
 const assertCanManage = (actor, target) => {
     if (String(actor._id) === String(target._id)) {
         throw new ApiError(400, "You cannot do this to your own account");
@@ -61,7 +61,7 @@ const assertCanManage = (actor, target) => {
     }
 };
 
-// শেষ N দিনের (IST) দিন-ভিত্তিক ট্রেন্ড: নতুন ইউজার, মেসেজ, ছবি/ভিডিও
+// Daily trends for the last N days (IST): new users, messages, images/videos
 const TREND_DAYS = 14;
 const TREND_TZ = "Asia/Kolkata";
 const dayKey = d =>
@@ -72,7 +72,7 @@ async function buildTrends() {
     for (let i = TREND_DAYS - 1; i >= 0; i--) {
         keys.push(dayKey(new Date(Date.now() - i * 24 * 60 * 60 * 1000)));
     }
-    // IST-এর দিনের শুরু থেকে হিসাব, তাই একটু বাড়তি (১ দিন) পিছনে থেকে match
+    // Calculated from the start of the IST day, so match with a 1-day buffer behind
     const since = new Date(Date.now() - (TREND_DAYS + 1) * 24 * 60 * 60 * 1000);
     const day = { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: TREND_TZ } };
 
@@ -147,11 +147,11 @@ export const getStats = asyncHandler(async (req, res) => {
         SenderTemplate.countDocuments({ status: "pending" }),
         AppLink.countDocuments({ verification: "pending" }),
         User.countDocuments({ businessStatus: "suspended" }),
-        buildTrends().catch(() => null) // ট্রেন্ড ফেইল করলেও বাকি ড্যাশবোর্ড চলবে
+        buildTrends().catch(() => null) // Even if trends fail, the rest of the dashboard should still load
     ]);
 
-    // অ্যাপ খোলার সাথে সাথে HTTP রিকোয়েস্ট Socket-এর আগে পৌঁছাতে পারে,
-    // তাই যিনি অ্যাডমিন ড্যাশবোর্ড খুলছেন তাকেও অনলাইন সেটে ধরা হচ্ছে (0 online দেখানো বন্ধ)
+    // HTTP request may arrive before Socket connects right after opening the app,
+    // so include the admin opening the dashboard in the online set (avoids showing 0 online)
     const onlineSet = new Set(getOnlineUserIds().map(String));
     if (req.user?._id) onlineSet.add(String(req.user._id));
 
@@ -239,12 +239,12 @@ export const listUsers = asyncHandler(async (req, res) => {
     );
 });
 
-// GET /api/v1/admin/login-history            -> পুরো প্ল্যাটফর্মের শেষ ২০টা লগইন (নতুন থেকে পুরনো)
-// GET /api/v1/admin/login-history?userId=ID  -> শুধু ওই ইউজারের শেষ ২০টা লগইন
-// প্রতিটা লগইনে: কে, কোন IP থেকে, কখন (UTC-তে ISO সময়; ফ্রন্টএন্ড IST-তে দেখায়)
+// GET /api/v1/admin/login-history            -> last 20 logins platform-wide (newest first)
+// GET /api/v1/admin/login-history?userId=ID  -> last 20 logins for that specific user only
+// Each login includes: who, from which IP, and when (ISO timestamp in UTC; frontend displays in IST)
 const LOGIN_HISTORY_LIMIT = 20;
 
-// "::ffff:1.2.3.4" (IPv4-mapped IPv6) কে সহজ "1.2.3.4" বানানো
+// Normalize "::ffff:1.2.3.4" (IPv4-mapped IPv6) to plain "1.2.3.4"
 const cleanIp = ip => String(ip || "").replace(/^::ffff:/i, "") || null;
 
 export const listLoginHistory = asyncHandler(async (req, res) => {
@@ -254,7 +254,7 @@ export const listLoginHistory = asyncHandler(async (req, res) => {
         match._id = new mongoose.Types.ObjectId(id);
     }
 
-    // loginHistory-তে select:false আছে, কিন্তু aggregate সেটা মানে না, তাই এখানে পড়া যায়
+    // loginHistory has select:false, but aggregate ignores it so it can be read here
     const rows = await User.aggregate([
         { $match: match },
         {
@@ -300,14 +300,14 @@ const setBlocked = blocked =>
         assertCanManage(req.user, target);
 
         const update = { $set: { isBlocked: blocked } };
-        // block হলে সব ডিভাইসের login বাতিল (refresh token মুছে ফেলা)
+        // On block, revoke logins on all devices (clear refresh tokens)
         if (blocked) update.$set.refreshTokens = [];
         await User.updateOne({ _id: id }, update);
 
         if (blocked) {
             const io = req.app.get("io");
             io?.to(`user:${id}`).emit("user:blocked");
-            // চলতি socket কেটে দেওয়া, আর push subscription মুছে দেওয়া
+            // Disconnect active sockets and remove push subscriptions
             io?.in(`user:${id}`).disconnectSockets(true);
             await PushSubscription.deleteMany({ user: id });
         }
@@ -329,7 +329,7 @@ const setBlocked = blocked =>
 export const blockUserByAdmin = setBlocked(true);
 export const unblockUserByAdmin = setBlocked(false);
 
-// PATCH /api/v1/admin/users/:id/role   body: { role: "admin" | "user" }   (শুধু Super Admin)
+// PATCH /api/v1/admin/users/:id/role   body: { role: "admin" | "user" }   (Super Admin only)
 export const setUserRole = asyncHandler(async (req, res) => {
     const id = assertObjectId(req.params.id, "user id");
     const role = req.body?.role;
@@ -364,7 +364,7 @@ export const setUserRole = asyncHandler(async (req, res) => {
     );
 });
 
-// নতুন অ্যাকাউন্ট (Admin বা সাধারণ User) তৈরির সাধারণ অংশ
+// Shared helper for creating a new account (Admin or regular User)
 const createAccountByRole = async (req, res, role) => {
     const { username, fullName, email, phoneNumber, password } = req.body;
     const isAdminRole = role === "admin";
@@ -409,7 +409,7 @@ const createAccountByRole = async (req, res, role) => {
         throw err;
     }
 
-    // Sync গ্রুপে যোগ + ওয়েলকাম মেসেজ (সাধারণ signup-এর মতোই)
+    // Join the Sync group + send welcome message (same as regular signup)
     await onboardNewUser(account, req.app.get("io"));
 
     const fresh = await User.findById(account._id).select(ADMIN_USER_FIELDS).lean();
@@ -422,18 +422,18 @@ const createAccountByRole = async (req, res, role) => {
     );
 };
 
-// POST /api/v1/admin/admins   (শুধু Super Admin) — সরাসরি নতুন Admin অ্যাকাউন্ট বানানো
+// POST /api/v1/admin/admins   (Super Admin only) — directly create a new Admin account
 // body: { fullName, username, email, phoneNumber, password }  (validate: createAdminSchema)
 export const createAdmin = asyncHandler((req, res) =>
     createAccountByRole(req, res, "admin")
 );
 
-// POST /api/v1/admin/users   (শুধু Super Admin) — সরাসরি নতুন সাধারণ User অ্যাকাউন্ট বানানো
+// POST /api/v1/admin/users   (Super Admin only) — directly create a new regular User account
 export const createUserByAdmin = asyncHandler((req, res) =>
     createAccountByRole(req, res, "user")
 );
 
-// DELETE /api/v1/admin/users/:id — ইউজার অ্যাকাউন্ট স্থায়ীভাবে মুছে ফেলা
+// DELETE /api/v1/admin/users/:id — permanently delete a user account
 export const deleteUserByAdmin = asyncHandler(async (req, res) => {
     const id = assertObjectId(req.params.id, "user id");
     const target = await User.findById(id).select(ADMIN_USER_FIELDS);
@@ -483,7 +483,7 @@ export const deleteUserByAdmin = asyncHandler(async (req, res) => {
     );
 });
 
-// ---------- Media (শুধু image ও video, কখনো লেখা নয়) ----------
+// ---------- Media (images and videos only, never text) ----------
 
 const MEDIA_SENDER_FIELDS = "username fullName avatar";
 
@@ -510,7 +510,7 @@ export const listMedia = asyncHandler(async (req, res) => {
         const query = { type: { $in: types }, expiresAt: { $gt: new Date() } };
         if (before) query._id = { $lt: before };
         const stories = await Story.find(query)
-            .select("author type media createdAt expiresAt") // caption ইচ্ছে করেই বাদ
+            .select("author type media createdAt expiresAt") // Intentionally omit caption
             .sort({ _id: -1 })
             .limit(limit + 1)
             .populate("author", MEDIA_SENDER_FIELDS)
@@ -544,7 +544,7 @@ export const listMedia = asyncHandler(async (req, res) => {
     if (before) query._id = { $lt: before };
 
     const messages = await Message.find(query)
-        .select("conversationId sender type media createdAt") // text ইচ্ছে করেই বাদ
+        .select("conversationId sender type media createdAt") // Intentionally omit text
         .sort({ _id: -1 })
         .limit(limit + 1)
         .populate("sender", MEDIA_SENDER_FIELDS)
@@ -577,7 +577,7 @@ export const listMedia = asyncHandler(async (req, res) => {
     );
 });
 
-// DELETE /api/v1/admin/media/chat/:id   — আপত্তিকর ছবি/ভিডিও সবার জন্য মুছে ফেলা
+// DELETE /api/v1/admin/media/chat/:id   — delete inappropriate image/video for everyone
 export const removeChatMedia = asyncHandler(async (req, res) => {
     const id = assertObjectId(req.params.id, "message id");
     const msg = await Message.findById(id);
@@ -631,7 +631,7 @@ export const removeStoryMedia = asyncHandler(async (req, res) => {
 
 // ---------- Groups ----------
 
-// GET /api/v1/admin/groups?search=   (গ্রুপের নাম, সদস্য সংখ্যা, group admin কারা — কোনো মেসেজ নয়)
+// GET /api/v1/admin/groups?search=   (group name, member count, group admins — no messages)
 export const listGroups = asyncHandler(async (req, res) => {
     const search = String(req.query.search ?? "").trim().slice(0, 50);
     const query = { type: "group" };
@@ -654,7 +654,7 @@ export const listGroups = asyncHandler(async (req, res) => {
                 icon: g.groupIcon || "",
                 isOfficial: Boolean(g.isOfficial),
                 memberCount: g.members.length,
-                // এরা শুধু এই গ্রুপের admin, platform admin নয়
+                // These are admins of this group only, not platform admins
                 groupAdmins: (g.admins || []).map(a => ({
                     id: String(a._id),
                     username: a.username,
@@ -669,7 +669,7 @@ export const listGroups = asyncHandler(async (req, res) => {
     );
 });
 
-// DELETE /api/v1/admin/groups/:id — আপত্তিকর গ্রুপ মুছে ফেলা (অফিশিয়াল Sync গ্রুপ কেউ মুছতে পারবে না, Super Admin-ও না)
+// DELETE /api/v1/admin/groups/:id — delete an inappropriate group (nobody can delete the official Sync group, not even Super Admin)
 export const deleteGroupByAdmin = asyncHandler(async (req, res) => {
     const id = assertObjectId(req.params.id, "group id");
     const existing = await Conversation.findOne({
@@ -690,7 +690,7 @@ export const deleteGroupByAdmin = asyncHandler(async (req, res) => {
     }).lean();
     if (!conv) throw new ApiError(404, "Group not found");
 
-    // গ্রুপের সব মিডিয়া মেসেজ ও গ্রুপ আইকন Cloudinary থেকেও মোছা
+    // Also delete all group media messages and group icon from Cloudinary
     const groupMedia = await Message.find({ conversationId: id, "media.url": { $exists: true } })
         .select("media.url")
         .lean();
@@ -703,7 +703,7 @@ export const deleteGroupByAdmin = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, { deletedId: id }, "Group deleted"));
 });
 
-// POST /api/v1/admin/broadcast   body: { title, body, tag? } — অফিশিয়াল Sync অ্যাকাউন্ট থেকে সব ইউজারকে ব্রডকাস্ট কার্ড
+// POST /api/v1/admin/broadcast   body: { title, body, tag? } — broadcast card to all users from the official Sync account
 export const broadcastFromSync = asyncHandler(async (req, res) => {
     const title = String(req.body?.title || "").trim();
     const body = String(req.body?.body || "").trim();
@@ -714,7 +714,7 @@ export const broadcastFromSync = asyncHandler(async (req, res) => {
     const io = req.app.get("io");
     const result = await sendOfficialBroadcast({ title, body, tag }, io);
 
-    // ঐচ্ছিক: একই কার্ড অফিশিয়াল Sync গ্রুপেও পোস্ট করা
+    // Optional: also post the same card to the official Sync group
     let groupPosted = false;
     if (req.body?.alsoPostToGroup) {
         try {
@@ -733,11 +733,11 @@ export const broadcastFromSync = asyncHandler(async (req, res) => {
     );
 });
 
-// ---------- Android অ্যাপ ভার্সন: কে কোন build-এ, latest থেকে কত পিছনে, আর টার্গেটেড আপডেট মেসেজ ----------
+// ---------- Android app versions: who is on which build, how far behind latest, and targeted update messages ----------
 
 const APP_VERSION_NOTIFY_MAX = 5000;
 
-// GitHub-এ পৌঁছানো না গেলেও (ক্যাশ ফাঁকা) panel যেন ভেঙে না যায়
+// Ensure the panel doesn't break even if GitHub is unreachable (empty cache)
 const safeLatestRelease = async () => {
     try {
         return await getLatestRelease();
@@ -748,11 +748,11 @@ const safeLatestRelease = async () => {
 
 const appUserBase = { isOfficial: { $ne: true }, isBlocked: { $ne: true } };
 
-// যাদের ফোনে Android অ্যাপ আছে (FCM push token রেজিস্টার্ড) কিন্তু এখনো build নম্বর রেকর্ড হয়নি, তারা সম্ভবত পুরনো ভার্সনে
-// (আপডেটের পর অ্যাপ খুললেই নম্বর রেকর্ড হবে)। ওয়েব-অনলি ইউজারের FCM token নেই।
+// Users who have the Android app (registered FCM push token) but no recorded build number yet are likely on an older version
+// (the number will be recorded once they open the app after updating). Web-only users have no FCM token.
 const fcmAppUserIds = () => PushSubscription.distinct("user", { provider: "fcm" });
 
-// latest build অনুযায়ী ফিল্টার: outdated | current | appUnknown | webOnly | all
+// Filter against latest build: outdated | current | appUnknown | webOnly | all
 const appVersionFilter = (filter, latestBuild, fcmIds) => {
     if (filter === "appUnknown") return { androidBuild: null, _id: { $in: fcmIds } };
     if (filter === "webOnly") return { androidBuild: null, _id: { $nin: fcmIds } };
@@ -786,7 +786,7 @@ export const listAppVersions = asyncHandler(async (req, res) => {
     const sort =
         filter === "outdated"
             ? { androidBuild: 1, androidSeenAt: -1 }
-            : { androidSeenAt: -1, createdAt: -1 }; // রেকর্ড হওয়া ইউজাররা আগে (null সবার শেষে), সদ্য অ্যাপ খোলা আগে
+            : { androidSeenAt: -1, createdAt: -1 }; // Users with recorded builds first (nulls last), most recently opened app first
 
     const [users, total, totalUsers, unknown, appUnknown, outdated, current, spread] =
         await Promise.all([
@@ -876,7 +876,7 @@ export const listAppVersions = asyncHandler(async (req, res) => {
 
 // POST /api/v1/admin/app-versions/notify
 // body: { userIds?: string[], target?: "outdated" | "appUnknown", title?, body? }
-// অফিশিয়াল "Sync" অ্যাকাউন্ট থেকে শুধু বাছাই করা ইউজারদের personal chat-এ (গ্রুপে নয়) আপডেট মেসেজ + push।
+// Send update message + push from the official "Sync" account only to selected users' personal chats (not groups).
 export const notifyUsersToUpdate = asyncHandler(async (req, res) => {
     const latest = await safeLatestRelease();
 
@@ -911,8 +911,8 @@ export const notifyUsersToUpdate = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Select at least one user to message");
     }
 
-    // শুধু যাদের সত্যিই আপডেট লাগে: latest-এর চেয়ে পুরনো build, বা অ্যাপ আছে কিন্তু build অজানা।
-    // up-to-date বা web-only ইউজার বাদ যায় (UI আটকালেও সার্ভারে আবার যাচাই, যাতে ভুল ইউজারে মেসেজ না যায়)।
+    // Only users who actually need an update: build older than latest, or has the app with an unknown build.
+    // Up-to-date or web-only users are excluded (re-verified on the server even if the UI blocks it, so messages don't go to the wrong users).
     const fcmIds = await fcmAppUserIds();
     const needsUpdate = [{ androidBuild: null, _id: { $in: fcmIds } }];
     if (latest?.build) needsUpdate.push({ androidBuild: { $lt: latest.build } });

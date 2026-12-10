@@ -1,5 +1,5 @@
-// ছবি বাছাই করার পর বর্গাকার (center-crop) করে ছোট WebP/JPEG বানানো।
-// ফোনের ৫–১০ MB ছবি আপলোড না করে ~৪০–৯০ KB-এর ছবি যায়, তাই দ্রুত ও lag-ছাড়া।
+// Center-crop the selected image to a square and encode a small WebP/JPEG.
+// Uploads a ~40–90 KB image instead of a 5–10 MB phone photo, keeping it fast and lag-free.
 export const MAX_AVATAR_INPUT_BYTES = 12 * 1024 * 1024;
 
 export const loadBitmap = async file => {
@@ -7,7 +7,7 @@ export const loadBitmap = async file => {
         try {
             return await createImageBitmap(file, { imageOrientation: "from-image" });
         } catch {
-            /* নিচে <img> দিয়ে চেষ্টা */
+            /* Fall back to <img> below */
         }
     }
     const url = URL.createObjectURL(file);
@@ -65,14 +65,14 @@ export const makeAvatarFile = async (file, size = 512) => {
     return new File([blob], `avatar.${ext}`, { type: blob.type });
 };
 
-// ---------- চ্যাট/story-র ছবি compress (WhatsApp-এর মতো) ----------
-// লম্বা দিক সর্বোচ্চ ১৬০০px, WebP/JPEG কোয়ালিটি ~০.৮। চোখে পার্থক্য বোঝা যায় না, কিন্তু সাইজ সাধারণত ৫–১০ গুণ কমে।
-// ডকুমেন্ট হিসেবে পাঠালে এটা ডাকা হয় না। কোনো কারণে ব্যর্থ হলে আসল ফাইলই ফেরত দেয় (আপলোড আটকায় না)।
+// ---------- Chat/story image compression (WhatsApp-style) ----------
+// Longest edge max 1600px, WebP/JPEG quality ~0.8. Visually indistinguishable, typically 5–10x smaller.
+// Skipped when sent as a document. Falls back to the original file on any failure (never blocks upload).
 export const MAX_CHAT_IMAGE_DIMENSION = 1600;
 const CHAT_IMAGE_QUALITY = 0.8;
-// এর চেয়ে ছোট ও মাপের মধ্যে থাকা ছবি আর ছোঁয়া হয় না
+// Images already smaller than this and within dimensions are left untouched
 const SKIP_COMPRESS_BELOW_BYTES = 250 * 1024;
-// এই ধরনের ছবি canvas-এ গেলে অ্যানিমেশন/ভেক্টর নষ্ট হয়
+// Drawing these image types onto canvas destroys animation/vector data
 const NEVER_COMPRESS = /^image\/(gif|svg\+xml)$/i;
 
 export const compressImageFile = async (
@@ -107,7 +107,7 @@ export const compressImageFile = async (
         ctx.drawImage(bitmap, 0, 0, outW, outH);
         bitmap.close?.();
 
-        // WebP (স্বচ্ছতা ঠিক থাকে) চেষ্টা, না পারলে JPEG (স্বচ্ছ অংশ সাদা)
+        // Try WebP (preserves transparency); fall back to JPEG (fills transparency with white)
         let blob = await canvasToBlob(canvas, "image/webp", quality);
         let ext = "webp";
         if (!blob || blob.type !== "image/webp") {
@@ -121,7 +121,7 @@ export const compressImageFile = async (
             blob = await canvasToBlob(flat, "image/jpeg", quality);
             ext = "jpg";
         }
-        // ছোট না হলে আসলটাই ভালো
+        // If it didn't get smaller, keep the original
         if (!blob || blob.size >= file.size * 0.9) return file;
 
         const baseName = String(file.name || "photo").replace(/\.[^./\\]+$/, "") || "photo";

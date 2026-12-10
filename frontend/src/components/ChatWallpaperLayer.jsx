@@ -9,7 +9,7 @@ import {
     useCachedWallpaper
 } from "../services/wallpaperCache.js";
 
-// ছবি আগে থেকেই লোড/ডিকোড হয়ে আছে কিনা সিঙ্ক্রোনাসলি দেখা (HTTP cache-এ থাকলে complete = true)
+// Synchronously check if the image is already loaded/decoded (complete = true when in HTTP cache)
 const isAlreadyLoaded = src => {
     if (!src) return false;
     try {
@@ -21,9 +21,9 @@ const isAlreadyLoaded = src => {
     }
 };
 
-// চ্যাটের পেছনের wallpaper (WhatsApp-এর মতো): চ্যাট খোলার প্রথম ফ্রেমেই ছবি থাকে।
-// - ডিভাইসে সেভ করা ছবি (blob) বা ব্রাউজারে cache করা ছবি হলে কোনো fade/delay ছাড়াই
-// - একেবারে নতুন ছবি হলে তবেই হালকা fade-in
+// Chat background wallpaper (like WhatsApp): ready on the very first frame when opening a chat.
+// - No fade/delay for images saved on-device (blob) or already in browser cache
+// - Subtle fade-in only for brand-new uncached images
 export default function ChatWallpaperLayer() {
     const { effective, loaded, brightness } = useWallpaper();
     const url = effective ? wallpaperFullUrl(effective.url) : "";
@@ -58,7 +58,7 @@ export default function ChatWallpaperLayer() {
 
     if (!src) return null;
 
-    // পুরো সিঙ্ক্রোনাস রেন্ডারে ready ধরা হয়, যাতে প্রথম paint-এই দেখা যায়
+    // Treated as ready during synchronous render so it appears on first paint
     const instant = ready || isLocal;
 
     return (

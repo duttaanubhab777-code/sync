@@ -3,8 +3,8 @@ import { AlertCircle, Loader2, RotateCw, WifiOff, X } from "lucide-react";
 import useUploadQueue from "../../hooks/useUploadQueue.js";
 import { cancelUpload, retryUpload } from "../../services/outbox.js";
 
-// মেসেজ বাবলের ওপর আপলোডের অবস্থা: কমপ্রেশন %, আপলোড % রিং, "Waiting for network…", ব্যর্থ হলে Retry/Delete।
-// অবস্থা outbox থেকে সরাসরি আসে (Redux নয়), তাই প্রগ্রেসে পুরো চ্যাট লিস্ট রি-রেন্ডার হয় না।
+// Upload status on the message bubble: compression %, upload % ring, "Waiting for network…", or Retry/Delete on failure.
+// State comes directly from the outbox (not Redux), so progress updates do not re-render the entire chat list.
 export default function UploadBubbleOverlay({ clientMsgId }) {
     const queue = useUploadQueue();
     const job = queue.find(j => j.id === clientMsgId);

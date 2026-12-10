@@ -1,16 +1,16 @@
 import mongoose from "mongoose";
 
-// BusinessSender: একটা Business অ্যাকাউন্টের একেকটা অফিশিয়াল DM পরিচয় (যেমন একেকটা ওয়েবসাইট/ব্র্যান্ডের জন্য)
+// BusinessSender: an official DM identity belonging to a Business account (e.g., per website/brand)
 const businessSenderSchema = new mongoose.Schema(
     {
-        // Business মালিক User
+        // Business owner User
         owner: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true,
             index: true
         },
-        // চ্যাটে যে identity User হিসেবে দেখায় (accountType: "sender", লগইন বন্ধ)
+        // Identity User shown in chat (accountType: "sender", login disabled)
         identityUser: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
@@ -23,7 +23,7 @@ const businessSenderSchema = new mongoose.Schema(
             trim: true,
             maxlength: 40
         },
-        // অনুমোদিত ওয়েবসাইট ডোমেইন (যেমন "acme.com") — মেসেজ লিংক যাচাইয়ের জন্য
+        // Approved website domain (e.g., "acme.com") — used to verify links in messages
         domain: {
             type: String,
             trim: true,
@@ -31,38 +31,38 @@ const businessSenderSchema = new mongoose.Schema(
             maxlength: 120,
             default: ""
         },
-        // API key-র পাবলিক প্রিফিক্স ("sk_live_ab12cd34") — শুধু খোঁজা ও দেখানোর জন্য
+        // Public prefix of the API key ("sk_live_ab12cd34") — for lookup and display only
         keyPrefix: {
             type: String,
             required: true,
             unique: true
         },
-        // API key-র secret অংশের SHA-256 hash (আসল key কখনো DB-তে থাকে না)
+        // SHA-256 hash of the API key's secret part (raw key is never stored in DB)
         keyHash: {
             type: String,
             required: true,
             select: false
         },
-        // ড্যাশবোর্ডে "Copy key" করার জন্য AES-256-GCM এনক্রিপ্টেড কী (কখনো plaintext নয়, auth-এ keyHash-ই চলে)
+        // AES-256-GCM encrypted key for "Copy key" in the dashboard (never plaintext; auth still uses keyHash)
         keyEncrypted: {
             type: String,
             default: "",
             select: false
         },
-        // active = চালু, suspended = সাময়িক বন্ধ, revoked = স্থায়ীভাবে বাতিল (চ্যাট ইতিহাস বজায় থাকে)
+        // active = enabled, suspended = temporarily disabled, revoked = permanently revoked (chat history preserved)
         status: {
             type: String,
             enum: ["active", "suspended", "revoked"],
             default: "active",
             index: true
         },
-        // বন্ধ রাখা হয়েছে: Sync কখনো ইমেইল পাঠায় না (Vercel API এই মান আর পড়ে না)
+        // Disabled: Sync never sends emails (Vercel API no longer reads this value)
         emailFallback: {
             type: Boolean,
             default: false
         },
-        // First-party প্ল্যাটফর্ম ফ্ল্যাগ (যেমন Email Sender) — শুধু Super Admin বা সার্ভার কনফিগ বদলাতে পারবে, কখনোই পাবলিক API দিয়ে নয়
-        // Email Sender OTP Studio অ্যাপের ইউনিক আইডি (Phase 5 — idempotent 1-to-1 লিংক)
+        // First-party platform flag (e.g., Email Sender) — modifiable only by Super Admin or server config, never via public API
+        // Unique ID of the Email Sender OTP Studio app (Phase 5 — idempotent 1-to-1 link)
         esAppId: {
             type: String,
             trim: true,
@@ -78,7 +78,7 @@ const businessSenderSchema = new mongoose.Schema(
             default: false,
             index: true
         },
-        // First-party সেন্ডারের জন্য উচ্চ সেফটি সিলিং (কখনো অসীম নয়)
+        // High safety ceiling for first-party senders (never unlimited)
         safetyDailyCeiling: {
             type: Number,
             default: 50000,

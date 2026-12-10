@@ -1,51 +1,51 @@
-// চ্যাট ও story-র ভিডিও আপলোডের আগে ফোনেই স্মুথভাবে ছোট করা (WhatsApp-এর মতো, ফ্রেম ড্রপ/ল্যাগ ছাড়া)।
+// Smoothly compress chat and story videos on-device before upload (WhatsApp-style, without frame drops or lag).
 //
-// কীভাবে কাজ করে: কোনো বাড়তি লাইব্রেরি ছাড়াই ব্রাউজারের নিজস্ব <video> + canvas + MediaRecorder।
-// ফ্রেম ড্রপ ও ল্যাগ দূর করতে:
-//   - রেজোলিউশন হালকা (480p থেকে শুরু) ও medium smoothing + desynchronized canvas, যাতে মোবাইল GPU/CPU সহজে ৩০fps ধরে রাখতে পারে
-//   - captureStream(30) (স্থির CFR ক্লক) ও ≤30fps ভিডিওতে কোনো ফ্রেম বাদ না দেওয়া (শুধু >40fps হলে 30fps-এ নামানো)
-//   - ধীর সফটওয়্যার VP9-এর বদলে দ্রুত হার্ডওয়্যার H.264 / VP8 কোডেক আগে বেছে নেওয়া
-//   - ব্যাকগ্রাউন্ডে (ট্যাব লুকালে/অ্যাপ মিনিমাইজ করলে) কমপ্রেশন বন্ধ না করে in-DOM ভিডিও + সাইলেন্ট AudioContext
-//     + Web Worker 30fps টাইমার দিয়ে স্মুথভাবে চালিয়ে যাওয়া
+// How it works: native browser <video> + canvas + MediaRecorder with zero extra libraries.
+// To prevent frame drops and lag:
+//   - Light resolution (starting at 480p), medium smoothing + desynchronized canvas so mobile GPU/CPU can easily hold 30fps
+//   - captureStream(30) (fixed CFR clock) and zero frame drops for ≤30fps videos (only downsample to 30fps when >40fps)
+//   - Prefer fast hardware H.264 / VP8 codecs over slow software VP9
+//   - Keep compression running smoothly in the background (tab hidden / app minimized) using an in-DOM video + silent AudioContext
+//     + Web Worker 30fps timer
 //
-// নিয়ম: কোনো কারণে (অসমর্থিত কোডেক, ইউজার "Send original" চাপা ...) ব্যর্থ হলে বা ফল আসলের চেয়ে
-// ছোট না হলে আসল ফাইলই ফেরত যায়। কখনো throw করে না, আপলোড আটকায় না।
+// Rule: on any failure (unsupported codec, user clicks "Send original", etc.) or if the result is not
+// smaller than the original, return the original file. Never throws or blocks upload.
 //
-// Trim: trim = { start, end } (সেকেন্ডে) দিলে শুধু ওই অংশটুকুই এনকোড হয় (WhatsApp-এর মতো ভিডিও ছাঁটা)।
-// trim থাকলে ফাইল যত ছোটই হোক এনকোড হয়; কোনো কারণে ছাঁটা না গেলে আসল (না-ছাঁটা) ফাইল ফেরত না দিয়ে error throw করে,
-// কারণ ইউজার যে অংশ বেছেছে তার বদলে পুরো ভিডিও পোস্ট হয়ে যাওয়া ভুল।
+// Trim: when trim = { start, end } (in seconds) is passed, only that segment is encoded (WhatsApp-style video trimming).
+// With trim, encode regardless of how small the file is; if trimming fails, throw an error instead of returning the untrimmed original,
+// because posting the full video instead of the user's selected clip would be wrong.
 //
-// onProgress(pct, { current, duration }): pct ০–৯৯ (দশমিকসহ), current/duration সেকেন্ডে (trim হলে ছাঁটা অংশের হিসাবে)
-// signal (AbortSignal): abort হলে compress থেমে আসল ফাইল ফেরত যায়
+// onProgress(pct, { current, duration }): pct is 0–99 (with decimals), current/duration in seconds (relative to the trimmed segment when trimming)
+// signal (AbortSignal): aborting stops compression and returns the original file
 
-// আসল ফাইল খুব ছোট হলে আর ছোঁয়া হয় না (আবার এনকোড করলে কোয়ালিটি শুধু নষ্ট হতো)
+// Leave very small original files untouched (re-encoding would only degrade quality)
 const SKIP_BELOW_BYTES = 1.2 * 1024 * 1024;
-// আপলোডের সীমা ২৫ MB; তার নিচে নিরাপদে থাকতে লক্ষ্য ১৯ MB
+// Upload limit is 25 MB; target 19 MB to stay safely under it
 const TARGET_OUTPUT_BYTES = 19 * 1024 * 1024;
 const HARD_LIMIT_BYTES = 25 * 1024 * 1024;
 const SAFE_LIMIT_BYTES = 23 * 1024 * 1024;
-// সাইজ বেশি হলে কম bitrate-এ সর্বোচ্চ কতবার আবার চেষ্টা
+// Max retry attempts at a lower bitrate if the output exceeds the size limit
 const MAX_RETRIES = 2;
 const AUDIO_BPS = 96 * 1000;
 const TARGET_FPS = 30;
-// এর চেয়ে লম্বা ভিডিও compress করতে অনেক সময় লাগবে, তাই আসলটাই যায়
+// Videos longer than this take too long to compress, so send the original
 const MAX_COMPRESS_SECONDS = 10 * 60;
-// একটা স্টোরিতে সর্বোচ্চ কত সেকেন্ড বাছা যাবে (২ মিনিট)। আসল ভিডিও যত লম্বাই হোক, বাছাইয়ের কোনো সীমা নেই — এখান থেকে ২ মিনিটের একটা অংশ ছাঁটা হয়
+// Max selectable duration for a story (2 minutes). No limit on source video length — a 2-minute segment is trimmed from it
 export const STORY_VIDEO_MAX_SECONDS = 120;
-// চ্যাটে ভিডিও ছাঁটার সময় সর্বোচ্চ কত সেকেন্ডের অংশ বাছা যাবে (compress সীমার সমান: ১০ মিনিট)
+// Max selectable trim duration in chat (matches compression limit: 10 minutes)
 export const CHAT_VIDEO_MAX_SECONDS = MAX_COMPRESS_SECONDS;
-// এর চেয়ে ছোট অংশ বাছা যায় না
+// Minimum selectable trim duration
 export const TRIM_MIN_SECONDS = 1;
 
-// হালকা রেজোলিউশন + স্থির bitrate: কোয়ালিটি কিছুটা কম হলেও ফ্রেম একদম স্মুথ (ল্যাগ/ফ্রেম ড্রপ ছাড়া)
+// Light resolution + steady bitrate: slightly lower quality, but completely smooth frames (no lag or frame drops)
 const TIERS = [
-    { side: 854, bps: 1_350_000 }, // 480p — ফোনে পরিষ্কার, এনকোড খুব দ্রুত
-    { side: 640, bps: 850_000 },   // 360p — মাঝারি/লম্বা ভিডিওর জন্য খুব স্মুথ
-    { side: 480, bps: 520_000 },   // লম্বা ভিডিও ২৫ MB-এ আনতে
+    { side: 854, bps: 1_350_000 }, // 480p — crisp on phones, very fast encoding
+    { side: 640, bps: 850_000 },   // 360p — very smooth for medium/long videos
+    { side: 480, bps: 520_000 },   // To fit long videos under 25 MB
     { side: 360, bps: 320_000 }
 ];
 
-// দ্রুত হার্ডওয়্যার H.264 ও VP8 আগে; ধীর সফটওয়্যার VP9 সবার শেষে (VP9 মোবাইলে ফ্রেম ড্রপ করে)
+// Fast hardware H.264 and VP8 first; slow software VP9 last (VP9 drops frames on mobile)
 const pickRecorderType = () => {
     if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) return null;
     const candidates = [
@@ -64,13 +64,13 @@ const pickRecorderType = () => {
                 return { mime, ext, baseMime: mime.split(";")[0] };
             }
         } catch {
-            /* পরেরটা */
+            /* Try next */
         }
     }
     return null;
 };
 
-// এই ব্রাউজার/WebView-এ ভিডিও ছাঁটা (এনকোড) সম্ভব কিনা; না হলে UI trim এডিটর দেখায় না
+// Whether video trimming (encoding) is supported in this browser/WebView; if not, UI hides the trim editor
 export const canTrimVideo = () => {
     try {
         if (typeof document === "undefined") return false;
@@ -88,14 +88,14 @@ export const canTrimVideo = () => {
 
 const even = n => Math.max(2, Math.round(n / 2) * 2);
 
-// scale < 1 হলে bitrate-বাজেট কমে যায় (আগের চেষ্টায় ফাইল সীমা ছাড়ালে আবার চেষ্টার সময়)
+// When scale < 1, reduce the bitrate budget (used when retrying after exceeding the size limit)
 export const pickVideoProfile = (width, height, duration, budgetScale = 1) => {
     const longSide = Math.max(width, height);
     const budgetBps = ((TARGET_OUTPUT_BYTES * 8) / Math.max(duration, 1) - AUDIO_BPS) * budgetScale;
 
     const tier = TIERS.find(t => t.bps <= budgetBps) || TIERS[TIERS.length - 1];
     const videoBps = Math.max(180_000, Math.min(tier.bps, budgetBps));
-    const side = Math.min(tier.side, longSide); // কখনো বড় করা হয় না
+    const side = Math.min(tier.side, longSide); // Never upscale
     const scale = side / longSide;
     return {
         width: even(width * scale),
@@ -105,8 +105,8 @@ export const pickVideoProfile = (width, height, duration, budgetScale = 1) => {
     };
 };
 
-// ব্যাকগ্রাউন্ড ট্যাবেও ৩০fps-এ ফ্রেম আঁকতে ইনলাইন Web Worker টাইমার
-// (মেইন থ্রেডের setInterval/rAF ব্যাকগ্রাউন্ডে ১fps-এ নেমে যায়, Worker টাইমার নামে না)
+// Inline Web Worker timer to keep drawing frames at 30fps even in background tabs
+// (Main-thread setInterval/rAF throttles down to 1fps in the background; Worker timers do not)
 const createBgTimer = (intervalMs, onTick) => {
     let worker = null;
     let workerUrl = "";
@@ -130,7 +130,7 @@ const createBgTimer = (intervalMs, onTick) => {
             };
         }
     } catch {
-        /* CSP বা অসমর্থিত হলে setInterval fallback */
+        /* Fall back to setInterval if blocked by CSP or unsupported */
     }
     fallbackId = setInterval(onTick, intervalMs);
     return () => clearInterval(fallbackId);
@@ -159,16 +159,16 @@ const waitForEvent = (target, okEvent, timeoutMs) =>
         target.addEventListener("error", onErr);
     });
 
-// AudioContext.resume() ব্লক হলে কখনো শেষ হয় না, তাই সময়সীমা দিয়ে অপেক্ষা
+// AudioContext.resume() can hang indefinitely when blocked, so wait with a timeout
 const resumeWithTimeout = async (ctx, ms) => {
     try {
         await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, ms))]);
     } catch {
-        /* নিচে state দেখা হবে */
+        /* State is checked below */
     }
 };
 
-// একবারের compress। সফল/ব্যর্থ হলে File ফেরত দেয়; ফাইল সীমার চেয়ে বড় হয়ে যাচ্ছে বুঝলে { retryScale } ফেরত দেয়
+// Single compression pass. Returns File on success/failure, or { retryScale } if the output is projected to exceed the size limit
 const compressOnce = async (
     file,
     { onProgress, signal, scale = 1, retry = 0, force = false, trim = null } = {}
@@ -256,14 +256,14 @@ const compressOnce = async (
         video.setAttribute("playsinline", "");
         video.setAttribute("webkit-playsinline", "");
         video.setAttribute("aria-hidden", "true");
-        // DOM-এ যুক্ত রাখলে (অদৃশ্য ১×১px) ব্যাকগ্রাউন্ডেও ব্রাউজার ভিডিও ডিকোডার বন্ধ করে না
+        // Keeping it attached to the DOM (invisible 1×1px) prevents the browser from suspending the video decoder in the background
         video.style.cssText =
             "position:fixed;top:-2px;left:-2px;width:1px;height:1px;opacity:0.001;pointer-events:none;z-index:-1;";
         if (document.body) document.body.appendChild(video);
         video.src = objectUrl;
 
-        // ---- অডিও: স্পিকারে শব্দ না করে সরাসরি রেকর্ডারে + সাইলেন্ট keep-alive ----
-        // silentGain(0) → destination যুক্ত রাখলে Chrome/WebView ব্যাকগ্রাউন্ড ট্যাবেও মিডিয়া চালু রাখে
+        // ---- Audio: route directly to recorder without speaker playback + silent keep-alive ----
+        // Connecting silentGain(0) → destination keeps media alive in Chrome/WebView background tabs
         audioCtx = new AudioCtx();
         const resumePromise = resumeWithTimeout(audioCtx, 2000);
         const audioSource = audioCtx.createMediaElementSource(video);
@@ -275,7 +275,7 @@ const compressOnce = async (
             audioSource.connect(silentGain);
             silentGain.connect(audioCtx.destination);
         } catch {
-            /* না হলে শুধু audioDest-ই যথেষ্ট */
+            /* Otherwise audioDest alone is sufficient */
         }
 
         await waitForEvent(video, "loadedmetadata", 15000);
@@ -286,7 +286,7 @@ const compressOnce = async (
         const fullDuration = video.duration;
         if (!srcW || !srcH || !Number.isFinite(fullDuration) || fullDuration <= 0) return file;
 
-        // trim থাকলে শুধু [trimStart, trimEnd] অংশ; duration = ছাঁটা অংশের দৈর্ঘ্য
+        // When trimming, encode only [trimStart, trimEnd]; duration = length of trimmed segment
         const trimStart = trim ? Math.min(Math.max(0, Number(trim.start) || 0), fullDuration - 0.2) : 0;
         const trimEnd = trim
             ? Math.min(fullDuration, Math.max(trimStart + 0.2, Number(trim.end) || fullDuration))
@@ -296,7 +296,7 @@ const compressOnce = async (
 
         const profile = pickVideoProfile(srcW, srcH, duration, scale);
 
-        // আগে থেকেই খুব ছোট ও হালকা হলে আবার এনকোড না করাই ভালো (তবে >25MB হলে অবশ্যই কমপ্রেস)
+        // Skip re-encoding if already small and lightweight (unless >25MB, which must be compressed)
         if (retry === 0 && !force && !trim && file.size <= HARD_LIMIT_BYTES) {
             const srcBps = (file.size * 8) / duration;
             const targetTotalBps = profile.videoBps + AUDIO_BPS;
@@ -311,7 +311,7 @@ const compressOnce = async (
         if (audioCtx.state !== "running") return file;
         if (failed) return file;
 
-        // ---- canvas (ভিডিও): desynchronized + medium smoothing = শূন্য ফ্রেম ড্রপ ----
+        // ---- Canvas (video): desynchronized + medium smoothing = zero frame drops ----
         const canvas = document.createElement("canvas");
         canvas.width = profile.width;
         canvas.height = profile.height;
@@ -322,13 +322,13 @@ const compressOnce = async (
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = "medium";
 
-        // স্থির ৩০fps CFR স্ট্রিম: captureStream(0)+requestFrame-এর মতো VFR জ্যাম/ল্যাগ হয় না
+        // Steady 30fps CFR stream: avoids the VFR stutter/lag of captureStream(0)+requestFrame
         const canvasStream = canvas.captureStream(TARGET_FPS);
         let lastFrameTime = -1;
         const drawFrame = (forceDraw = false) => {
             if (!video || video.readyState < 2) return;
             const cur = video.currentTime;
-            // একই ফ্রেম দুবার আঁকা এড়ানো (তবে প্রথম/শেষ ফ্রেমে forceDraw = true)
+            // Avoid drawing the same frame twice (except forceDraw = true for the first/last frame)
             if (!forceDraw && cur === lastFrameTime) return;
             ctx.drawImage(video, 0, 0, profile.width, profile.height);
             lastFrameTime = cur;
@@ -363,7 +363,7 @@ const compressOnce = async (
         if (video.readyState < 2) await waitForEvent(video, "loadeddata", 15000);
         if (failed) return file;
 
-        // ছাঁটার শুরুর বিন্দুতে সরে যাওয়া (রেকর্ডার চালুর আগে, যাতে শুরুর অংশ রেকর্ড না হয়)
+        // Seek to the trim start point (before starting the recorder so earlier frames aren't recorded)
         if (trim && trimStart > 0.05) {
             video.currentTime = trimStart;
             await waitForEvent(video, "seeked", 10000);
@@ -378,16 +378,16 @@ const compressOnce = async (
             video.onended = () => resolve();
             finishClip = resolve;
         });
-        // শেষ বিন্দু ছুঁলেই থামা (rVFC / rAF / watchdog / ব্যাকগ্রাউন্ড টাইমার — যেটাই আগে ধরে)
+        // Stop as soon as the end point is reached (whichever fires first: rVFC / rAF / watchdog / background timer)
         const reachedTrimEnd = t => Boolean(trim) && t >= trimEnd - 0.01;
         video.addEventListener("timeupdate", () => {
             if (reachedTrimEnd(video.currentTime)) finishClip();
         });
 
-        // ---- স্মুথ ফ্রেম লুপ: ফোরগ্রাউন্ডে rVFC/rAF, ব্যাকগ্রাউন্ডে Worker 30fps টাইমার ----
-        // >40fps (যেমন 60fps) ভিডিও হলে প্রতি ২য় ফ্রেম নেওয়া হয়; ≤30fps ভিডিওতে একটাও ফ্রেম বাদ পড়ে না!
+        // ---- Smooth frame loop: rVFC/rAF in foreground, Worker 30fps timer in background ----
+        // For >40fps (e.g. 60fps) videos, take every 2nd frame; for ≤30fps videos, not a single frame is dropped!
         let lastDrawnMediaTime = -1;
-        const HIGH_FPS_GAP = 0.025; // 40fps সীমা — 30fps (0.033s) সবসময় পাস করে
+        const HIGH_FPS_GAP = 0.025; // 40fps threshold — 30fps (0.033s) always passes
 
         if (typeof video.requestVideoFrameCallback === "function") {
             const tick = (_now, meta) => {
@@ -417,7 +417,7 @@ const compressOnce = async (
             requestAnimationFrame(loop);
         }
 
-        // ব্যাকগ্রাউন্ডে rVFC/rAF থামলে Worker টাইমার ৩৩ms পর পর নতুন ফ্রেম ক্যানভাসে আঁকে
+        // When rVFC/rAF pauses in the background, the Worker timer draws new frames to canvas every 33ms
         const syncBgLoop = () => {
             if (finished) return;
             if (document.hidden) {
@@ -454,7 +454,7 @@ const compressOnce = async (
         document.addEventListener("visibilitychange", onVisibility);
         if (document.hidden) syncBgLoop();
 
-        // ---- progress রিপোর্ট + আটকে গেলে নিরাপদ হ্যান্ডলিং ----
+        // ---- Progress reporting + safe stall handling ----
         let lastTime = -1;
         let stuckTicks = 0;
         let lastPct = -1;
@@ -472,7 +472,7 @@ const compressOnce = async (
         watchdog = setInterval(() => {
             reportPct();
 
-            // এনকোডার bitrate ছাড়িয়ে বড় ফাইল বানালে অর্ধেকের আগেই ধরে কম bitrate-এ নতুন করে শুরু
+            // If the encoder overshoots bitrate and produces a large file, catch it before halfway and restart at a lower bitrate
             if (reachedTrimEnd(video.currentTime || 0)) finishClip();
             const now = Math.max(0, (video.currentTime || 0) - trimStart);
             if (
@@ -494,7 +494,7 @@ const compressOnce = async (
             }
             if (video.currentTime === lastTime) {
                 stuckTicks += 1;
-                // ব্যাকগ্রাউন্ডে কোনো OS/Safari সত্যিই প্লেব্যাক থামিয়ে দিলে পজ করে রাখি (ফিরলেই চলবে)
+                // If an OS/Safari actually pauses playback in the background, hold off (it will resume on return)
                 if (document.hidden && stuckTicks >= 16) {
                     pausedByBrowser = true;
                     stuckTicks = 0;
@@ -505,7 +505,7 @@ const compressOnce = async (
                         /* ignore */
                     }
                 } else if (!document.hidden && stuckTicks >= 24) {
-                    failNow("playback stalled"); // ৬ সেকেন্ড আটকে থাকলে
+                    failNow("playback stalled"); // If stalled for 6 seconds
                 }
             } else {
                 stuckTicks = 0;
@@ -514,9 +514,9 @@ const compressOnce = async (
         }, 250);
         hardTimer = setTimeout(() => failNow("timeout"), duration * 3500 + 90000);
 
-        // 2000ms timeslice: কম GC পজ = কোনো ফ্রেম ড্রপ নয়
+        // 2000ms timeslice: fewer GC pauses = no frame drops
         recorder.start(2000);
-        drawFrame(true); // শুরুতে কালো ফ্রেম এড়াতে প্রথম ফ্রেম
+        drawFrame(true); // Draw first frame to avoid a black frame at the start
         await video.play();
 
         await new Promise(resolve => {
@@ -534,7 +534,7 @@ const compressOnce = async (
         if (retryScale) return { retryScale };
         if (failed) throw failed;
 
-        // ছাঁটা অংশ শেষ: ভিডিও থামানো, যাতে শেষ বিন্দুর পরের শব্দ/ফ্রেম রেকর্ডে না ঢোকে
+        // Trimmed segment finished: pause video so audio/frames past the end point aren't recorded
         if (trim) {
             try {
                 video.pause();
@@ -542,7 +542,7 @@ const compressOnce = async (
                 /* ignore */
             }
         }
-        // শেষ ফ্রেম ও অডিওর লেজটুকু রেকর্ডারে পৌঁছাতে একটু সময় দেওয়া
+        // Give a brief moment for the final frame and audio tail to flush into the recorder
         drawFrame(true);
         await new Promise(r => setTimeout(r, 250));
         finished = true;
@@ -550,12 +550,12 @@ const compressOnce = async (
         await stopped;
 
         const blob = new Blob(chunks, { type: rec.baseMime });
-        // শেষে সীমা ছাড়ালে কম bitrate-এ আবার চেষ্টা
+        // Retry at a lower bitrate if the final output exceeds the size limit
         if (blob.size > HARD_LIMIT_BYTES && retry < MAX_RETRIES) {
             return { retryScale: scale * (TARGET_OUTPUT_BYTES / blob.size) * 0.88 };
         }
-        // খালি/ভাঙা বা ছোট হয়নি — আসলটাই ভালো (তবে >25MB হলে ছোটটা যতটুকু হয়েছে সেটাই)
-        // trim হলে ছাঁটা ফাইলই ফেরত যায় (ছোট না হলেও); না হলে কলার আসল ফাইল দেখে ব্যর্থতা ধরে
+        // Empty/corrupt or not smaller — keep original (except if >25MB, keep whatever smaller output was produced)
+        // For trim, always return the trimmed file (even if not smaller); otherwise caller treats returning original as failure
         if (blob.size < 2048) return file;
         if (!trim && blob.size >= file.size * 0.95 && file.size <= HARD_LIMIT_BYTES) {
             return file;
@@ -574,12 +574,12 @@ const compressOnce = async (
     }
 };
 
-// সীমার (২৫ MB) মধ্যে না ঢুকলে নিজে থেকে কম bitrate-এ আবার চেষ্টা করে (সর্বোচ্চ MAX_RETRIES বার)।
+// Automatically retries at a lower bitrate if output exceeds the 25 MB limit (up to MAX_RETRIES times).
 export const compressVideoFile = async (file, { onProgress, signal, force = false, trim = null } = {}) => {
     const hasTrim =
         Boolean(trim) && Number.isFinite(Number(trim.start)) && Number.isFinite(Number(trim.end)) && trim.end > trim.start;
     const effectiveTrim = hasTrim ? { start: Number(trim.start), end: Number(trim.end) } : null;
-    // trim থাকলে ছোট ফাইলও এনকোড হতে হবে
+    // Even small files must be encoded when trimming
     const forceNow = force || hasTrim;
 
     let scale = 1;
@@ -596,7 +596,7 @@ export const compressVideoFile = async (file, { onProgress, signal, force = fals
             scale = result.retryScale;
             continue;
         }
-        // ছাঁটা যায়নি (আসল ফাইলই ফিরেছে): না-ছাঁটা ভিডিও পোস্ট না করে ব্যর্থ বলা (বাতিল হলে চুপচাপ)
+        // Trimming failed (original file returned): fail instead of posting an untrimmed video (stay silent if aborted)
         if (hasTrim && result === file && !signal?.aborted) {
             throw new Error("Couldn't trim this video. Tap to retry.");
         }

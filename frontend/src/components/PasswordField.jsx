@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Eye, EyeOff, Lock } from "lucide-react";
 
-// পাসওয়ার্ড কেমন শক্ত: ০ (খুব দুর্বল) থেকে ৪ (শক্ত)
+// Password strength score: 0 (very weak) to 4 (strong)
 export const passwordStrength = value => {
     const v = String(value || "");
     if (!v) return 0;
@@ -16,7 +16,7 @@ export const passwordStrength = value => {
 
 const LABELS = ["Too weak", "Weak", "Fair", "Good", "Strong"];
 
-// আইকন + দেখা/লুকানো বাটন + (ঐচ্ছিক) শক্তির মিটার সহ পাসওয়ার্ড ঘর
+// Password field with icon + show/hide toggle + optional strength meter
 export default function PasswordField({
     id,
     label,

@@ -1,7 +1,7 @@
 import { connectDb } from "../../lib/db.js";
 import { parseBoolFlag } from "../../lib/message-helpers.js";
 
-// GET /api/v1/health — Atlas সংযোগ, Vercel রিজিয়ন ও Phase 1 ফিচার ফ্ল্যাগ যাচাই (কোনো সিক্রেট নয়)
+// GET /api/v1/health — checks Atlas connectivity, Vercel region, and Phase 1 feature flags (no secrets)
 export default async function handler(req, res) {
     if (req.method !== "GET") return res.status(405).end();
     try {

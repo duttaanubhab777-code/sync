@@ -1,10 +1,10 @@
 /* ==========================================================================
-   Voice message: mic চেপে ধরে রেকর্ড (WhatsApp-style)
-     ছেড়ে দিলে → send · বামে swipe → delete · ডানে swipe → pause
-   শুধু transform/opacity অ্যানিমেশন, তাই ফোনে লাগে না।
+   Voice message: press and hold mic to record (WhatsApp-style)
+     release → send · swipe left → delete · swipe right → pause
+   Only animates transform/opacity so it doesn't lag on phones.
    ========================================================================== */
 
-/* mic বাটন: টাচে hold/drag ঠিকঠাক ধরার জন্য */
+/* Mic button: ensures hold/drag touch gestures are captured reliably */
 .sync-mic-btn {
     position: relative;
     touch-action: none;
@@ -16,7 +16,7 @@
 
 .sync-composer-bar.is-holding { overflow: visible; }
 
-/* ---- hold চলাকালীন mic ---- */
+/* ---- Mic while holding ---- */
 .sync-composer-bar .sync-mic-btn.is-holding {
     z-index: 4;
     background: var(--grad-btn);
@@ -38,7 +38,7 @@
 }
 .sync-mic-btn.is-holding svg { animation: sync-mic-beat 1.1s ease-in-out infinite; }
 
-/* delete পর্যন্ত টানলে mic লাল হয়ে যায় */
+/* Mic turns red when dragged to the delete threshold */
 .sync-composer-bar .sync-mic-btn.is-holding.arm-delete {
     background: linear-gradient(135deg, #ff7a86, #ff4458);
     color: #fff;
@@ -46,14 +46,14 @@
 }
 .sync-mic-btn.is-holding.arm-delete::before { border-color: rgba(255, 93, 108, 0.8); }
 
-/* delete হলে mic ট্র্যাশের দিকে উড়ে গিয়ে ছোট হয়ে মিলিয়ে যায় */
+/* On delete, mic flies toward the trash, shrinks, and fades out */
 .sync-composer-bar .sync-mic-btn.is-holding.is-discarding {
     animation: sync-mic-fly 0.42s cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
     pointer-events: none;
 }
 .sync-mic-btn.is-holding.is-discarding::before { animation: none; opacity: 0; }
 
-/* ---- hold বার (টেক্সট বক্সের জায়গায়) ---- */
+/* ---- Hold bar (replaces the text box) ---- */
 .sync-voice-hold {
     position: relative;
     flex: 1;
@@ -121,7 +121,7 @@
     display: inline-flex;
     align-items: center;
     gap: 1px;
-    margin-right: 30px; /* বড় হয়ে যাওয়া mic-এর জায়গা */
+    margin-right: 30px; /* Space for the enlarged mic */
     padding: 4px 7px;
     border-radius: 999px;
     font-size: 0.72rem;
@@ -132,7 +132,7 @@
 }
 .sync-hold-pause-hint svg:last-child { animation: sync-hold-nudge-up 1.2s ease-in-out infinite; }
 
-/* delete: বার বামে গুটিয়ে মিলিয়ে যায়, ট্র্যাশ ঝাঁকুনি দেয় */
+/* Delete: bar collapses left and fades out while trash shakes */
 .sync-voice-hold.discarding { pointer-events: none; animation: sync-voice-discard 0.42s var(--ease) 0.06s forwards; }
 .sync-voice-hold.discarding .sync-hold-trash { background: rgba(255, 93, 108, 0.3); color: #ff6b79; }
 
@@ -149,7 +149,7 @@
 .sync-voice-btn.delete svg { animation: none; }
 .sync-voice-rec.discarding .sync-voice-btn.delete svg { animation: none; }
 
-/* ---- locked panel: pause ⇄ play আইকন মরফ + delete পপ ---- */
+/* ---- Locked panel: pause ⇄ play icon morph + delete pop ---- */
 .sync-voice-btn.pause svg { animation: sync-voice-swap 0.34s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
 .sync-voice-rec.paused .sync-voice-btn.pause {
     background: rgba(0, 237, 100, 0.16);
@@ -171,7 +171,7 @@
 .sync-voice-rec.discarding .sync-voice-btn.delete .vt-lid { transform: translate(-1px, -2.2px) rotate(-34deg); }
 .sync-voice-rec.discarding .sync-voice-panel { animation: sync-voice-discard 0.42s cubic-bezier(0.5, 0, 0.8, 0.4) forwards; }
 
-/* swipe-right pause করলে panel ডান থেকে নরম করে ঢোকে */
+/* When paused via swipe-right, panel slides in smoothly from the right */
 .sync-voice-rec.from-hold { animation: sync-voice-in-soft 0.32s var(--ease) both; }
 
 @keyframes sync-mic-grow { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(var(--hold-dx, 0px), var(--hold-dy, 0px), 0) scale(1.28); } }

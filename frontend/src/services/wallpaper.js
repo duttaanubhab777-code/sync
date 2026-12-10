@@ -6,10 +6,10 @@ import {
     resolveWallpaper as resolveWallpaperImage
 } from "./wallpaperCache.js";
 
-// চ্যাট wallpaper-এর ক্লায়েন্ট স্টোর (সবাই একই state দেখে, তাই Redux ছাড়াই হালকাভাবে)।
-// - wallpapers : admin-দের আপলোড করা সব wallpaper
-// - defaultId  : admin যেটা default করেছে
-// - myChoice   : আমি যেটা বেছেছি (null = "Default", অর্থাৎ admin-এর default ফলো করছি)
+// Client store for chat wallpapers (shared global state, lightweight without Redux).
+// - wallpapers : all wallpapers uploaded by admins
+// - defaultId  : the wallpaper set as default by admin
+// - myChoice   : user's chosen wallpaper (null = "Default", i.e., follows admin's default)
 const CACHE_KEY = "sync_wallpaper_cache_v1";
 
 const readCache = () => {
@@ -36,7 +36,7 @@ let state = readCache() || {
     loaded: false
 };
 
-// চ্যাট wallpaper-এর উজ্জ্বলতা (এই ডিভাইসে সেভ থাকে)। ডিফল্ট ১০০ = পূর্ণ উজ্জ্বলতা
+// Chat wallpaper brightness (saved on this device). Default 100 = full brightness
 export const MIN_WALLPAPER_BRIGHTNESS = 20;
 const BRIGHTNESS_KEY = "sync_wallpaper_brightness";
 
@@ -79,7 +79,7 @@ const subscribe = fn => {
     return () => listeners.delete(fn);
 };
 
-// ঠিক কোন wallpaper এখন দেখানো হবে: আমার পছন্দ (যদি এখনো থাকে), নাহলে admin-এর default, নাহলে কিছু না
+// Active wallpaper to display: user's choice (if it still exists), else admin's default, else none
 export const resolveWallpaper = s => {
     const chosen = s.myChoice && s.wallpapers.find(w => w._id === s.myChoice);
     if (chosen) return chosen;
@@ -89,7 +89,7 @@ export const resolveWallpaper = s => {
 let inflight = null;
 let lastLoadOk = false;
 
-// তালিকা আসার পর: বর্তমান wallpaper আগে, তারপর বাকি সব (ফুল + thumbnail) ডিভাইসে নামিয়ে রাখা
+// After list loads: download current wallpaper first, then the rest (full + thumbnail) to device
 const warmCache = () => {
     const list = state.wallpapers;
     if (!list.length) return;
@@ -120,10 +120,10 @@ export const loadWallpapers = async () => {
             lastLoadOk = true;
             warmCache();
         } catch {
-            // নেট না থাকলে আগের cache দিয়েই চলবে (নেট ফিরলে নিচের listener আবার চেষ্টা করবে)
+            // Offline: keep using previous cache (listener below will retry when back online)
             lastLoadOk = false;
             setState({ loaded: true });
-            // আগের সেভ করা তালিকা থাকলে অন্তত তার ছবিগুলো নিশ্চিত করা
+            // If a previously saved list exists, at least ensure its images are cached
             warmCache();
         } finally {
             inflight = null;
@@ -132,7 +132,7 @@ export const loadWallpapers = async () => {
     return inflight;
 };
 
-// নেট ফিরলে বা অ্যাপ আবার সামনে এলে, আগের লোড ব্যর্থ হয়ে থাকলে আবার আনা
+// Refetch when back online or app returns to foreground if the previous load failed
 if (typeof window !== "undefined") {
     const retryIfNeeded = () => {
         if (document.visibilityState === "hidden") return;
@@ -156,10 +156,10 @@ export const setWallpaperBrightness = value => {
     setState({ brightness: v });
 };
 
-// আমার wallpaper বদলানো। id = null মানে "Default"
+// Change user's wallpaper. id = null means "Default"
 export const chooseWallpaper = async id => {
     const previous = state.myChoice;
-    setState({ myChoice: id || null }); // সাথে সাথে বদলে দেখানো
+    setState({ myChoice: id || null }); // Update immediately for instant feedback
     try {
         await api.put("/api/v1/wallpapers/me", { wallpaperId: id || null });
     } catch (err) {
@@ -168,7 +168,7 @@ export const chooseWallpaper = async id => {
     }
 };
 
-// socket-এ admin কিছু বদলালে
+// When an admin makes a change over socket
 export const handleWallpaperChanged = () => {
     loadWallpapers();
 };
@@ -181,8 +181,8 @@ export const useWallpaper = () => {
     };
 };
 
-// ---------- Cloudinary ছবি হালকা করে আনা (দ্রুত লোড, ডেটা কম) ----------
-// আগে থেকেই transformation থাকলে হাত দেওয়া হয় না
+// ---------- Fetch lightweight Cloudinary images (faster load, less data) ----------
+// Leave untouched if transformation is already present
 const withTransform = (url, transform) => {
     if (!url || !url.includes("/image/upload/")) return url || "";
     const [head, tail] = url.split("/image/upload/");
@@ -190,9 +190,9 @@ const withTransform = (url, transform) => {
     return `${head}/image/upload/${transform}/${tail}`;
 };
 
-// চ্যাটের পেছনে পূর্ণ আকারে (ফোনে ১০৮০px চওড়া যথেষ্ট, ডেস্কটপে বড়)
+// Full-size chat background (1080px wide is enough on phones, larger on desktop)
 export const wallpaperFullUrl = url => {
-    // screen.width ধরে ঠিক করা, যাতে উইন্ডো resize করলে URL বদলে আবার ডাউনলোড না হয়
+    // Based on screen.width so window resizing doesn't change the URL and trigger re-downloads
     const screenW =
         typeof window !== "undefined" && window.screen
             ? Math.max(window.screen.width || 0, window.innerWidth || 0)
@@ -201,19 +201,19 @@ export const wallpaperFullUrl = url => {
     return withTransform(url, `f_auto,q_auto,w_${wide},c_limit`);
 };
 
-// picker-এর ছোট thumbnail (ফোনের মতো লম্বা আকার)
+// Small thumbnail for picker (portrait phone aspect)
 export const wallpaperThumbUrl = url =>
     withTransform(url, "f_auto,q_auto,w_360,h_640,c_fill,g_auto");
 
-// অ্যাপ চালু হওয়া মাত্র (চ্যাট খোলার আগেই) বর্তমান wallpaper ডিভাইসের সেভ করা কপি থেকে
-// মেমোরিতে তুলে রাখা, যাতে চ্যাটে ঢুকলে এক মুহূর্তও দেরি না হয়।
+// On app startup (before opening chat), load the current wallpaper from the device's saved copy
+// into memory so entering a chat has zero delay.
 if (typeof window !== "undefined") {
     try {
         const current = resolveWallpaper(state);
         if (current) {
             const full = wallpaperFullUrl(current.url);
             resolveWallpaperImage(full);
-            // বাকিগুলো পরে, ব্যাকগ্রাউন্ডে
+            // Load the rest later in the background
             prefetchWallpapers(
                 [full, ...state.wallpapers.map(w => wallpaperFullUrl(w.url))]
             );

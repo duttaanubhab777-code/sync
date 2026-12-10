@@ -8,14 +8,14 @@ export const assertObjectId = (v, name = "id") => {
     return String(v);
 };
 
-// ইউজারের লেখা সার্চ টেক্সট regex-এ বসানোর আগে escape করা (regex injection আটকাতে)
+// Escape user search text before interpolating into regex (prevents regex injection)
 export const escapeRegex = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const idOf = v => String(v?._id ?? v);
 
-// ২৪ ঘণ্টা (মিলিসেকেন্ডে)
+// 24 hours (in milliseconds)
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
-// user populate-এ যেসব ফিল্ড দেখানো হবে (Business ব্যাজের জন্য accountType, businessStatus, businessName সহ)
+// Fields selected when populating users (including accountType, businessStatus, businessName for Business badges)
 export const PUBLIC_USER_FIELDS =
     "username fullName avatar about lastSeen isOfficial accountType businessStatus businessName";

@@ -147,7 +147,7 @@ export const rotateMySenderKey = asyncHandler(async (req, res) => {
 });
 
 // DELETE /api/v1/business/senders/:id
-// identity User ও চ্যাট ইতিহাস রেখে শুধু sender ও তার API key অকার্যকর করা হয়
+// Keep the identity User and chat history intact; only revoke the sender and its API key
 export const revokeMySender = asyncHandler(async (req, res) => {
     assertApprovedBusiness(req.user);
     const id = assertObjectId(req.params.id, "sender id");
@@ -174,7 +174,7 @@ export const revokeMySender = asyncHandler(async (req, res) => {
 });
 
 // GET /api/v1/business/senders/:id/key
-// কী না বদলিয়েই মালিককে তার বর্তমান API key কপি করতে দেওয়া
+// Allow the owner to copy their current API key without rotating it
 export const revealMySenderKey = asyncHandler(async (req, res) => {
     assertApprovedBusiness(req.user);
     const id = assertObjectId(req.params.id, "sender id");

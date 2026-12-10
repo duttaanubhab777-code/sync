@@ -19,9 +19,9 @@ import { isSoundEnabled, setSoundEnabled } from "../services/sounds.js";
 import WallpaperPicker from "./WallpaperPicker.jsx";
 import QrCodeModal from "./QrCodeModal.jsx";
 
-// নেভবার-এ জায়গা বাঁচাতে সব কম-দরকারি জিনিস এই এক ⋮ মেনুতে।
-// মোবাইলে নিচ থেকে উঠে আসা sheet, ডেস্কটপে বাটনের নিচে ছোট popover।
-// Portal ব্যবহার করা হয়েছে, কারণ sidebar-এর `contain: paint` fixed-লেয়ারকে কেটে দেয়।
+// Groups secondary items into a single ⋮ menu to save navbar space.
+// Bottom sheet on mobile; compact popover below the button on desktop.
+// Uses a Portal because the sidebar's `contain: paint` clips fixed-position layers.
 export default function MoreMenu({ onSignOut, hasUpdate = false, className = "" }) {
     const navigate = useNavigate();
     const btnRef = useRef(null);

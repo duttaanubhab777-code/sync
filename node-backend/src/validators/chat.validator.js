@@ -85,7 +85,7 @@ export const createStorySchema = z.object({
         .optional()
         .default("#0F4C3A"),
     media: mediaSchema.optional(),
-    // ফ্রন্টএন্ডের দেওয়া ইউনিক আইডি: একই story একাধিকবার ট্যাপ/রিট্রাই হলেও একবারই সেভ হবে
+    // Frontend-supplied unique ID: ensures a story is saved only once across multiple taps/retries
     clientStoryId: z
         .string()
         .trim()
@@ -95,10 +95,10 @@ export const createStorySchema = z.object({
         .optional()
 });
 
-// story-তে react: emoji = null বা "" হলে নিজের react সরে যাবে
+// React to story: passing emoji = null or "" removes the user's reaction
 export const reactStorySchema = z.object({
     emoji: z.string().trim().max(16).nullable().optional(),
-    // story-র কত মিলিসেকেন্ডের মাথায় react দেওয়া হলো (animation সেই সময়ে চলবে)
+    // Timestamp in milliseconds within the story when the reaction was added (animation plays at that moment)
     offsetMs: z.number().finite().min(0).max(24 * 60 * 60 * 1000).optional()
 });
 

@@ -65,10 +65,10 @@ const STORY_COLORS = [
     "#047857"
 ];
 
-// নিচের বারে সরাসরি দেখানো react
+// Reactions shown directly in the bottom bar
 const QUICK_REACTIONS = ["❤️", "😂", "😮", "😢", "🔥", "👏", "🙏"];
 
-// "+" চাপলে পুরো তালিকা (সব SVG আইকন; সার্ভারে emoji অক্ষরই সেভ হয়)
+// Pressing "+" opens the full list (all SVG icons; the server still stores emoji characters)
 const REACTION_GROUPS = REACTION_ICON_GROUPS;
 
 export default function StoriesPage() {
@@ -86,10 +86,10 @@ export default function StoriesPage() {
     const [bgColor, setBgColor] = useState(STORY_COLORS[0]);
     const [mediaFile, setMediaFile] = useState(null);
     const [createError, setCreateError] = useState("");
-    // ভিডিও trim: { start, end, total, trimmed } — এডিটরে Done চাপলে বসে
+    // Video trim: { start, end, total, trimmed } — set when pressing Done in the editor
     const [trim, setTrim] = useState(null);
     const [trimmerOpen, setTrimmerOpen] = useState(false);
-    // ব্যাকগ্রাউন্ডে চলা স্টোরি আপলোড/কমপ্রেশন কিউ (WhatsApp-এর মতো ট্যাব বদলালেও/কাটলেও চলে)
+    // Background story upload/compression queue (keeps running even if tabs are switched/closed, like WhatsApp)
     const uploadQueue = useUploadQueue();
     const pendingStories = uploadQueue.filter(j => j.kind === "story");
     const replyingRef = useRef(false);
@@ -98,8 +98,8 @@ export default function StoriesPage() {
     const [showViewersList, setShowViewersList] = useState(false);
 
     // ---- Story player v2: pause / mute / transition / gesture ----
-    const [held, setHeld] = useState(false); // আঙুল চেপে ধরা
-    const [userPaused, setUserPaused] = useState(false); // Pause বাটন
+    const [held, setHeld] = useState(false); // Finger press and hold
+    const [userPaused, setUserPaused] = useState(false); // Pause button
     const [muted, setMuted] = useState(false);
     const [replyFocused, setReplyFocused] = useState(false);
     const [tabHidden, setTabHidden] = useState(
@@ -108,7 +108,7 @@ export default function StoriesPage() {
     const [closing, setClosing] = useState(false);
     const [nav, setNav] = useState({ dir: "open", n: 0 });
     const progressRef = useRef(null);
-    // বর্তমান story-র চলার সময় (ms) ও যেসব react animation আগেই চলে গেছে
+    // Current story playback time (ms) and reaction animations that have already played
     const posRef = useRef(0);
     const firedReactionsRef = useRef(new Set());
     const playerRef = useRef(null);
@@ -120,7 +120,7 @@ export default function StoriesPage() {
         setNav(prev => ({ dir, n: prev.n + 1 }));
     };
 
-    // সুন্দর করে বন্ধ (slide-down + fade)
+    // Smooth close (slide-down + fade)
     const closeViewer = () => {
         if (closeTimerRef.current) return;
         setClosing(true);
@@ -134,7 +134,7 @@ export default function StoriesPage() {
     };
     useEffect(() => () => clearTimeout(closeTimerRef.current), []);
 
-    // ফোনের Back: আগে viewers লিস্ট, তারপর story viewer বন্ধ হবে (অ্যাপ বন্ধ হবে না)
+    // Phone Back button: close the viewers list first, then the story viewer (without closing the app)
     const viewerOpen = viewerState !== null;
     useEffect(() => {
         if (!viewerOpen) return undefined;
@@ -145,7 +145,7 @@ export default function StoriesPage() {
         });
     }, [viewerOpen, showViewersList]);
 
-    // ট্যাব/অ্যাপ লুকালে স্টোরি আপনাআপনি থামে
+    // Auto-pause story when the tab/app is hidden
     useEffect(() => {
         const onVis = () => setTabHidden(document.hidden);
         document.addEventListener("visibilitychange", onVis);
@@ -172,7 +172,7 @@ export default function StoriesPage() {
             ? activeGroup.stories[viewerState.storyIdx]
             : null;
 
-    // অন্য story-তে গেলে reply/picker পরিষ্কার
+    // Reset reply/picker state when switching to another story
     useEffect(() => {
         posRef.current = 0;
         firedReactionsRef.current = new Set();
@@ -184,7 +184,7 @@ export default function StoriesPage() {
         setReplyFocused(false);
     }, [activeStory?._id]);
 
-    // পরের ছবিটা আগেই লোড করে রাখা (পরের স্টোরি ঝট করে খোলে)
+    // Preload the next image so the following story opens instantly
     useEffect(() => {
         if (!activeGroup || viewerState === null) return;
         const nextInGroup = activeGroup.stories[viewerState.storyIdx + 1];
@@ -198,12 +198,12 @@ export default function StoriesPage() {
 
     useEffect(() => () => clearTimeout(toastTimerRef.current), []);
 
-    // আমার story-তে কেউ react দিলে সাথে সাথে emoji উড়ে ওঠে
+    // Launch floating emojis immediately when someone reacts to my story
     useEffect(() => {
         if (!lastReaction || !activeStory || !activeGroup?.isMine) return;
         if (String(lastReaction.storyId) !== String(activeStory._id)) return;
         if (Date.now() - lastReaction.at > 4000) return;
-        // লাইভ animation এখনই চলল; টাইমলাইনে একই react যেন আবার না চলে
+        // Live animation just played; prevent the same reaction from replaying on the timeline
         firedReactionsRef.current.add(
             `${lastReaction.user?._id}|${lastReaction.emoji}|${lastReaction.offsetMs ?? 0}`
         );
@@ -233,7 +233,7 @@ export default function StoriesPage() {
             return;
         }
 
-        // ব্যাকগ্রাউন্ড কিউতে (outbox) দেওয়া: মডাল সাথে সাথে বন্ধ হয়, কমপ্রেশন ও আপলোড ব্যাকগ্রাউন্ডে চলে
+        // Enqueue into background outbox: modal closes immediately while compression and upload run in the background
         enqueueStoryUpload({
             type: storyType === "text" ? "text" : "media",
             caption: caption.trim(),
@@ -265,7 +265,7 @@ export default function StoriesPage() {
         setTrim(null);
     };
 
-    // ফাইল বাছা: ভিডিও হলে সাথে সাথে trim এডিটর খোলে (WhatsApp-এর মতো)
+    // File selection: immediately open the trim editor for videos (WhatsApp-style)
     const handleMediaPicked = e => {
         const f = e.target.files?.[0] || null;
         setMediaFile(f);
@@ -280,7 +280,7 @@ export default function StoriesPage() {
         setTrimmerOpen(false);
     };
 
-    // প্রথমবার এডিটর বন্ধ করলে বাছাই বাতিল (WhatsApp-এর মতো); আবার Edit করে বন্ধ করলে আগের ছাঁটাই থাকে
+    // Closing the editor the first time cancels selection (WhatsApp-style); closing after re-editing keeps the previous trim
     const handleTrimCancel = () => {
         setTrimmerOpen(false);
         if (!trim) {
@@ -296,7 +296,7 @@ export default function StoriesPage() {
         toastTimerRef.current = setTimeout(() => setToast(""), 2400);
     };
 
-    // emoji-র ঝাঁক নিচ থেকে উপরে উড়ে যায়
+    // Burst of emojis floating from bottom to top
     const launchBurst = (emoji, label = "") => {
         const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         const particles = Array.from({ length: 16 }, (_, i) => ({
@@ -410,12 +410,12 @@ export default function StoriesPage() {
             });
             setShowViewersList(false);
         } else {
-            // প্রথম স্টোরিতে আবার ট্যাপ → শুরু থেকে রিস্টার্ট
+            // Tapping back on the first story → restart from the beginning
             bumpNav("prev");
         }
     };
 
-    // সোয়াইপ: পুরো গ্রুপ (এক ব্যক্তির সব স্টোরি) পাল্টানো
+    // Swipe: switch entire group (all stories by one person)
     const goGroup = delta => {
         if (viewerState === null || closing) return;
         const ni = viewerState.groupIdx + delta;
@@ -429,11 +429,11 @@ export default function StoriesPage() {
         setShowViewersList(false);
     };
 
-    // ---- story চলার বর্তমান সময় (ms) + লেখকের জন্য react animation টাইমলাইন ----
+    // ---- Current story playback time (ms) + reaction animation timeline for the author ----
     const handleProgress = (p, ms) => {
         progressRef.current?.set(p);
         const pos = Number.isFinite(ms) ? ms : 0;
-        // আবার শুরু (পেছনে গেলে) হলে আগের চালানো animation গুলো আবার চলবে
+        // When restarting (seeking backward), allow previously played animations to play again
         if (pos + 800 < posRef.current) firedReactionsRef.current.clear();
         posRef.current = pos;
 
@@ -442,7 +442,7 @@ export default function StoriesPage() {
             const key = `${r.userId}|${r.emoji}|${r.offsetMs}`;
             if (r.offsetMs > pos || firedReactionsRef.current.has(key)) continue;
             firedReactionsRef.current.add(key);
-            // সময় পেরিয়ে গেছে অনেক আগে (যেমন সিক করে) হলে animation বাদ; শুধু ঠিক সময়ের আশেপাশেরগুলো চলে
+            // Skip animations whose timestamp passed long ago (e.g., after seeking); only play those near the current time
             if (pos - r.offsetMs > 1500) continue;
             const row = (viewersByStoryId?.[activeStory._id] || []).find(
                 v => String(v.user?._id) === String(r.userId)
@@ -451,7 +451,7 @@ export default function StoriesPage() {
         }
     };
 
-    // ---------- জেসচার: ট্যাপ (বাঁ/ডান), হোল্ড = পজ, সোয়াইপ ----------
+    // ---------- Gestures: tap (left/right), hold = pause, swipe ----------
     const resetDrag = () => {
         const el = playerRef.current;
         if (!el) return;
@@ -537,7 +537,7 @@ export default function StoriesPage() {
 
         const vertical = Math.abs(g.dy) > Math.abs(g.dx);
         if (g.moved && vertical && g.dy < -90 && activeGroup?.isMine) {
-            setShowViewersList(true); // উপরে সোয়াইপ = viewers
+            setShowViewersList(true); // Swipe up = viewers
             return;
         }
         if (g.moved && !vertical && Math.abs(g.dx) > 70) {
@@ -546,7 +546,7 @@ export default function StoriesPage() {
         }
         if (g.moved || g.held) return;
 
-        // সাধারণ ট্যাপ
+        // Normal tap
         if (showPicker) {
             setShowPicker(false);
             return;
@@ -561,7 +561,7 @@ export default function StoriesPage() {
         else goNextStory();
     };
 
-    // কিবোর্ড (ডেস্কটপ): ← → Space Esc M
+    // Keyboard (desktop): ← → Space Esc M
     useEffect(() => {
         if (!viewerOpen) return undefined;
         const onKey = e => {

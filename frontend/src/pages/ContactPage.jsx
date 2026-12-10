@@ -34,7 +34,7 @@ import {
 const MAX_MESSAGE = 1000;
 const SPARKS = [0, 45, 90, 135, 180, 225, 270, 315];
 
-// Email Sender লোগো: প্রথম URL → fallback URL → ইনলাইন SVG
+// Email Sender logo: primary URL → fallback URL → inline SVG
 function EmailSenderMark({ size = 88 }) {
     const [stage, setStage] = useState(0);
     if (stage >= 2) {
@@ -81,12 +81,12 @@ export default function ContactPage() {
         await signOut();
     };
 
-    // আগের না-যাওয়া মেসেজ আবার পাঠানো (ট্যাব বন্ধ/অফলাইন থাকলে)
+    // Retry previously unsent messages (from when the tab was closed or offline)
     useEffect(() => {
         flushContactOutbox();
     }, []);
 
-    // লগইন করা ইউজারের নাম ও ইমেইল নিজে থেকে বসে যায় (ফাঁকা থাকলেই)
+    // Auto-fill the logged-in user's name and email (only when empty)
     useEffect(() => {
         if (!user) return;
         setValues(v => ({

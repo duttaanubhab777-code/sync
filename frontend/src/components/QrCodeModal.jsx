@@ -7,7 +7,7 @@ import { renderQrCard, canvasToBlob } from "../utils/qrStyle.js";
 import { buildProfileLink } from "../utils/qrLink.js";
 import { openChatByUsername } from "../services/qrChat.js";
 
-// "My QR code" (শেয়ার করার জন্য) আর "Scan" (অন্যের QR স্ক্যান করে সরাসরি চ্যাটে যাওয়া), দুই ট্যাব
+// Two tabs: "My QR code" (for sharing) and "Scan" (scan someone else's QR to open their chat directly)
 export default function QrCodeModal({ onClose, initialTab = "my" }) {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -58,7 +58,7 @@ export default function QrCodeModal({ onClose, initialTab = "my" }) {
         }
     };
 
-    // Android অ্যাপের (WebView) নেটিভ ব্রিজ; Chrome/ব্রাউজারে এটা থাকে না
+    // Native bridge for the Android app (WebView); not present in Chrome/desktop browsers
     const nativeBridge = () => {
         const b = typeof window !== "undefined" ? window.SyncNativeNotif : null;
         return b && typeof b.shareImage === "function" && typeof b.saveImage === "function" ? b : null;
@@ -71,7 +71,7 @@ export default function QrCodeModal({ onClose, initialTab = "my" }) {
             try {
                 if (native.shareImage(canvasBase64(), `sync-${user.username}.png`, `Chat with me on Sync: ${link}`)) return;
             } catch {
-                /* নিচের সাধারণ পথে */
+                /* Fall through to standard path below */
             }
         }
         try {
@@ -104,7 +104,7 @@ export default function QrCodeModal({ onClose, initialTab = "my" }) {
                     return;
                 }
             } catch {
-                /* নিচের সাধারণ পথে */
+                /* Fall through to standard path below */
             }
             flash("Could not save. Try Share instead");
             return;

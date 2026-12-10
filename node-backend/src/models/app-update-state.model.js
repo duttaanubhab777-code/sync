@@ -1,7 +1,7 @@
 import mongoose, { Schema } from "mongoose";
 
-// কোন Android build-এর আপডেট নোটিফিকেশন সর্বশেষ পাঠানো হয়েছে (একই build দুবার পাঠানো ঠেকাতে)।
-// একটাই ডকুমেন্ট থাকে (key = "android")।
+// Latest Android build for which an update notification was sent (prevents sending duplicates for the same build).
+// Single document only (key = "android").
 const appUpdateStateSchema = new Schema(
     {
         key: { type: String, required: true, unique: true },

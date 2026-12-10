@@ -14,7 +14,7 @@ import {
     verifyDomainWellKnown
 } from "../../../shared/app-verification.js";
 
-// আলাদা, স্কোপড ও রেট-লিমিটেড Provisioning Key যাচাই (কখনোই ব্রাউজার থেকে বা সাধারণ বিজনেস কী দিয়ে নয়)
+// Validate dedicated, scoped, rate-limited Provisioning Key (never from browser or regular business keys)
 const verifyProvisioningKey = req => {
     if (req.headers?.origin) {
         return { ok: false, status: 403, message: "Provisioning API must be called from a backend server" };
@@ -127,7 +127,7 @@ export default async function handler(req, res) {
             return res.status(400).json({ success: false, message: "esAppId is required" });
         }
 
-        // ---- ACTION: REVOKE ON APP DELETE (চ্যাট ইতিহাস read-only থেকে যাবে) ----
+        // ---- ACTION: REVOKE ON APP DELETE (chat history remains read-only) ----
         if (action === "revoke_on_delete") {
             const link = await AppLink.findOne({ esAppId });
             if (!link) {
@@ -148,7 +148,7 @@ export default async function handler(req, res) {
             });
         }
 
-        // ---- ACTION: VERIFY DOMAIN (.well-known বা dns_txt) ----
+        // ---- ACTION: VERIFY DOMAIN (.well-known or dns_txt) ----
         if (action === "verify_domain") {
             const link = await AppLink.findOne({ esAppId });
             if (!link) {
@@ -203,7 +203,7 @@ export default async function handler(req, res) {
         const websiteUrl = sanitizeSafeHttpsUrl(body.websiteUrl || "");
         const esOwnerEmail = String(body.esOwnerEmail || "").trim().toLowerCase().slice(0, 160);
 
-        // একই নামে আগে থেকেই অন্য BusinessSender থাকলে কনফ্লিক্ট ফ্ল্যাগ (কখনো অটো-মার্জ নয়)
+        // Flag conflict if another BusinessSender already exists with the same name (never auto-merge)
         const sameNameSender = await BusinessSender.findOne({
             name: new RegExp(`^${nameCheck.clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"),
             status: { $ne: "revoked" }
@@ -244,7 +244,7 @@ export default async function handler(req, res) {
             });
         }
 
-        // Identity পরিবর্তন যাচাই: approved হওয়ার পর name/logo/domain বদলালে আবার pending (re-review)!
+        // Identity change check: changing name/logo/domain after approval reverts to pending (re-review)!
         const diff = detectIdentityChange(existing, { name: nameCheck.clean, domain, logoUrl });
         existing.name = nameCheck.clean;
         existing.domain = domain;
@@ -279,7 +279,7 @@ export default async function handler(req, res) {
             action === "request_verification" &&
             ["auto_approved", "rejected"].includes(existing.verification)
         ) {
-            // একবার pending হয়ে গেলে বা approved থাকলে আবার রিকোয়েস্ট/নোটিফিকেশন যাবে না
+            // Do not re-send request/notification if already pending or approved
             existing.verification = "pending";
             existing.requestedAt = new Date();
             newlyRequested = true;

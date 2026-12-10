@@ -95,7 +95,7 @@ export const approveBusinessRequest = asyncHandler(async (req, res) => {
     const id = assertObjectId(req.params.id, "business request id");
     const now = new Date();
 
-    // Atomic: একই অনুরোধ দুবার approve হওয়া আটকানো
+    // Atomic: prevent the same request from being approved twice
     const reqDoc = await BusinessRequest.findOneAndUpdate(
         { _id: id, status: "pending" },
         {
@@ -149,7 +149,7 @@ export const approveBusinessRequest = asyncHandler(async (req, res) => {
         { new: true }
     );
 
-    // প্রথম Official Sender স্বয়ংক্রিয়ভাবে তৈরি (আগে থেকে না থাকলে)
+    // Automatically create the first Official Sender (if none exists yet)
     const existingSenderCount = await BusinessSender.countDocuments({
         owner: biz._id,
         status: { $ne: "revoked" }
@@ -167,7 +167,7 @@ export const approveBusinessRequest = asyncHandler(async (req, res) => {
 
     emitBusinessUpdate(req, updatedUser);
 
-    // Sync অফিশিয়াল DM-এ অনুমোদনের খবর পাঠানো (ব্যর্থ হলেও approve থাকবে)
+    // Send approval notice via official Sync DM (approval remains even if DM fails)
     sendOfficialBroadcast(
         {
             title: "Your Business account is approved",
@@ -211,8 +211,8 @@ export const rejectBusinessRequest = asyncHandler(async (req, res) => {
         throw new ApiError(404, "Business request not found or already reviewed");
     }
 
-    // Reject হলে accountType আবার "user" (যাতে সাধারণ ইউজার হিসেবে স্বাভাবিকভাবে চলে),
-    // businessStatus "rejected" যাতে Business পেজে কারণ ও পুনরায় আবেদনের অপশন দেখা যায়
+    // On rejection, revert accountType back to "user" (so they continue normally as a regular user),
+    // keep businessStatus as "rejected" so the Business page shows the reason and re-apply option
     const updatedUser = await User.findByIdAndUpdate(
         reqDoc.user,
         {
@@ -265,7 +265,7 @@ export const suspendBusiness = asyncHandler(async (req, res) => {
         { $set: { businessStatus: "suspended" } },
         { new: true }
     );
-    // Business স্থগিত হলে তার সব active sender-ও সাময়িকভাবে বন্ধ
+    // When a Business is suspended, temporarily suspend all its active senders as well
     await BusinessSender.updateMany(
         { owner: userId, status: "active" },
         { $set: { status: "suspended" } }
@@ -308,7 +308,7 @@ export const restoreBusiness = asyncHandler(async (req, res) => {
         { $set: { accountType: "business", businessStatus: "approved" } },
         { new: true }
     );
-    // Business চালু হলে স্থগিত sender-গুলো পুনরায় চালু
+    // When a Business is reactivated, reactivate its suspended senders
     await BusinessSender.updateMany(
         { owner: userId, status: "suspended" },
         { $set: { status: "active" } }
@@ -459,7 +459,7 @@ export const listAllBusinessSenders = asyncHandler(async (req, res) => {
     );
 });
 
-// PATCH /api/v1/admin/business-senders/:id/first-party (শুধু Super Admin — অডিট লগ সহ)
+// PATCH /api/v1/admin/business-senders/:id/first-party (Super Admin only — with audit log)
 export const setSenderFirstParty = asyncHandler(async (req, res) => {
     const id = assertObjectId(req.params.id, "sender id");
     const isFirstParty = Boolean(req.body?.isFirstParty);

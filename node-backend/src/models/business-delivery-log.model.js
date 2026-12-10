@@ -1,6 +1,6 @@
 import mongoose, { Schema } from "mongoose";
 
-// BusinessDeliveryLog: প্রতিটি Business মেসেজের নিরাপদ লগ (মাস্ক করা প্রাপক, কখনো OTP কোড নয়)
+// BusinessDeliveryLog: safe log of every Business message (masked recipient, never OTP codes)
 const businessDeliveryLogSchema = new Schema(
     {
         owner: {
@@ -38,7 +38,7 @@ const businessDeliveryLogSchema = new Schema(
             maxlength: 40,
             default: ""
         },
-        // গোপনীয়তা: সবসময় মাস্ক করা (যেমন d***@gmail.com বা ******3210)
+        // Privacy: always masked (e.g., d***@gmail.com or ******3210)
         maskedRecipient: {
             type: String,
             trim: true,
@@ -61,7 +61,7 @@ const businessDeliveryLogSchema = new Schema(
             maxlength: 90,
             default: ""
         },
-        // ৯০ দিন পর পুরনো লগ স্বয়ংক্রিয়ভাবে মুছে যায়
+        // Old logs are automatically deleted after 90 days
         expiresAt: {
             type: Date,
             default: () => new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)

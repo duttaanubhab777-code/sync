@@ -4,9 +4,9 @@ import { useLocalMedia } from "../../services/nativeMedia.js";
 
 /* ==========================================================================
    Sync — Story media (text / image / video)
-   - image/text: নিজস্ব টাইমার, ভিডিও: ভিডিওর সময়ই প্রগ্রেস
-   - pause হলে সব থামে (টাইমার, ভিডিও, Ken-Burns zoom)
-   - প্রগ্রেস সরাসরি onProgress(p) দিয়ে বাইরে যায় (re-render ছাড়াই)
+   - image/text: own timer; video: video playback time drives progress
+   - Pausing freezes everything (timer, video, Ken-Burns zoom)
+   - Progress is emitted directly via onProgress(p) (without re-rendering)
    ========================================================================== */
 
 const IMAGE_MS = 6500;
@@ -31,7 +31,7 @@ function useLatest(value) {
     return ref;
 }
 
-// image / text-এর জন্য টাইমার (pause হলে জমা সময় ধরে রাখে)
+// Timer for image / text (preserves elapsed time while paused)
 function useTimedProgress({ active, paused, duration, onProgress, onDone }) {
     const elapsed = useRef(0);
     const cbs = useLatest({ onProgress, onDone });
@@ -197,7 +197,7 @@ function VideoStory({
     const errCount = useRef(0);
     const cbs = useLatest({ onProgress, onDone, onAutoplayBlocked });
 
-    // ভিডিও ফেইল করলে অল্প পরে পরের স্টোরিতে
+    // Advance to the next story shortly if the video fails to load/play
     useTimedProgress({
         active: failed,
         paused,
@@ -206,7 +206,7 @@ function VideoStory({
         onDone
     });
 
-    // মিউট
+    // Mute
     useEffect(() => {
         if (vref.current) vref.current.muted = muted;
     }, [muted, src]);
@@ -223,7 +223,7 @@ function VideoStory({
         if (p && typeof p.catch === "function") {
             p.catch(err => {
                 if (err && err.name === "NotAllowedError") {
-                    // সাউন্ডসহ অটোপ্লে আটকালে মিউট করে চালানো
+                    // If autoplay with sound is blocked, fall back to muted playback
                     v.muted = true;
                     cbs.current.onAutoplayBlocked?.();
                     v.play().catch(() => {});
@@ -232,7 +232,7 @@ function VideoStory({
         }
     }, [paused, src, failed, cbs]);
 
-    // প্রগ্রেস = ভিডিওর currentTime / duration
+    // Progress = video's currentTime / duration
     useEffect(() => {
         if (paused || failed) return undefined;
         let raf = 0;

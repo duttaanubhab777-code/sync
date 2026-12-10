@@ -9,7 +9,7 @@ import {
 } from "../utils/businessName.js";
 import { publicUser } from "./auth.controller.js";
 
-// reject হওয়ার পর আবার আবেদন করার বিরতি (ডিফল্ট ২৪ ঘণ্টা; env দিয়ে বদলানো যায়)
+// Cooldown before re-applying after rejection (default 24 hours; configurable via env)
 const reapplyCooldownMs = () => {
     const hours = Number(process.env.BUSINESS_REAPPLY_COOLDOWN_HOURS);
     const clamped = Number.isFinite(hours) && hours >= 0 ? Math.min(hours, 168) : 24;
@@ -40,7 +40,7 @@ const computeRetryAfterSeconds = latest => {
 };
 
 // GET /api/v1/business/request
-// নিজের বর্তমান Business অবস্থা ও সর্বশেষ অনুরোধের তথ্য
+// Current user's Business status and latest request details
 export const getMyBusinessRequest = asyncHandler(async (req, res) => {
     const me = req.user;
     const latest = await BusinessRequest.findOne({ user: me._id })
@@ -63,7 +63,7 @@ export const getMyBusinessRequest = asyncHandler(async (req, res) => {
 });
 
 // POST /api/v1/business/request
-// সাধারণ ইউজার থেকে Business অ্যাকাউন্টে আপগ্রেডের অনুরোধ
+// Request to upgrade from a regular user to a Business account
 export const requestBusiness = asyncHandler(async (req, res) => {
     const me = req.user;
     if (me.isOfficial || me.accountType === "sender") {
@@ -85,7 +85,7 @@ export const requestBusiness = asyncHandler(async (req, res) => {
         );
     }
 
-    // আগে reject হলে বিরতি শেষ হয়েছে কিনা যাচাই
+    // Check if the cooldown period has passed after a previous rejection
     const lastRejected = await BusinessRequest.findOne({
         user: me._id,
         status: "rejected"
@@ -148,7 +148,7 @@ export const requestBusiness = asyncHandler(async (req, res) => {
 });
 
 // DELETE /api/v1/business/request
-// অপেক্ষমাণ (pending) Business অনুরোধ বাতিল করে সাধারণ ইউজারে ফিরে যাওয়া
+// Cancel pending Business request and revert to a regular user
 export const cancelMyBusinessRequest = asyncHandler(async (req, res) => {
     const me = req.user;
     const deleted = await BusinessRequest.findOneAndDelete({

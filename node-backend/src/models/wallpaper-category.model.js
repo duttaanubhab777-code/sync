@@ -1,8 +1,8 @@
 import mongoose, { Schema } from "mongoose";
 
-// Wallpaper-এর ক্যাটাগরি (Super Hero, Nature...)।
-// order ছোট হলে আগে দেখায়। নতুন ক্যাটাগরি সবসময় শেষে যোগ হয়।
-// isSystem = true মানে এটা সবার আগে থাকা বাঁধা ক্যাটাগরি (Super Hero), এটা মোছা যায় না।
+// Wallpaper category (Super Hero, Nature...).
+// Lower order appears first. New categories are always appended at the end.
+// isSystem = true marks the pinned first category (Super Hero), which cannot be deleted.
 const wallpaperCategorySchema = new Schema(
     {
         name: { type: String, required: true, trim: true, maxlength: 30 },
@@ -15,7 +15,7 @@ const wallpaperCategorySchema = new Schema(
 
 export const WallpaperCategory = mongoose.model("WallpaperCategory", wallpaperCategorySchema);
 
-// প্রথমবার চালু হলে যে ক্যাটাগরিগুলো আগে থেকে বানানো থাকবে (প্রথমটা Super Hero, বাকিগুলো এলোমেলো)
+// Pre-seeded categories on first startup (Super Hero first, remaining ones in arbitrary order)
 export const DEFAULT_WALLPAPER_CATEGORIES = [
     "Super Hero",
     "Nature",

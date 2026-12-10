@@ -8,7 +8,7 @@ export const fetchStories = createAsyncThunk(
         try {
             const res = await api.get("/api/v1/stories");
             const groups = res.data?.data || [];
-            // স্টোরির ছবি/ভিডিও আগেভাগেই ডিভাইসে নামিয়ে রাখা, যাতে খুললে সাথে সাথে চলে
+            // Prefetch story images/videos to device so they play instantly when opened
             const items = [];
             for (const g of Array.isArray(groups) ? groups : []) {
                 for (const st of g.stories || []) {
@@ -70,12 +70,12 @@ export const fetchStoryViewers = createAsyncThunk(
 export const reactToStory = createAsyncThunk(
     "story/reactToStory",
     async ({ storyId, emoji, offsetMs = 0 }, { dispatch, rejectWithValue }) => {
-        // আগে UI-তে সাথে সাথে দেখাই (optimistic), সার্ভার ফেল করলে ফিরিয়ে আনি
+        // Optimistically update UI immediately; roll back if server fails
         dispatch(setMyReaction({ storyId, emoji: emoji || null }));
         try {
             const res = await api.post(`/api/v1/stories/${storyId}/react`, {
                 emoji: emoji || null,
-                // story-র কত ms-এর মাথায় react দিলাম (লেখক ঠিক সেই সময়ে animation দেখেন)
+                // Timestamp in ms within the story when reacted (author sees animation at that exact moment)
                 offsetMs: Math.max(0, Math.round(Number(offsetMs) || 0))
             });
             return { storyId, ...(res.data?.data || {}) };
@@ -141,7 +141,7 @@ const storySlice = createSlice({
     name: "story",
     initialState,
     reducers: {
-        // আমি নিজে react দিলে/সরালে
+        // When current user adds/removes a reaction
         setMyReaction(state, action) {
             const { storyId, emoji } = action.payload || {};
             const st = findStory(state, storyId);
@@ -166,7 +166,7 @@ const storySlice = createSlice({
             );
             st.myReaction = emoji || null;
         },
-        // অন্য কেউ আমার story-তে react দিলে (রিয়েল-টাইম)
+        // When someone else reacts to current user's story (real-time)
         recordRealtimeStoryReaction(state, action) {
             const {
                 storyId,
@@ -186,7 +186,7 @@ const storySlice = createSlice({
             if (st && reactionSummary) {
                 st.reactionSummary = reactionSummary;
             }
-            // লেখকের টাইমলাইন আপডেট: একজনের একটাই react, নতুন হলে আগেরটা বদলে যায়
+            // Update author's timeline: one reaction per user, new one replaces the previous
             const at = Math.max(0, Math.round(Number(offsetMs) || 0));
             if (st && Array.isArray(st.reactionTimeline)) {
                 st.reactionTimeline = st.reactionTimeline.filter(

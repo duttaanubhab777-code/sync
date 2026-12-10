@@ -3,10 +3,10 @@ import { ArrowUp, Check, FileText, Minimize2, Music } from "lucide-react";
 import { detectMessageTypeFromFile, SEND_ORIGINAL_MAX_BYTES } from "../services/media.js";
 import { formatBytes } from "../utils/format.js";
 
-// ছবি/ভিডিও/ফাইল আপলোডের সুন্দর progress কার্ড (Chat ও Story দুই জায়গাতেই এটা)।
-// info = uploadMediaToCloudinary-এর onProgress-এর info + { file, name }:
+// Clean upload progress card for images/videos/files (shared by both Chat and Story).
+// info = onProgress info from uploadMediaToCloudinary + { file, name }:
 //   phase: "compressing" | "preparing" | "uploading" | "processing" | "done" | "waiting"
-// onSkip থাকলে এবং ভিডিওর আসল সাইজ ২৫ MB-এর কম হলেই কেবল "Send original" বোতাম দেখায়।
+// Show "Send original" button only when onSkip is provided and the original video is under 25 MB.
 
 const RING_R = 24;
 const RING_C = 2 * Math.PI * RING_R;
@@ -33,7 +33,7 @@ export default function UploadProgressCard({ info, onSkip, className = "" }) {
     const file = info?.file || null;
     const kind = file ? detectMessageTypeFromFile(file) : "file";
 
-    // ছোট প্রিভিউ (আসল ফাইল থেকে): ছবি বা ভিডিওর প্রথম ফ্রেম
+    // Mini preview (from original file): image or first frame of video
     const [thumb, setThumb] = useState("");
     useEffect(() => {
         if (!file || (kind !== "image" && kind !== "video")) {
@@ -52,7 +52,7 @@ export default function UploadProgressCard({ info, onSkip, className = "" }) {
     const isCompress = phase === "compressing";
     const isPrepare = phase === "preparing";
     const isFinalizing = phase === "processing";
-    // নেট নেই / আবার চেষ্টা চলছে: error নয়, নিজে থেকে চালিয়ে যাবে
+    // Offline / retrying: not an error, will resume automatically
     const isWaiting = phase === "waiting";
     const waitOffline = isWaiting && info.waitReason === "offline";
     const compressPct = Number.isFinite(info.compressPct) ? info.compressPct : null;
@@ -89,7 +89,7 @@ export default function UploadProgressCard({ info, onSkip, className = "" }) {
         Number(info.compressedSize) < Number(info.originalSize);
     const savedPct = saved ? Math.round((1 - info.compressedSize / info.originalSize) * 100) : 0;
 
-    // নিচের ছোট লাইনের বাঁ ও ডান পাশ
+    // Left and right sides of the bottom status line
     let metaLeft = "";
     let metaRight = "";
     if (isWaiting) {
@@ -115,7 +115,7 @@ export default function UploadProgressCard({ info, onSkip, className = "" }) {
             : [formatSpeed(info.speed), formatLeft(info.eta)].filter(Boolean).join(" · ");
     }
 
-    // ভিডিও ২৫ MB-এর কম হলে তবেই "Send original" বোতাম দেখাবে, নইলে আসবেই না
+    // Only show "Send original" if the video is under 25 MB; otherwise omit it completely
     const originalBytes = Number(info.originalSize || info.size || file?.size || 0);
     const canSkip =
         Boolean(onSkip) &&

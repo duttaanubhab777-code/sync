@@ -40,7 +40,7 @@ export const initializeApp = createAsyncThunk(
 
         let healthData = null;
         try {
-            // Render Cold Start-এর সময় সার্ভার ও ডেটাবেস জাগা পর্যন্ত রিট্রাই করা
+            // Retry during Render Cold Start until server and database wake up
             for (let attempt = 0; attempt < 8; attempt++) {
                 try {
                     const res = await api.get("/health", { timeout: 12000 });
@@ -55,7 +55,7 @@ export const initializeApp = createAsyncThunk(
                         break;
                     }
                 } catch {
-                    // সার্ভার এখনো জাগছে, ৩ সেকেন্ড অপেক্ষা করে আবার চেষ্টা
+                    // Server is still waking up, wait 3 seconds and retry
                 }
                 await new Promise(resolve => setTimeout(resolve, 3000));
             }
@@ -84,7 +84,7 @@ export const initializeApp = createAsyncThunk(
     }
 );
 
-// ধাপ ১: সাইনআপ তথ্য যাচাই করে ইমেইলে ৬-সংখ্যার OTP পাঠানো
+// Step 1: validate signup info and send 6-digit OTP via email
 export const sendSignupOtp = createAsyncThunk(
     "auth/sendSignupOtp",
     async (payload, { dispatch, rejectWithValue }) => {
@@ -116,7 +116,7 @@ export const sendSignupOtp = createAsyncThunk(
     }
 );
 
-// কোড না পৌঁছালে বা মেয়াদ শেষ হলে আবার OTP পাঠানো
+// Resend OTP if the code didn't arrive or expired
 export const resendSignupOtp = createAsyncThunk(
     "auth/resendSignupOtp",
     async ({ email }, { dispatch, rejectWithValue }) => {
@@ -151,7 +151,7 @@ export const resendSignupOtp = createAsyncThunk(
     }
 );
 
-// ধাপ ২: ইমেইলে আসা ৬-সংখ্যার OTP মিলিয়ে আসল অ্যাকাউন্ট তৈরি ও লগইন
+// Step 2: verify 6-digit email OTP to create the account and log in
 export const verifySignupOtp = createAsyncThunk(
     "auth/verifySignupOtp",
     async ({ email, otp }, { dispatch, rejectWithValue }) => {
@@ -178,7 +178,7 @@ export const verifySignupOtp = createAsyncThunk(
     }
 );
 
-// পুরনো নামের সাথে সামঞ্জস্য রাখার জন্য alias
+// Alias for backwards compatibility with legacy name
 export const registerUser = sendSignupOtp;
 
 export const loginUser = createAsyncThunk(

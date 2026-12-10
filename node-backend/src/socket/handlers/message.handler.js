@@ -24,10 +24,10 @@ const ALLOWED_TYPES = [
     "contact",
     "poll"
 ];
-const EDIT_WINDOW_MS = 15 * 60 * 1000; // পাঠানোর ১৫ মিনিটের মধ্যে মেসেজ এডিট করা যাবে
+const EDIT_WINDOW_MS = 15 * 60 * 1000; // Messages can be edited within 15 minutes of sending
 const MAX_TEXT = 4000;
 
-// একটা socket থেকে ১০ সেকেন্ডে সর্বোচ্চ ২০টা মেসেজ (spam/flood ঠেকাতে)
+// Max 20 messages per 10 seconds per socket (anti-spam/flood protection)
 const RATE_WINDOW_MS = 10_000;
 const RATE_MAX = 20;
 
@@ -138,7 +138,7 @@ async function notifyRecipients({
         data
     };
 
-    // unread সংখ্যা এই মেসেজ যোগ হওয়ার পরের (আগেই updateOne হয়ে গেছে)
+    // Unread count after adding this message (updateOne has already run)
     const freshConv = await Conversation.findById(conv._id, {
         unread: 1,
         mutedBy: 1
@@ -154,7 +154,7 @@ async function notifyRecipients({
 
     const results = await Promise.allSettled(
         recipients.map(async recipientId => {
-            // Notification.create কোনো কারণে ব্যর্থ হলেও যেন Push Notification বন্ধ না হয়
+            // Ensure Push Notification still fires even if Notification.create fails for any reason
             await Notification.create({
                 recipient: recipientId,
                 actor: senderId,
@@ -166,7 +166,7 @@ async function notifyRecipients({
                 console.error("[Notification.create]", err.message)
             );
 
-            // অ্যাপ আইকনের badge: মোট না-পড়া (badgeCount) ও এই চ্যাটের না-পড়া (chatUnread)
+            // App icon badge: total unread (badgeCount) and unread for this chat (chatUnread)
             const badgeCount = await getTotalUnread(recipientId).catch(
                 () => 0
             );
@@ -174,16 +174,16 @@ async function notifyRecipients({
                 0,
                 Math.floor(Number(freshConv?.unread?.[recipientId]) || 0)
             );
-            // push পৌঁছালেই ফোন এই টোকেন দিয়ে "delivered" জানাবে (অ্যাপ বন্ধ থাকলেও)
+            // Upon push delivery, the phone reports "delivered" using this token (even when the app is closed)
             const pushData = { ...data, ackUserId: String(recipientId) };
             try {
                 pushData.ackToken = makeAckToken(recipientId, msg._id);
                 const url = ackUrl();
                 if (url) pushData.ackUrl = url;
             } catch {
-                // secret না থাকলে ack ছাড়াই push যাবে
+                // If secret is not configured, send push without ack
             }
-            // ইউজার এই চ্যাট মিউট করে রাখলে পুশ নোটিফিকেশন যাবে না
+            // Do not send push notifications if the user has muted this chat
             if (!mutedSet.has(String(recipientId))) {
                 await sendPushToUser(recipientId, {
                     ...pushPayload,
@@ -205,7 +205,7 @@ async function notifyRecipients({
     }
 }
 
-// Socket.IO এবং REST (Service Worker Background Sync) দুটোর জন্য একটাই মেসেজ পাঠানোর কোর লজিক
+// Shared core message-sending logic for both Socket.IO and REST (Service Worker Background Sync)
 export async function sendMessageCore({
     io,
     userId,
@@ -238,7 +238,7 @@ export async function sendMessageCore({
         return { ok: false, error: "INVALID_PAYLOAD" };
     }
 
-    // আগে duplicate চেক: নেটওয়ার্ক রিট্রাই/SW সিঙ্ক হলে নতুন করে সেভ না করে আগেরটাই ফেরত দেওয়া
+    // Deduplication check first: on network retry/SW sync, return the existing message instead of saving a duplicate
     let msg = await Message.findOne({ sender: uid, clientMsgId })
         .populate(POPULATE_SENDER)
         .populate(POPULATE_REPLY);
@@ -417,7 +417,7 @@ export const registerMessageHandlers = (io, socket) => {
         return false;
     };
 
-    // ১. নতুন মেসেজ পাঠানো (১-টু-১ ও গ্রুপ দুটোর জন্যই)
+    // 1. Send new message (for both 1-to-1 and group chats)
     socket.on("message:send", async (payload, ack) => {
         try {
             if (isRateLimited()) {
@@ -442,7 +442,7 @@ export const registerMessageHandlers = (io, socket) => {
         }
     });
 
-    // ২. সবার জন্য মেসেজ মুছে ফেলা (Delete for Everyone)
+    // 2. Delete message for everyone (Delete for Everyone)
     socket.on("message:delete", async (payload, ack) => {
         try {
             const { messageId } = payload || {};
@@ -462,10 +462,10 @@ export const registerMessageHandlers = (io, socket) => {
             msg.location = undefined;
             msg.contact = undefined;
             await msg.save();
-            // DB থেকে লিংক সরার পর Cloudinary থেকেও ফাইলটা মুছে ফেলা
+            // Delete the file from Cloudinary after removing its link from the DB
             cleanupInBackground([oldMediaUrl]);
 
-            // এটা যদি চ্যাটের শেষ মেসেজ হয়, চ্যাট লিস্টের প্রিভিউও বদলে দেওয়া
+            // If this was the last message in the chat, update the chat list preview as well
             await Conversation.updateOne(
                 { _id: msg.conversationId, "lastMessage.messageId": msg._id },
                 {
@@ -493,7 +493,7 @@ export const registerMessageHandlers = (io, socket) => {
         }
     });
 
-    // ৩. মেসেজে ইমোজি রিঅ্যাকশন দেওয়া/সরানো (টগল)
+    // 3. Add/remove emoji reaction on a message (toggle)
     socket.on("message:react", async (payload, ack) => {
         try {
             const { messageId, emoji } = payload || {};
@@ -553,7 +553,7 @@ export const registerMessageHandlers = (io, socket) => {
         }
     });
 
-    // ৪. নিজের পাঠানো টেক্সট মেসেজ এডিট করা (১৫ মিনিটের মধ্যে)
+    // 4. Edit own sent text message (within 15 minutes)
     socket.on("message:edit", async (payload, ack) => {
         try {
             const { messageId, text } = payload || {};
@@ -607,7 +607,7 @@ export const registerMessageHandlers = (io, socket) => {
         }
     });
 
-    // ৫. গ্রুপ পোলে ভোট দেওয়া/বদলানো (দ্রুত lean + updateOne)
+    // 5. Cast/change vote in a group poll (fast lean + updateOne)
     socket.on("poll:vote", async (payload, ack) => {
         try {
             const { messageId, optionId } = payload || {};

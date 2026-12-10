@@ -1,6 +1,6 @@
-// Super Admin-দের তালিকা শুধু .env থেকে আসে (ডাটাবেস বা কোনো API দিয়ে বদলানো যায় না)।
+// Super Admin list comes strictly from .env (cannot be modified via DB or any API).
 // SUPER_ADMIN_EMAILS=a@gmail.com,b@gmail.com
-// আগের একক SUPER_ADMIN_EMAIL-ও চলবে, দুটো থাকলে দুটোই ধরা হয়।
+// Legacy single SUPER_ADMIN_EMAIL is also supported; if both exist, both are included.
 
 export const getSuperAdminEmails = () => {
     const raw = [process.env.SUPER_ADMIN_EMAILS, process.env.SUPER_ADMIN_EMAIL]

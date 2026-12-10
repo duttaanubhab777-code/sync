@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""frontend/src/services/sounds.js এর notify ও done সাউন্ড অফলাইনে ফাইলে রেন্ডার করে।
-চালানো: python3 render_sounds.py  (numpy লাগবে; ffmpeg থাকলে .ogg-ও বানায়)"""
+"""Renders the notify and done sounds from frontend/src/services/sounds.js to files offline.
+Usage: python3 render_sounds.py  (requires numpy; also generates .ogg if ffmpeg is available)"""
 import os, shutil, subprocess, wave
 import numpy as np
 
@@ -49,6 +49,6 @@ def save(name, data):
                         "-c:a", "libvorbis", "-q:a", "6",
                         os.path.join(HERE, name + ".ogg")], check=True)
 
-# সবচেয়ে লম্বা নোট: 0.255 + 0.28 + 0.03 ≈ 0.57s, তাই 0.7s যথেষ্ট
+# Longest note: 0.255 + 0.28 + 0.03 ≈ 0.57s, so 0.7s is plenty
 save("sync_notify", render(notify, 0.7))
 save("sync_notice", render(done, 0.5))

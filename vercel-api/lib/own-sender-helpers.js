@@ -1,7 +1,7 @@
 import { isFirstPartySender, parseBoolFlag } from "./message-helpers.js";
 import { cleanPlainText } from "../../shared/templates.js";
 
-// Phase 5: Own Sender রাউটিং, idempotent adoption/conflict সিদ্ধান্ত এবং এককালীন নোটিশ হেল্পার (pure, unit-testable)
+// Phase 5: Own Sender routing, idempotent adoption/conflict decision, and one-time notice helper (pure, unit-testable)
 
 export const shouldRouteToOwnSender = ({
     sender,
@@ -27,7 +27,7 @@ export const shouldRouteToOwnSender = ({
     return { useOwnSender: true, reason: "approved_own_sender", targetSender: linkedSender };
 };
 
-// Idempotent সেন্ডার প্রোভিশনিং/অ্যাডপ্ট সিদ্ধান্ত (অন্য মালিকের একই নাম কখনো অটো-মার্জ নয়!)
+// Idempotent sender provisioning/adoption decision (never auto-merge same name across different owners!)
 export const decideSenderProvisioning = ({
     appLink,
     existingByEsAppId = null,
@@ -52,7 +52,7 @@ export const decideSenderProvisioning = ({
     return { action: "create" };
 };
 
-// পুরনো Email Sender চ্যাটে একবারের নোটিশ (clientMsgId ইউনিক হওয়ায় প্রতি প্রাপকের জন্য সর্বোচ্চ ১ বারই যাবে)
+// One-time notice in the legacy Email Sender chat (sent at most once per recipient due to unique clientMsgId)
 export const buildMovedToOwnChatNotice = ({ appName, esAppId, recipientId }) => {
     const cleanApp = cleanPlainText(appName || "This app", 40) || "This app";
     const safeAppId = String(esAppId || "").trim().slice(0, 64);

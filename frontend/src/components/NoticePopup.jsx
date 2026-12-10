@@ -52,7 +52,7 @@ export default function NoticePopup() {
     const [acknowledging, setAcknowledging] = useState(false);
     const [nowMs, setNowMs] = useState(() => Date.now());
 
-    // লগইন অবস্থায় বকেয়া নোটিসগুলো লোড করা
+    // Load pending notices when logged in
     useEffect(() => {
         if (!isAuthenticated || !user?._id) {
             setQueue([]);
@@ -72,7 +72,7 @@ export default function NoticePopup() {
         };
     }, [isAuthenticated, user?._id]);
 
-    // রিয়েল-টাইমে নতুন নোটিস বা ডিলিট হওয়া নোটিস শোনা
+    // Listen for new or deleted notices in real time
     useEffect(() => {
         const onNewNotice = evt => {
             const notice = evt.detail;
@@ -103,7 +103,7 @@ export default function NoticePopup() {
 
     const current = queue[0] || null;
 
-    // নতুন নোটিস সামনে এলেই ৫ সেকেন্ডের কাউন্টডাউন শুরু
+    // Start 5-second countdown as soon as a new notice appears
     useEffect(() => {
         if (!current?._id) return;
         setWaitSeconds(OK_WAIT_SECONDS);
@@ -122,7 +122,7 @@ export default function NoticePopup() {
         return () => clearInterval(timer);
     }, [current?._id]);
 
-    // অফার/কাউন্টডাউন থাকলে প্রতি সেকেন্ডে HH:MM:SS আপডেট
+    // Update HH:MM:SS every second when an offer/countdown is active
     useEffect(() => {
         if (!current?.countdownTo) return;
         setNowMs(Date.now());
@@ -155,7 +155,7 @@ export default function NoticePopup() {
         try {
             await api.post(`/api/v1/notices/${id}/ack`);
         } catch {
-            // নেটওয়ার্ক এরর হলেও ইউজারকে আটকে রাখা হবে না
+            // Don't block the user even if a network error occurs
         } finally {
             setQueue(prev => prev.filter(n => String(n._id) !== String(id)));
             setAcknowledging(false);

@@ -71,7 +71,7 @@ const loadMergedThemeCatalogue = async () => {
 export const buildMessageContent = async (sender, body, recipient, { trustedPlatformCall = false } = {}) => {
     const isOtp = body.kind === "otp";
 
-    // কাস্টম অনুমোদিত টেমপ্লেট দেওয়া থাকলে সেটা লোড করা
+    // Load custom approved template if specified
     let customTpl = null;
     const tplKey = String(body.template || "").trim().toLowerCase();
     if (tplKey && tplKey !== "default_otp" && tplKey !== "default_notice") {
@@ -135,7 +135,7 @@ export const writeDeliveryLog = async ({
     }
 };
 
-// MongoDB-তে সরাসরি oneWay DM ও Message লেখা (Render ঘুমন্ত থাকলেও সাথে সাথে সেভ হয়)
+// Write oneWay DM and Message directly to MongoDB (saved immediately even when Render is asleep)
 export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgId, markAsMessageRequest = false }) => {
     const sid = sender.identityUser?._id || sender.identityUser || sender.owner?._id || sender.owner;
     if (!sid) {
@@ -209,12 +209,12 @@ export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgI
             status: "sent"
         });
     } catch (err) {
-        // একই Idempotency-Key দুবার এলে ডুপ্লিকেট নয়
+        // Deduplicate repeated requests carrying the same Idempotency-Key
         if (err?.code === 11000) return { message: null, conversation: conv, duplicate: true };
         throw err;
     }
 
-    // চ্যাট লিস্টের প্রিভিউতে কখনো OTP কোড ফাঁস নয়
+    // Never leak OTP codes in chat list previews
     const preview =
         content.kind === "otp"
             ? `Verification code from ${effectiveSenderName}`
@@ -240,7 +240,7 @@ export const deliverToSyncUser = async ({ sender, recipient, content, clientMsgI
     return { message: msg, conversation: conv, duplicate: false };
 };
 
-// ---------- Push (FCM + Web Push) সরাসরি Vercel থেকে ----------
+// ---------- Push (FCM + Web Push) directly from Vercel ----------
 let vapidReady = false;
 const ensureVapid = () => {
     if (vapidReady) return true;
@@ -332,7 +332,7 @@ export const pushToSyncUser = async ({ recipient, sender, content, conversationI
     await Promise.allSettled(tasks);
 };
 
-// Contact Form মেসেজের জন্য আলাদা ভেরিফায়েড Sync চ্যাট ("Contact Forms") — প্রথমবার অটো তৈরি হয়, তারপর রিইউজ হয়
+// Dedicated verified Sync chat for Contact Form messages ("Contact Forms") — auto-created on first use, then reused
 const DEDICATED_CHANNELS = {
     contact_form: {
         name: "Contact Forms",
@@ -404,7 +404,7 @@ export const ensureDedicatedChannelSender = async (platformSender, channelKey) =
         .lean();
 };
 
-// নতুন OTP App ভেরিফিকেশন বা ডোমেইন ভেরিফাই রিকোয়েস্ট এলে সব Sync Admin / Super Admin-কে রিয়েল-টাইম Push নোটিফিকেশন
+// Real-time Push notification to all Sync Admins / Super Admins when a new OTP App verification or domain verify request arrives
 export const notifySyncAdmins = async ({ title, body, url = "/admin?tab=business" }) => {
     try {
         const admins = await User.find({

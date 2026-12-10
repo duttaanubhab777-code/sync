@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#031512" />
     <script>
-      // Light/Dark থিম প্রথম আঁকার আগেই (ঝিলিক এড়াতে)
+      // Apply Light/Dark theme before first paint (to avoid flicker)
       try {
         var tp = localStorage.getItem("sync_theme");
         var lt = tp === "light" || (tp !== "dark" && window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches);
@@ -19,8 +19,8 @@
       } catch (e) {}
     </script>
     <script>
-      // Business অ্যাকাউন্ট হলে প্রথম আঁকার আগেই হলুদ থিম বসে (রিলোডে সবুজ ঝিলিক এড়াতে)।
-      // আসল সিদ্ধান্ত পরে App.jsx নেয় (utils/theme.js)।
+      // Apply the yellow theme before first paint for Business accounts (to avoid a green flash on reload).
+      // The final decision is handled later by App.jsx (utils/theme.js).
       try {
         if (localStorage.getItem("sync_skin") === "business") {
           document.documentElement.setAttribute("data-skin", "business");
@@ -55,8 +55,8 @@
     />
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=JetBrains+Mono:wght@500;700;800&family=Nunito:wght@500;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
     <style>
-      /* অ্যাপ খুললে (PWA ও Android APK দুটোতেই) লোগো + অ্যানিমেশন splash।
-         শুধু transform/opacity অ্যানিমেট হয়, তাই lag হয় না। */
+      /* Boot splash with logo + animation on app launch (both PWA and Android APK).
+         Animates only transform/opacity for lag-free performance. */
       html, body { margin: 0; background: #031512; }
       #boot {
         position: fixed; inset: 0; z-index: 9999;
@@ -118,7 +118,7 @@
       @keyframes boot-pop { from { opacity: 0; transform: scale(0.4) rotate(-90deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
       @keyframes boot-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
       @keyframes boot-fill { to { transform: scaleX(1); } }
-      /* Business অ্যাকাউন্ট: হলুদ স্প্লাশ (html[data-skin="business"] index.html-এর স্ক্রিপ্ট বসায়) */
+      /* Business account: yellow splash (html[data-skin="business"] is set by the script in index.html) */
       html[data-skin="business"], html[data-skin="business"] body { background: #0c0c0d; }
       html[data-skin="business"] #boot {
         background:

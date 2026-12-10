@@ -13,23 +13,23 @@ export const initSocket = httpServer => {
         pingInterval: 10000
     });
 
-    // ১. প্রতিটা কানেকশনে JWT token যাচাই
+    // 1. Verify JWT token on every connection
     io.use(verifySocketToken);
 
-    // ২. ইউজার সফলভাবে কানেক্ট হলে
+    // 2. Once the user connects successfully
     io.on("connection", socket => {
         const userId = socket.user.id;
 
-        // নিজের ব্যক্তিগত রুমে ঢোকা (এর ফলে তার সব ডিভাইসে মেসেজ যায়)
+        // Join personal room (so messages reach all of the user's devices)
         socket.join(`user:${userId}`);
 
-        // handler গুলো আগে (await ছাড়াই) বসানো হয়, নইলে কানেক্ট হওয়ার সাথে সাথে
-        // client যে event পাঠায় সেগুলো হারিয়ে যেতে পারে
+        // Register handlers upfront (without await), otherwise events sent by the client
+        // immediately upon connecting could be missed
         registerPresenceHandlers(io, socket);
         registerMessageHandlers(io, socket);
         registerStatusHandlers(io, socket);
 
-        // ৩. ইউজার যেসব চ্যাট/গ্রুপের সদস্য, সেসব রুমে ঢোকানো (typing ও presence এর জন্য)
+        // 3. Join rooms for all chats/groups the user belongs to (for typing and presence)
         Conversation.find({ members: userId }, { _id: 1 })
             .lean()
             .then(convs => {

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { resolveTxt } from "node:dns/promises";
 import { cleanPlainText } from "./templates.js";
 
-// Phase 4: App Link, Verification State Machine, Name Blocklist ও .well-known ডোমেইন ভেরিফিকেশন
+// Phase 4: App Link, Verification State Machine, Name Blocklist, and .well-known Domain Verification
 export const VERIFICATION_STATES = Object.freeze([
     "auto_approved",
     "pending",
@@ -94,7 +94,7 @@ export const normalizeDomain = raw => {
     }
 };
 
-// অটো মোডেও এই ব্লকলিস্ট চালু থাকবে (ব্যাংক, বড় ব্র্যান্ড, Sync, Email Sender ইত্যাদি ব্লক)
+// This blocklist remains active even in auto mode (blocks banks, major brands, Sync, Email Sender, etc.)
 export const checkAppNameAllowed = (rawName, env = process.env) => {
     const clean = cleanPlainText(normalizeAppName(rawName), 60);
     if (clean.length < 2 || clean.length > 60) {
@@ -120,13 +120,13 @@ export const checkAppNameAllowed = (rawName, env = process.env) => {
     return { allowed: true, clean, needsReview };
 };
 
-// এক সুইচেই অটো মোড থেকে ম্যানুয়াল অ্যাপ্রুভাল মোডে যাওয়া যাবে (কোনো DB মাইগ্রেশন লাগবে না)
+// Switch from auto mode to manual approval mode with a single toggle (no DB migration required)
 export const getDefaultVerificationState = (env = process.env) => {
     const reqApproval = String(env.SYNC_REQUIRE_APPROVAL_MODE || "false").trim().toLowerCase();
     return ["1", "true", "yes", "on"].includes(reqApproval) ? "pending" : "auto_approved";
 };
 
-// State machine transition validator (owner কখনো নিজে approved করতে পারবে না!)
+// State machine transition validator (owner can never self-approve!)
 export const canTransitionVerification = ({ from, to, actorRole = "owner", domainVerified = false }) => {
     if (!VERIFICATION_STATES.includes(to)) {
         return { ok: false, reason: `Invalid target verification state '${to}'` };
@@ -159,7 +159,7 @@ export const canTransitionVerification = ({ from, to, actorRole = "owner", domai
     return { ok: false, reason: "Unauthorized actor role" };
 };
 
-// অনুমোদনের পর নাম, লোগো বা ডোমেইন বদলালে আবার pending (re-review)-এ পাঠাতে হবে
+// Changing name, logo, or domain after approval must transition back to pending (re-review)
 export const detectIdentityChange = (existing, next) => {
     if (!existing) return { changed: false, domainChanged: false, fields: [] };
     const fields = [];
@@ -182,7 +182,7 @@ export const detectIdentityChange = (existing, next) => {
 export const generateDomainVerifyToken = () =>
     `sync-verify=${randomBytes(16).toString("hex")}`;
 
-// SSRF-নিরাপদ হোস্টনেম চেক (localhost বা প্রাইভেট IP ব্লক)
+// SSRF-safe hostname check (blocks localhost and private IPs)
 export const isSafePublicDomain = domain => {
     const clean = normalizeDomain(domain);
     if (!clean) return false;
@@ -198,7 +198,7 @@ export const isSafePublicDomain = domain => {
     return true;
 };
 
-// .well-known/sync-verify.txt ফাইল দিয়ে ডোমেইন মালিকানা যাচাই (ডিফল্ট — ফ্রি হোস্টিংয়েও চলে)
+// Verify domain ownership via .well-known/sync-verify.txt file (default — works on free hosting too)
 export const verifyDomainWellKnown = async ({
     domain,
     expectedToken,
@@ -256,7 +256,7 @@ export const verifyDomainWellKnown = async ({
     }
 };
 
-// ঐচ্ছিক DNS TXT যাচাই (_sync-verify.<domain>)
+// Optional DNS TXT verification (_sync-verify.<domain>)
 export const verifyDomainDnsTxt = async ({
     domain,
     expectedToken,

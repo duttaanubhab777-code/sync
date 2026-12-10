@@ -1,13 +1,13 @@
 /* Sync Web Push service worker (v3 — WhatsApp-style conversation stacking)
- *  - চ্যাট মেসেজ ও Admin notice দুটোই দেখায়
- *  - একই চ্যাটে একাধিক মেসেজ এলে WhatsApp-এর মতো একসাথে পরপর লাইনে সাজিয়ে দেখায়
- *  - প্রেরকের প্রোফাইল ছবি (senderAvatar) বা গ্রুপ আইকন দেখায়
- *  - notice-এ বড় ছবি (image) + "Ends tomorrow at 11:58 pm" লাইন ও কাউন্টডাউন (ডিভাইসের নিজের timezone-এ)
- *  - ইউজার অ্যাপ খুলে ওই চ্যাটেই থাকলে আলাদা notification দেখায় না
- *  - notification-এ চাপলে সরাসরি ওই চ্যাটে বা নোটিসে যায়
+ *  - Displays both chat messages and Admin notices
+ *  - Stacks multiple messages from the same chat line-by-line like WhatsApp
+ *  - Shows sender profile photo (senderAvatar) or group icon
+ *  - Notices show large image (image) + "Ends tomorrow at 11:58 pm" line and countdown (in the device's local timezone)
+ *  - Suppresses duplicate notifications if the user already has that chat open
+ *  - Tapping a notification opens that specific chat or notice directly
  */
-const ICON = "/icons/icon-192.png"; // Android/Chrome-এ SVG আইকন দেখায় না, তাই PNG
-const BADGE = "/icons/notification-badge.png"; // স্ট্যাটাস বারের ছোট সাদা আইকন
+const ICON = "/icons/icon-192.png"; // Android/Chrome doesn't render SVG icons, so use PNG
+const BADGE = "/icons/notification-badge.png"; // Small monochrome white icon for the status bar
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
@@ -38,7 +38,7 @@ const endsLine = iso => {
     return `⏳ Ends ${when} at ${timeFmt.format(end).toLowerCase()} · ⏱ ${hrs}:${mins}:${secs}`;
 };
 
-// অ্যাপ আইকনের unread badge (PWA ইনস্টল করা থাকলে; সার্ভার badgeCount পাঠায়)
+// Unread badge on the app icon (when installed as a PWA; server sends badgeCount)
 const applyBadge = async count => {
     try {
         const n = Math.max(0, Math.floor(Number(count) || 0));
@@ -49,11 +49,11 @@ const applyBadge = async count => {
             await nav.clearAppBadge();
         }
     } catch {
-        // সব ডিভাইসে Badging API নেই, সমস্যা নেই
+        // Not all devices support the Badging API; ignore safely
     }
 };
 
-// মেসেজ ফোনে পৌঁছেছে, সার্ভারকে জানানো (প্রেরকের ডাবল টিক)। অ্যাপ বন্ধ থাকলেও কাজ করে।
+// Acknowledge message delivery to the server (sender's double tick). Works even when the app is closed.
 const ackDelivery = async data => {
     try {
         if (!data || !data.ackToken || !data.messageId || !data.ackUserId) return;
@@ -68,7 +68,7 @@ const ackDelivery = async data => {
             keepalive: true
         });
     } catch {
-        // নেট না থাকলে অ্যাপ খোলার সময় delivered হবে
+        // If offline, delivery will be acknowledged when the app opens
     }
 };
 
@@ -87,12 +87,12 @@ self.addEventListener("push", event => {
             const data = payload.data || {};
             const convId = data.conversationId ? String(data.conversationId) : "";
 
-            // চ্যাট মেসেজ হলে আইকনে মোট unread সংখ্যা বসানো (notice-এ badge বদলায় না)
+            // Update total unread badge count on chat messages (notices don't change the badge)
             if (type !== "notice" && payload.badgeCount !== undefined) {
                 await applyBadge(payload.badgeCount);
             }
 
-            // ইউজার যদি অ্যাপ খুলে ঠিক ওই চ্যাটেই থাকে, তবে চ্যাট মেসেজের আলাদা push দেখানোর দরকার নেই
+            // No need to show a separate push notification if the user already has this exact chat open
             if (type !== "notice" && convId) {
                 const winClients = await self.clients.matchAll({
                     type: "window",
@@ -120,7 +120,7 @@ self.addEventListener("push", event => {
             let body = payload.body || "You have a new notification";
             let lines = [body];
 
-            // একই চ্যাটের আগের না-দেখা মেসেজ থাকলে WhatsApp-এর মতো একসাথে জড়ো করে দেখানো
+            // Stack any prior unseen messages from the same chat together like WhatsApp
             if (type !== "notice" && convId && self.registration.getNotifications) {
                 try {
                     const existing = await self.registration.getNotifications({

@@ -325,7 +325,7 @@ export default function AdminPage() {
     const [userFilter, setUserFilter] = useState("all");
     const [loadingUsers, setLoadingUsers] = useState(false);
     const [busyUserId, setBusyUserId] = useState(null);
-    // সব delete/remove কনফার্মেশনের জন্য অ্যাপ-স্টাইল ডায়ালগ
+    // App-styled dialog for all delete/remove confirmations
     const [confirmCfg, setConfirmCfg] = useState(null);
     const askConfirm = cfg => setConfirmCfg(cfg);
     const runConfirm = () => {
@@ -334,9 +334,9 @@ export default function AdminPage() {
         fn?.();
     };
 
-    // Super Admin: নতুন Admin তৈরির ফর্ম
+    // Super Admin: form for creating a new Admin
     const [showCreateAdmin, setShowCreateAdmin] = useState(false);
-    // একই ফর্ম দিয়ে "admin" বা সাধারণ "user" বানানো যায়
+    // Same form can create either an "admin" or a regular "user"
     const [createMode, setCreateMode] = useState("admin");
     const [newAdminForm, setNewAdminForm] = useState({
         fullName: "",
@@ -347,7 +347,7 @@ export default function AdminPage() {
     });
     const [creatingAdmin, setCreatingAdmin] = useState(false);
 
-    // ---------- 3. Media (শুধু Image ও Video, মেসেজ লেখা নয়) ----------
+    // ---------- 3. Media (Images and Videos only, no message text) ----------
     const [mediaSource, setMediaSource] = useState("chat");
     const [mediaKind, setMediaKind] = useState("all");
     const [mediaItems, setMediaItems] = useState([]);
@@ -413,7 +413,7 @@ export default function AdminPage() {
         }
     }, []);
 
-    // Socket সংযুক্ত হলে লোডিং স্পিনার ছাড়াই নীরবে অনলাইন কাউন্ট সিঙ্ক করে নেওয়া
+    // Silently sync the online count once the socket connects without showing a loading spinner
     useEffect(() => {
         let alive = true;
         const syncLiveStats = () => {
@@ -1156,7 +1156,7 @@ export default function AdminPage() {
                                     </div>
                                 )}
                                 <small className="sync-stat-sub">
-                                    <Camera size={13} /> {stats?.media?.images ?? 0} photos · <Video size={13} /> 
+                                    <Camera size={13} /> {stats?.media?.images ?? 0} photos · <Video size={13} />
                                     {stats?.media?.videos ?? 0} videos ·{" "}
                                     {stats?.media?.activeStories ?? 0} active
                                     stories
@@ -2622,13 +2622,13 @@ export default function AdminPage() {
                 )}
 
                 {/* =========================================================
-                    TAB 7: LOGIN HISTORY (শেষ ২০টা লগইন, IP ও IST সময়)
+                    TAB 7: LOGIN HISTORY (Last 20 logins, IP & IST time)
                    ========================================================= */}
                 {activeTab === "logins" && (
                     <LoginHistoryAdmin flashError={flashError} />
                 )}
 
-                {/* TAB 8: APP VERSIONS (কে কোন Android build-এ + টার্গেটেড আপডেট মেসেজ) */}
+                {/* TAB 8: APP VERSIONS (Which Android build each user is on + targeted update messages) */}
                 {activeTab === "appversions" && (
                     <AppVersionsAdmin
                         flashError={flashError}

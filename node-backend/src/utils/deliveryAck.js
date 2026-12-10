@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 
-// Push notification পৌঁছালেই "delivered" (ডাবল টিক) করার জন্য ছোট স্বাক্ষরিত টোকেন।
-// ফোন অ্যাপ বন্ধ থাকলেও push পায়, তখন লগইন টোকেন ছাড়াই এই টোকেন দিয়ে সার্ভারকে জানাতে পারে।
-// টোকেন = HMAC(secret, "ack:<recipientId>:<messageId>"), তাই শুধু ওই একটা মেসেজের জন্যই বৈধ।
+// Compact signed token to mark messages "delivered" (double tick) upon push receipt.
+// Even when the app is closed, the phone receives the push and notifies the server with this token without a login JWT.
+// Token = HMAC(secret, "ack:<recipientId>:<messageId>"), so it is valid only for that specific message.
 const secret = () => {
     const s =
         process.env.DELIVERY_ACK_SECRET ||
@@ -32,7 +32,7 @@ export const isValidAckToken = (userId, messageId, token) => {
     );
 };
 
-// FCM ডেটায় ack-এর ঠিকানা; Render নিজে RENDER_EXTERNAL_URL সেট করে। না থাকলে ack পাঠানো হয় না।
+// Ack endpoint URL embedded in FCM data; Render sets RENDER_EXTERNAL_URL automatically. Ack is omitted if unset.
 export const ackUrl = () => {
     const base = String(
         process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || ""

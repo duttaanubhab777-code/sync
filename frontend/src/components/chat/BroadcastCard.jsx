@@ -4,7 +4,7 @@ import VerifiedBadge from "../VerifiedBadge.jsx";
 import LinkifiedText from "./LinkifiedText.jsx";
 
 /**
- * অ্যাডমিন প্যানেল থেকে অফিশিয়াল Sync অ্যাকাউন্ট দিয়ে পাঠানো ব্রডকাস্ট অ্যানাউন্সমেন্ট কার্ড
+ * Broadcast announcement card sent from the admin panel via the official Sync account
  */
 export default function BroadcastCard({ card }) {
     const title = card?.title || "Sync Update";

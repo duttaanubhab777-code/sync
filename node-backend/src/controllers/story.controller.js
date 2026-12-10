@@ -23,7 +23,7 @@ const optimizeAvatarForPush = url => {
     return `${head}/image/upload/w_192,h_192,c_fill,g_face,q_auto,f_png/${tail}`;
 };
 
-// যাদের story আমি দেখতে পারি = আমার contact (direct চ্যাটের অপর পক্ষ), block সম্পর্ক বাদে
+// Users whose stories I can view = my contacts (direct chat partners), excluding blocked relationships
 const visibleAuthorIds = async me => {
     const contacts = await getContactIds(me);
     if (contacts.length === 0) return [];
@@ -36,7 +36,7 @@ const visibleAuthorIds = async me => {
     return contacts.filter(id => !myBlocked.has(id) && !blockedMeSet.has(id));
 };
 
-// react-গুলোর সারাংশ: { "❤": 3, "😂": 1 }
+// Summary of reactions: { "❤": 3, "😂": 1 }
 const summarizeReactions = reactions => {
     const out = {};
     for (const r of reactions || []) {
@@ -46,16 +46,16 @@ const summarizeReactions = reactions => {
     return out;
 };
 
-// story কত ms চলে (আনুমানিক): ভিডিও = আসল দৈর্ঘ্য, ছবি/টেক্সট = সর্বোচ্চ প্লে-টাইম
+// Approximate story duration in ms: video = actual duration, image/text = max play time
 const storyLengthMs = s =>
     s.type === "video" && Number(s.media?.duration) > 0
         ? Number(s.media.duration) * 1000
         : 12000;
 
-// লেখকের জন্য react টাইমলাইন।
-// নতুন react-এ offsetMs সেভ থাকে। আপডেটের আগের react-এ নেই, তখন দর্শকের "দেখা শুরু" (viewedAt) থেকে
-// react (reactedAt) পর্যন্ত সময় দিয়ে আন্দাজ করা হয়; আন্দাজ story-র দৈর্ঘ্যের বাইরে গেলে (যেমন পরে আবার দেখে react)
-// ভুল সময়ে animation না চালিয়ে বাদ দেওয়া হয়।
+// Reaction timeline for the author.
+// New reactions store offsetMs. Pre-update reactions lack it, so estimate using time from viewer's "view start" (viewedAt)
+// to reaction (reactedAt); if the estimate exceeds story duration (e.g., re-watched later and reacted),
+// skip it rather than playing the animation at the wrong time.
 const buildReactionTimeline = s => {
     const lenMs = storyLengthMs(s);
     const viewedAtByUser = new Map(
@@ -93,17 +93,17 @@ const toPublicStory = (s, me) => ({
     reactionSummary: summarizeReactions(s.reactions),
     myReaction:
         (s.reactions || []).find(r => String(r.user) === me)?.emoji || null,
-    // শুধু লেখকের জন্য: কে কোন emoji কত মিলিসেকেন্ডের মাথায় দিয়েছে (story চলার সময় animation হিসেবে দেখানো হয়)
+    // Author only: who reacted with which emoji at which millisecond (played as an animation during story playback)
     ...(String(s.author?._id || s.author) === me
         ? { reactionTimeline: buildReactionTimeline(s) }
         : {})
 });
 
-// একই লেখকের একই story একসাথে একাধিক রিকোয়েস্টে এলে (ডাবল ট্যাপ/রিট্রাই) একবারই তৈরি হবে
+// Deduplicate concurrent requests for the same story from the same author (double-tap/retry) so it's created only once
 const creating = new Map();
 const DUPLICATE_WINDOW_MS = 30 * 1000;
 
-// POST /api/v1/stories   body: { type, caption?, backgroundColor?, media?, clientStoryId? }  (২৪ ঘণ্টা পরে নিজে মুছে যায়)
+// POST /api/v1/stories   body: { type, caption?, backgroundColor?, media?, clientStoryId? }  (auto-deletes after 24 hours)
 export const createStory = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const { type, caption, backgroundColor, media, clientStoryId } = req.body;
@@ -123,7 +123,7 @@ export const createStory = asyncHandler(async (req, res) => {
         : `${me}|${type}|${backgroundColor}|${caption}|${cleanMedia?.url || ""}`;
 
     const build = async () => {
-        // ১) একই clientStoryId-তে আগেই তৈরি হয়ে থাকলে সেটাই ফেরত
+        // 1) If already created with the same clientStoryId, return that one
         if (clientStoryId) {
             const existing = await Story.findOne({
                 author: me,
@@ -131,7 +131,7 @@ export const createStory = asyncHandler(async (req, res) => {
             }).lean();
             if (existing) return { story: existing, created: false };
         } else {
-            // ২) পুরনো frontend (clientStoryId পাঠায় না): ৩০ সেকেন্ডের মধ্যে হুবহু একই story হলে নতুন তৈরি নয়
+            // 2) Legacy frontend (no clientStoryId): skip creating a new one if an identical story was posted within 30 seconds
             const recent = await Story.findOne({
                 author: me,
                 type,
@@ -155,7 +155,7 @@ export const createStory = asyncHandler(async (req, res) => {
             });
             return { story: doc.toObject(), created: true };
         } catch (err) {
-            // দুই রিকোয়েস্ট একই মুহূর্তে এলে unique index একটাকে আটকায় → যেটা সেভ হয়েছে সেটাই ফেরত
+            // If two requests arrive simultaneously, the unique index blocks one → return whichever was saved
             if (err?.code === 11000 && clientStoryId) {
                 const existing = await Story.findOne({
                     author: me,
@@ -174,7 +174,7 @@ export const createStory = asyncHandler(async (req, res) => {
     }
     const { story, created } = await job;
 
-    // নতুন তৈরি হলেই contact-দের জানানো; পুনরাবৃত্ত রিকোয়েস্টে নয়
+    // Notify contacts only when newly created, not on duplicate retries
     if (created && !job.__notified) {
         job.__notified = true;
         const contacts = await visibleAuthorIds(me);
@@ -191,8 +191,8 @@ export const createStory = asyncHandler(async (req, res) => {
     );
 });
 
-// GET /api/v1/stories   — আমার + contact-দের চলতি story, লেখক ধরে ভাগ করা
-// [{ author, stories: [...], hasUnseen, isMine }]  (আমারটা প্রথমে, তারপর না-দেখা আগে)
+// GET /api/v1/stories   — active stories from me + contacts, grouped by author
+// [{ author, stories: [...], hasUnseen, isMine }]  (mine first, then unseen first)
 export const getStoryFeed = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const authors = [me, ...(await visibleAuthorIds(me))];
@@ -207,7 +207,7 @@ export const getStoryFeed = asyncHandler(async (req, res) => {
 
     const byAuthor = new Map();
     for (const s of stories) {
-        if (!s.author) continue; // লেখকের অ্যাকাউন্ট মুছে গেলে
+        if (!s.author) continue; // In case the author's account was deleted
         const key = String(s.author._id);
         if (!byAuthor.has(key)) {
             byAuthor.set(key, {
@@ -233,7 +233,7 @@ export const getStoryFeed = asyncHandler(async (req, res) => {
     send(res, 200, groups);
 });
 
-// POST /api/v1/stories/:id/view   — story দেখা হয়েছে (লেখক রিয়েল-টাইমে জানতে পারে)
+// POST /api/v1/stories/:id/view   — mark story viewed (author is notified in real time)
 export const viewStory = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const id = assertObjectId(req.params.id, "story id");
@@ -272,7 +272,7 @@ export const viewStory = asyncHandler(async (req, res) => {
     send(res, 200, null, "OK");
 });
 
-// GET /api/v1/stories/:id/viewers   — শুধু লেখক দেখতে পারবে
+// GET /api/v1/stories/:id/viewers   — author only
 export const getStoryViewers = asyncHandler(async (req, res) => {
     const id = assertObjectId(req.params.id, "story id");
     const story = await Story.findOne({
@@ -297,7 +297,7 @@ export const getStoryViewers = asyncHandler(async (req, res) => {
     send(res, 200, viewers);
 });
 
-// DELETE /api/v1/stories/:id   — শুধু লেখক
+// DELETE /api/v1/stories/:id   — author only
 export const deleteStory = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const id = assertObjectId(req.params.id, "story id");
@@ -318,7 +318,7 @@ export const deleteStory = asyncHandler(async (req, res) => {
 
 // ---------- react / reply ----------
 
-// story দেখার অনুমতি আছে কিনা যাচাই করে story ফেরত দেয় (নিজের story-তে react/reply চলবে না)
+// Verify permission to view the story and return it (cannot react/reply to own story)
 const loadReachableStory = async (me, id) => {
     const story = await Story.findOne({
         _id: id,
@@ -356,7 +356,7 @@ const storyThumbnail = story => {
     return "";
 };
 
-// POST /api/v1/stories/:id/react   body: { emoji }   (emoji খালি/null হলে react সরে যায়)
+// POST /api/v1/stories/:id/react   body: { emoji }   (empty/null emoji removes the reaction)
 export const reactToStory = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const id = assertObjectId(req.params.id, "story id");
@@ -367,7 +367,7 @@ export const reactToStory = asyncHandler(async (req, res) => {
     const io = req.app.get("io");
     const now = new Date();
 
-    // react দিতে গেলে "দেখা" হিসেবেও গণ্য হবে
+    // Reacting also counts as "viewed"
     const viewedNow = await Story.updateOne(
         { _id: id, "viewers.user": { $ne: me } },
         { $push: { viewers: { user: me, viewedAt: now } } }
@@ -465,7 +465,7 @@ export const reactToStory = asyncHandler(async (req, res) => {
     send(res, 200, { myReaction: emoji || null, reactionCount }, "OK");
 });
 
-// POST /api/v1/stories/:id/reply   body: { text }  — story-র লেখকের সাথে direct চ্যাটে মেসেজ হয়ে যায়
+// POST /api/v1/stories/:id/reply   body: { text }  — sends a message in direct chat with the story author
 export const replyToStory = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const id = assertObjectId(req.params.id, "story id");

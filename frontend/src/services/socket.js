@@ -38,7 +38,7 @@ const typingTimers = new Map();
 
 export const getSocket = () => socket;
 
-// ---- অফলাইনে পাঠানো মেসেজের queue ডিভাইসে রাখা (অ্যাপ বন্ধ/রিলোড হলেও হারাবে না) ----
+// ---- Persist offline outbound message queue on device (survives app close/reload) ----
 const PENDING_KEY = "sync_pending_queue_v1";
 
 const persistPendingQueue = () => {
@@ -52,7 +52,7 @@ const persistPendingQueue = () => {
         }
         localStorage.setItem(PENDING_KEY, JSON.stringify({ userId, queue }));
     } catch {
-        /* storage ভরা/বন্ধ: মেমোরির queue দিয়েই চলবে */
+        /* Storage full/disabled: fall back to in-memory queue */
     }
 };
 
@@ -75,11 +75,11 @@ const loadPersistedPendingQueue = () => {
             store.dispatch(hydratePendingQueue(data.queue));
         }
     } catch {
-        /* নষ্ট ডেটা উপেক্ষা */
+        /* Ignore corrupted data */
     }
 };
 
-// ack-এর জন্য সময়সীমা সহ emit: নেট মাঝপথে গেলে ack কখনো আসত না, মেসেজ চিরকাল "sending" থাকত
+// Emit with ack timeout: if network drops mid-flight, ack would never arrive and message stayed "sending" forever
 export const emitWithAck = (event, payload, timeoutMs = 20000) =>
     new Promise(resolve => {
         if (!socket || !socket.connected) {
@@ -91,7 +91,7 @@ export const emitWithAck = (event, payload, timeoutMs = 20000) =>
         });
     });
 
-// সার্ভার যে ব্যর্থতায় আবার চেষ্টা করা অর্থহীন (যেমন ব্লক, সদস্য নয়, ভুল ডেটা)
+// Server failures where retrying is pointless (e.g., blocked, not a member, invalid data)
 const PERMANENT_SEND_ERRORS = new Set([
     "INVALID_PAYLOAD",
     "FORBIDDEN_NOT_MEMBER",
@@ -109,7 +109,7 @@ const PERMANENT_SEND_ERRORS = new Set([
 export const isPermanentSendError = code => PERMANENT_SEND_ERRORS.has(String(code || ""));
 
 let networkListenersAttached = false;
-// নেট ফিরলে বা অ্যাপ সামনে এলে অপেক্ষা না করে সাথে সাথে socket জোড়া লাগানো
+// Reconnect socket immediately without waiting when network returns or app comes to foreground
 const attachNetworkListeners = () => {
     if (networkListenersAttached) return;
     networkListenersAttached = true;
@@ -336,7 +336,7 @@ export const connectSocket = () => {
         if (payload?.emoji) playSound("notify");
     });
 
-    // রিয়েল-টাইমে নতুন নোটিস বা ডিলিট হওয়া নোটিস
+    // Real-time new or deleted notices
     socket.on("notice:new", payload => {
         if (!payload?.notice) return;
         window.dispatchEvent(
@@ -351,10 +351,10 @@ export const connectSocket = () => {
         );
     });
 
-    // admin wallpaper যোগ/default/মোছা করলে সবার তালিকা নিজে থেকে নতুন হয়
+    // Automatically refreshes everyone's list when an admin adds/sets default/deletes a wallpaper
     socket.on("wallpaper:changed", () => handleWallpaperChanged());
 
-    // রিয়েল-টাইমে রোল আপডেট বা ব্লক হলে সাথে সাথে কার্যকর
+    // Take effect immediately on real-time role update or block
     socket.on("user:role_updated", payload => {
         if (!payload) return;
         store.dispatch(updateUserRole(payload));
@@ -473,7 +473,7 @@ export const sendSocketMessage = payload => {
             persistPendingQueue();
             return ack;
         }
-        // নেট সমস্যা/টাইমআউট: ব্যর্থ না দেখিয়ে queue-তে রাখা, নেট এলে নিজে যাবে
+        // Network issue/timeout: queue instead of failing, will send automatically when online
         if (ack?.retryable || !isPermanentSendError(ack?.error)) {
             return queueForLater();
         }
@@ -516,7 +516,7 @@ export const flushPendingQueue = async () => {
                 );
                 store.dispatch(dequeuePendingMessage(item.clientMsgId));
             } else if (ack?.retryable) {
-                break; // নেট আবার গেছে; পরের বার connect হলে আবার চলবে
+                break; // Network dropped again; will resume on next connect
             }
         }
     } finally {
@@ -553,7 +553,7 @@ export const emitMessageSeen = (conversationId, upToMessageId = null) => {
     }
 };
 
-// activity: "typing" (লেখা হচ্ছে) অথবা "recording" (ভয়েস রেকর্ড হচ্ছে)
+// activity: "typing" or "recording" (voice recording)
 export const emitTypingStart = (conversationId, activity = "typing") => {
     if (socket && socket.connected && conversationId) {
         socket.emit("typing:start", { conversationId, activity });

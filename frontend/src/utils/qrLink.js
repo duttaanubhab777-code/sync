@@ -1,6 +1,6 @@
-// QR-এ থাকা লিংকের তৈরি ও পড়া।
-// QR-এ ঢোকে সাধারণ https লিংক:  https://<sync-domain>/u/<username>
-// এতে Google Lens / ফোনের ক্যামেরা / অন্য যেকোনো স্ক্যানারেই লিংকটা খুলে যায়, আর Sync-এর ভেতরের স্ক্যানার সরাসরি চ্যাটে নিয়ে যায়।
+// Generating and parsing links embedded in QR codes.
+// QR encodes a standard https link:  https://<sync-domain>/u/<username>
+// This lets Google Lens, phone cameras, or any scanner open the link, while Sync's in-app scanner jumps straight into the chat.
 
 const USERNAME_RE = /^[a-z][a-z0-9_]{2,19}$/;
 export const PENDING_LINK_KEY = "sync_pending_path";
@@ -8,7 +8,7 @@ export const PENDING_LINK_KEY = "sync_pending_path";
 export const buildProfileLink = username =>
     `${window.location.origin}/u/${encodeURIComponent(String(username || "").toLowerCase())}`;
 
-// স্ক্যান করা টেক্সট থেকে username বের করে; Sync-এর QR না হলে null
+// Extracts username from scanned text; returns null if it's not a Sync QR
 export const parseProfileLink = raw => {
     const text = String(raw || "").trim();
     if (!text || text.length > 300) return null;
@@ -29,12 +29,12 @@ export const parseProfileLink = raw => {
     return USERNAME_RE.test(name) ? name : null;
 };
 
-// লগইন না থাকলে গন্তব্য মনে রাখা, লগইনের পর AppLayout সেখানে পাঠাবে
+// Remember destination when logged out so AppLayout redirects there after login
 export const rememberPendingPath = path => {
     try {
         sessionStorage.setItem(PENDING_LINK_KEY, path);
     } catch {
-        /* private mode: অসুবিধা নেই */
+        /* private mode: ignore */
     }
 };
 
@@ -48,7 +48,7 @@ export const takePendingPath = () => {
     }
 };
 
-// Gmail-এর মতো: নামের প্রথম অক্ষর; দুটো শব্দ থাকলে প্রথম ও শেষ শব্দের প্রথম অক্ষর (বাংলা যুক্তাক্ষর ভাঙে না)
+// Gmail-style: first letter of the name; if two+ words, first letter of the first and last words (preserves Bengali conjuncts)
 export const qrInitials = (name, username = "") => {
     const seg = s => {
         const text = String(s || "");

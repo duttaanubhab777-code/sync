@@ -10,7 +10,7 @@ import { cleanupInBackground } from "../services/cloudinaryCleanup.service.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// ইউজারকে যা পাঠানো হবে (কে বানিয়েছে সেটা দরকার নেই)
+// Payload sent to the user (creator details are not needed)
 const toClientNotice = n => ({
     _id: String(n._id),
     title: n.title,
@@ -21,9 +21,9 @@ const toClientNotice = n => ({
     createdAt: n.createdAt
 });
 
-// ---------------- সব ইউজারের জন্য ----------------
+// ---------------- For all users ----------------
 
-// GET /api/v1/notices/pending : আমি এখনো "OK" চাপিনি এমন সব চালু নোটিস (পুরনো আগে)
+// GET /api/v1/notices/pending : all active notices I haven't tapped "OK" on yet (oldest first)
 export const getPendingNotices = asyncHandler(async (req, res) => {
     const acked = await NoticeAck.find({ user: req.user._id }, { notice: 1 }).lean();
     const notices = await Notice.find({
@@ -36,11 +36,11 @@ export const getPendingNotices = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, notices.map(toClientNotice)));
 });
 
-// POST /api/v1/notices/:id/ack : "OK" চাপা হয়েছে
+// POST /api/v1/notices/:id/ack : "OK" tapped
 export const acknowledgeNotice = asyncHandler(async (req, res) => {
     const id = assertObjectId(req.params.id, "notice id");
     const notice = await Notice.findById(id).select("expiresAt").lean();
-    // নোটিস মুছে গেলেও ফ্রন্টএন্ডকে সফল বলা হয়, যাতে popup আটকে না থাকে
+    // Return success to the frontend even if the notice was already deleted, so the popup doesn't get stuck
     if (notice) {
         await NoticeAck.updateOne(
             { notice: id, user: req.user._id },
@@ -51,19 +51,19 @@ export const acknowledgeNotice = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, { acknowledged: true }));
 });
 
-// ---------------- শুধু Admin / Super Admin ----------------
+// ---------------- Admin / Super Admin only ----------------
 
-// Cloudinary ছবি push-এ বড় আকারে দেখানোর আগে ছোট করে নেওয়া (দ্রুত লোড, ডেটা কম)
+// Resize Cloudinary image before showing it large in push notifications (faster load, less data)
 const optimizeForPush = url => {
     if (!url || !url.includes("/image/upload/")) return url || "";
     const [head, tail] = url.split("/image/upload/");
-    // আগে থেকেই transformation থাকলে (যেমন w_500,...) আর হাত দেওয়া হয় না
+    // Leave untouched if a transformation is already present (e.g., w_500,...)
     if (/^[a-z]{1,3}_[^/]+(,[^/]+)*\//i.test(tail)) return url;
     return `${head}/image/upload/w_1024,c_limit,q_auto/${tail}`;
 };
 
-// push notification-এর জন্য "Ends tomorrow at 11:58 PM" লাইন ডিভাইসেই (service worker) বানানো হয়,
-// কারণ তখন ইউজারের নিজের timezone জানা থাকে
+// The "Ends tomorrow at 11:58 PM" line for push notifications is formatted on the device (service worker),
+// because the user's local timezone is known there
 const buildPushPayload = notice => ({
     type: "notice",
     title: notice.title,
@@ -107,7 +107,7 @@ export const createNotice = asyncHandler(async (req, res) => {
         }
     }
 
-    // countdown থাকলে তখনই শেষ, না থাকলে showDays (১-৩০, ডিফল্ট ৭) দিন দেখানো হবে
+    // Ends at countdown if set; otherwise shown for showDays (1-30, default 7) days
     const days = Math.min(Math.max(Number(showDays) || 7, 1), 30);
     const expiresAt = countdown || new Date(Date.now() + days * DAY_MS);
 
@@ -120,20 +120,20 @@ export const createNotice = asyncHandler(async (req, res) => {
         expiresAt
     });
 
-    // যে পাঠিয়েছে তাকে নিজের নোটিস আবার popup করে দেখানো হবে না
+    // Do not show the notice popup again to the sender who created it
     await NoticeAck.create({
         notice: notice._id,
         user: req.user._id,
         expiresAt: notice.expiresAt
     });
 
-    // ১. এই মুহূর্তে অনলাইনে থাকা সবার কাছে real-time popup (যে পাঠিয়েছে সে বাদে)
+    // 1. Real-time popup to everyone currently online (excluding the sender)
     req.app
         .get("io")
         ?.except(`user:${req.user._id}`)
         .emit("notice:new", { notice: toClientNotice(notice) });
 
-    // ২. অফলাইন/ব্যাকগ্রাউন্ডে থাকাদের কাছে push (যে পাঠিয়েছে সে বাদে, response আটকে রাখা হয় না)
+    // 2. Push notification to offline/background users (excluding the sender, without blocking the response)
     sendPushToAll(buildPushPayload(notice), { excludeUserId: req.user._id })
         .then(r => console.log(`[Notice] push sent ${r.sent}/${r.total}`))
         .catch(err => console.error("[Notice push]", err.message));
@@ -141,7 +141,7 @@ export const createNotice = asyncHandler(async (req, res) => {
     res.status(201).json(new ApiResponse(201, toClientNotice(notice), "Notice published"));
 });
 
-// GET /api/v1/admin/notices : সব নোটিস + কতজন OK চেপেছে
+// GET /api/v1/admin/notices : all notices + how many users tapped OK
 export const listNotices = asyncHandler(async (_req, res) => {
     const notices = await Notice.find()
         .sort({ createdAt: -1 })

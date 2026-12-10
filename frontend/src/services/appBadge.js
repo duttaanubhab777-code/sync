@@ -1,6 +1,6 @@
-// অ্যাপ আইকনের unread badge (WhatsApp-এর মতো)।
-// - Android অ্যাপ: native bridge (SyncNativeNotif.setBadge) দিয়ে লঞ্চার আইকনে সংখ্যা বসে
-// - PWA / ব্রাউজার: Badging API (navigator.setAppBadge) + ট্যাবের টাইটেলে "(3) Sync"
+// Unread badge on the app icon (WhatsApp-style).
+// - Android app: sets the count on the launcher icon via native bridge (SyncNativeNotif.setBadge)
+// - PWA / browser: Badging API (navigator.setAppBadge) + "(3) Sync" in the tab title
 const BASE_TITLE = "Sync";
 let lastCount = null;
 
@@ -11,7 +11,7 @@ export function setAppBadge(count) {
     if (n === lastCount) return;
     lastCount = n;
 
-    // Android অ্যাপের ভেতরে
+    // Inside the Android app
     try {
         const bridge = window.SyncNativeNotif;
         if (bridge && typeof bridge.setBadge === "function") bridge.setBadge(n);
@@ -19,7 +19,7 @@ export function setAppBadge(count) {
         // ignore
     }
 
-    // PWA / ব্রাউজার (সব ডিভাইসে সাপোর্ট নেই, তাই try/catch)
+    // PWA / browser (not supported on all devices, so wrapped in try/catch)
     try {
         if (n > 0 && typeof navigator.setAppBadge === "function") {
             navigator.setAppBadge(n).catch(() => {});
@@ -30,7 +30,7 @@ export function setAppBadge(count) {
         // ignore
     }
 
-    // ট্যাব / উইন্ডোর টাইটেল
+    // Tab / window title
     try {
         document.title = n > 0 ? `(${n > 99 ? "99+" : n}) ${BASE_TITLE}` : BASE_TITLE;
     } catch {
@@ -40,7 +40,7 @@ export function setAppBadge(count) {
 
 export const clearAppBadge = () => setAppBadge(0);
 
-// লগআউটের পর আবার একই সংখ্যা এলেও যেন আপডেট হয়
+// Ensure it still updates if the same count arrives again after logout
 export const resetAppBadgeCache = () => {
     lastCount = null;
 };

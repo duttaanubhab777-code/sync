@@ -13,7 +13,7 @@ const messageSchema = new Schema(
             ref: "User",
             required: true
         },
-        // ফ্রন্টএন্ড থেকে পাঠানো ইউনিক আইডি (নেটওয়ার্ক সমস্যায় একই মেসেজ দুবার সেভ হওয়া ঠেকাতে)
+        // Unique ID sent by the frontend (prevents duplicate message saves on network issues)
         clientMsgId: {
             type: String,
             required: true
@@ -29,7 +29,7 @@ const messageSchema = new Schema(
             maxlength: 4000,
             default: ""
         },
-        // অফিশিয়াল ওয়েলকাম ও ব্রডকাস্ট মেসেজের স্পেশাল কার্ড প্যালেট দেখানোর জন্য
+        // Renders special card palettes for official welcome and broadcast messages
         card: {
             kind: { type: String, enum: ["welcome", "broadcast", "business", "otp"] },
             name: { type: String, trim: true, maxlength: 100 },
@@ -44,9 +44,9 @@ const messageSchema = new Schema(
             disappearsAfterHours: { type: Number },
             redacted: { type: Boolean, default: false }
         },
-        // শুধু OTP মেসেজেই বসে — MongoDB TTL index ২৪ ঘণ্টা পর অটোমেটিক পুরো OTP মেসেজ মুছে দেয় (কোনো cronjob নেই)
+        // Set only on OTP messages — MongoDB TTL index automatically deletes the entire OTP message after 24 hours (no cronjob)
         otpExpireAt: { type: Date },
-        // গ্রুপ পোলের প্রশ্ন ও অপশনগুলো
+        // Group poll question and options
         poll: {
             question: { type: String, trim: true, maxlength: 200 },
             allowMultiple: { type: Boolean, default: false },
@@ -59,7 +59,7 @@ const messageSchema = new Schema(
                 }
             ]
         },
-        // মেসেজ রিঅ্যাকশন (ইমোজি + কে দিয়েছে)
+        // Message reactions (emoji + who reacted)
         reactions: [
             {
                 _id: false,
@@ -86,14 +86,14 @@ const messageSchema = new Schema(
             height: { type: Number },
             duration: { type: Number }
         },
-        // লোকেশন মেসেজের স্থানাঙ্ক ও ঠিকানা
+        // Coordinates and address for location messages
         location: {
             lat: { type: Number, min: -90, max: 90 },
             lng: { type: Number, min: -180, max: 180 },
             accuracy: { type: Number, min: 0 },
             address: { type: String, trim: true, maxlength: 240 }
         },
-        // কনট্যাক্ট কার্ডের নাম ও ফোন নম্বর
+        // Name and phone number for contact cards
         contact: {
             name: { type: String, trim: true, maxlength: 100 },
             phones: [{ type: String, trim: true, maxlength: 32 }]
@@ -106,7 +106,7 @@ const messageSchema = new Schema(
             ref: "Message",
             default: null
         },
-        // story-তে reply করলে সেই story-র একটা ছোট snapshot (story মুছে গেলেও চ্যাটে দেখা যাবে)
+        // Small snapshot of the story when replying to it (remains visible in chat even after the story expires)
         storyReply: {
             storyId: { type: Schema.Types.ObjectId },
             authorId: { type: Schema.Types.ObjectId, ref: "User" },
@@ -133,7 +133,7 @@ const messageSchema = new Schema(
                 seenAt: { type: Date, default: Date.now }
             }
         ],
-        // "Delete for everyone" করলে মেসেজ মুছে না ফেলে এই ফ্ল্যাগ অন হবে
+        // "Delete for everyone" sets this flag instead of removing the document
         deletedForEveryone: {
             type: Boolean,
             default: false
@@ -146,7 +146,7 @@ const messageSchema = new Schema(
     { timestamps: true }
 );
 
-// text মেসেজে লেখা, location/contact-এ নিজস্ব ডেটা, আর মিডিয়া ধরনে media.url থাকতেই হবে
+// Text messages require content, location/contact require their own payloads, and media types require media.url
 messageSchema.pre("validate", function () {
     if (this.deletedForEveryone) return;
     if (this.type === "text") {
@@ -187,16 +187,16 @@ messageSchema.pre("validate", function () {
     }
 });
 
-// চ্যাটের পুরনো মেসেজ লোড (pagination) করার ইনডেক্স
+// Index for paginating older chat messages
 messageSchema.index({ conversationId: 1, _id: -1 });
 
-// মিডিয়া মুছার আগে "অন্য মেসেজ একই ফাইল ব্যবহার করছে কিনা" দেখার জন্য
+// Check whether another message still references the same file before deleting media
 messageSchema.index(
     { "media.url": 1 },
     { partialFilterExpression: { "media.url": { $type: "string" } } }
 );
 
-// একই মেসেজ দুবার সেভ না হওয়ার (idempotency) ইউনিক ইনডেক্স
+// Unique index for idempotency so the same message is never saved twice
 messageSchema.index({ sender: 1, clientMsgId: 1 }, { unique: true });
 
 messageSchema.index({ otpExpireAt: 1 }, { expireAfterSeconds: 0 });

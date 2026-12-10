@@ -21,7 +21,7 @@ const MAX_GROUP_MEMBERS = 256;
 const send = (res, status, data, message) =>
     res.status(status).json(new ApiResponse(status, data, message));
 
-// চ্যাট খোঁজা; সদস্য না হলে "নেই" বলা হয় (অন্যের চ্যাটের আইডি আছে কিনা জানা যাবে না)
+// Look up chat; return "not found" if not a member (prevents probing whether another chat ID exists)
 export const loadMemberConversation = async (idParam, userId) => {
     const id = assertObjectId(idParam, "conversation id");
     const conv = await Conversation.findById(id);
@@ -46,8 +46,8 @@ const checkIcon = icon => {
     }
 };
 
-// GET /api/v1/chats   — আমার চ্যাট লিস্ট (নতুন মেসেজ আগে)
-// একজনের শুরু করা direct চ্যাটে মেসেজ না যাওয়া পর্যন্ত অপর পক্ষের লিস্টে দেখানো হয় না
+// GET /api/v1/chats   — my chat list (newest messages first)
+// A newly started direct chat is not shown in the other party's list until a message is sent
 export const listConversations = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 200);
@@ -64,7 +64,7 @@ export const listConversations = asyncHandler(async (req, res) => {
         .limit(limit)
         .populate(POPULATE_MEMBERS);
 
-    // ২৪ ঘণ্টা পর OTP মেসেজ MongoDB TTL-এ মুছে গেলে ফাঁকা oneWay বিজনেস চ্যাট লিস্ট থেকেও অটোমেটিক সরে যাবে
+    // Once OTP messages expire after 24 hours via MongoDB TTL, empty oneWay business chats automatically drop from the list
     const oneWayIds = convs.filter(c => c.oneWay).map(c => c._id);
     let visibleConvs = convs;
     if (oneWayIds.length > 0) {
@@ -93,7 +93,7 @@ export const listConversations = asyncHandler(async (req, res) => {
     );
 });
 
-// POST /api/v1/chats   body: { partnerId }  — direct চ্যাট শুরু (আগে থাকলে সেটাই ফেরত)
+// POST /api/v1/chats   body: { partnerId }  — start a direct chat (returns existing one if already present)
 export const getOrCreateDirect = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const io = req.app.get("io");
@@ -111,7 +111,7 @@ export const getOrCreateDirect = asyncHandler(async (req, res) => {
     const iBlocked = req.user.blockedUser.some(b => String(b) === partnerId);
     const theyBlocked = partner.blockedUser?.some(b => String(b) === me);
     if (iBlocked || theyBlocked) {
-        // কে block করেছে তা বলা হয় না
+        // Do not disclose who blocked whom
         throw new ApiError(403, "You can't message this user");
     }
 
@@ -127,7 +127,7 @@ export const getOrCreateDirect = asyncHandler(async (req, res) => {
             });
             created = true;
         } catch (err) {
-            // একই মুহূর্তে দুজন শুরু করলে pairKey unique index একটাকে আটকায়
+            // If both users initiate at the exact same moment, the pairKey unique index blocks one
             if (err?.code !== 11000) throw err;
             conv = await Conversation.findOne({ pairKey });
         }
@@ -191,7 +191,7 @@ export const getConversation = asyncHandler(async (req, res) => {
     send(res, 200, serializeConversation(conv, me));
 });
 
-// PATCH /api/v1/chats/:id   (শুধু group admin)
+// PATCH /api/v1/chats/:id   (group admin only)
 export const updateGroup = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const io = req.app.get("io");
@@ -230,7 +230,7 @@ export const updateGroup = asyncHandler(async (req, res) => {
     send(res, 200, serializeConversation(conv, me), "Group updated");
 });
 
-// PATCH /api/v1/chats/:id/members   body: { action, targetUserId }  (শুধু group admin)
+// PATCH /api/v1/chats/:id/members   body: { action, targetUserId }  (group admin only)
 // action: add | remove | make_admin | remove_admin
 export const updateMembers = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
@@ -321,8 +321,8 @@ export const updateMembers = asyncHandler(async (req, res) => {
     send(res, 200, serializeConversation(conv, me), "Members updated");
 });
 
-// POST /api/v1/chats/:id/leave   — গ্রুপ ছাড়া
-// শেষ সদস্য ছাড়লে গ্রুপ ও তার মেসেজ মুছে যায়; শেষ admin ছাড়লে সবচেয়ে পুরনো সদস্য admin হয়
+// POST /api/v1/chats/:id/leave   — leave group
+// If the last member leaves, delete the group and its messages; if the last admin leaves, promote the oldest member to admin
 export const leaveGroup = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const io = req.app.get("io");
@@ -356,7 +356,7 @@ export const leaveGroup = asyncHandler(async (req, res) => {
     }
     if (conv.admins.length === 0) conv.admins = [conv.members[0]];
 
-    // সদস্য ১ জন হয়ে গেলে model-এর "কমপক্ষে ২ জন" নিয়মে আটকাবে, তাই validation বাদ
+    // Skip validation because dropping to 1 member would violate the model's "at least 2 members" rule
     await conv.save({ validateBeforeSave: false });
     await conv.populate(POPULATE_MEMBERS);
     emitToUsers(io, conv.members.map(idOf), "conversation:updated", {
@@ -365,7 +365,7 @@ export const leaveGroup = asyncHandler(async (req, res) => {
     send(res, 200, null, "Left the group");
 });
 
-// POST /api/v1/chats/:id/preferences   body: { pinned?, muted? } — নিজের জন্য চ্যাট পিন বা মিউট করা
+// POST /api/v1/chats/:id/preferences   body: { pinned?, muted? } — pin or mute a chat for yourself
 export const updateConversationPreferences = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const conv = await loadMemberConversation(req.params.id, me);
@@ -398,7 +398,7 @@ export const updateConversationPreferences = asyncHandler(async (req, res) => {
     send(res, 200, serializeConversation(fresh, me), "Preferences updated");
 });
 
-// POST /api/v1/chats/:id/pin-message   body: { messageId: id | null } — চ্যাটের উপরে মেসেজ পিন/আনপিন করা
+// POST /api/v1/chats/:id/pin-message   body: { messageId: id | null } — pin/unpin a message at the top of the chat
 export const pinConversationMessage = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const io = req.app.get("io");
@@ -472,7 +472,7 @@ export const pinConversationMessage = asyncHandler(async (req, res) => {
     );
 });
 
-// POST /api/v1/chats/:id/read   body: { upToMessageId? }  — Socket-এর message:seen এর REST বিকল্প
+// POST /api/v1/chats/:id/read   body: { upToMessageId? }  — REST fallback for Socket's message:seen
 export const markConversationRead = asyncHandler(async (req, res) => {
     const me = String(req.user._id);
     const conv = await loadMemberConversation(req.params.id, me);

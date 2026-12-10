@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// Privileged Business পরিবর্তনের অডিট লগ (first-party ফ্ল্যাগ, verification স্টেট পরিবর্তন ইত্যাদি)
+// Audit log for privileged Business changes (first-party flag, verification state changes, etc.)
 const businessAuditLogSchema = new mongoose.Schema(
     {
         actor: {

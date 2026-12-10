@@ -1,6 +1,6 @@
 import React from "react";
 
-// লেখার ভেতরের http/https লিংকগুলো ক্লিকযোগ্য <a> বানায় (ব্রডকাস্ট/অ্যানাউন্সমেন্ট কার্ডের জন্য)
+// Converts http/https URLs in text into clickable <a> links (for broadcast/announcement cards)
 const URL_REGEX = /https?:\/\/[^\s<>"']+/gi;
 const TRAILING_PUNCT = /[),.!?;:]+$/;
 

@@ -5,8 +5,8 @@ import {
     getCachedLinkPreview
 } from "../services/linkPreview.js";
 
-// WhatsApp-এর মত লিংক কার্ড: ছবি + title + description + সাইটের নাম।
-// preview না পাওয়া গেলে (বা লোড হওয়ার আগে) আগের সরল কার্ড (শুধু হোস্ট) দেখায়।
+// WhatsApp-style link preview card: image + title + description + site name.
+// Falls back to the simple card (host only) if no preview is available or while loading.
 export default function LinkPreviewCard({ href, host }) {
     const cached = getCachedLinkPreview(href);
     const [preview, setPreview] = useState(cached.hit ? cached.value : null);
@@ -32,7 +32,7 @@ export default function LinkPreviewCard({ href, host }) {
     const showImage = Boolean(preview?.image) && imgOk;
     const hasText = Boolean(preview?.title || preview?.description);
 
-    // preview নেই → সরল কার্ড
+    // No preview → simple card
     if (!preview || (!hasText && !showImage)) {
         return (
             <a

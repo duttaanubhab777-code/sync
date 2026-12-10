@@ -1,4 +1,4 @@
-// মেসেজ রিয়্যাকশনের জন্য কুইক বার ও পূর্ণ ইমোজি পিকার ডেটা
+// Quick bar and full emoji picker data for message reactions
 export const QUICK_REACTIONS = ["❤️", "😂", "👍", "🔥", "😮", "😢"];
 
 export const EMOJI_CATEGORIES = [

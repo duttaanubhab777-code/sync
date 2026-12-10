@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { cleanPlainText, validateTemplate } from "./templates.js";
 
-// Sync + Email Sender একক থিম রেজিস্ট্রি (Single Source of Truth)
-// প্রতিটি থিমের হেক্স রঙ Email Sender-এর emailThemes.js ও leadEmailThemes.js থেকে হুবহু মিলিয়ে নেওয়া।
-// নিরাপত্তা: শুধু whitelisted #RRGGBB রঙ ও enum টোকেন — কখনো কোনো raw HTML বা CSS নয়।
+// Sync + Email Sender unified theme registry (Single Source of Truth)
+// Each theme's hex colors are matched verbatim from Email Sender's emailThemes.js and leadEmailThemes.js.
+// Security: strictly whitelisted #RRGGBB colors and enum tokens — never raw HTML or CSS.
 export const DEFAULT_CARD_THEME_ID = "modern";
 
 export const ALLOWED_THEME_ICONS = new Set([
@@ -81,7 +81,7 @@ export const sanitizePalette = (rawPalette = {}, fallbackAccent = "#1a6dff") => 
     return out;
 };
 
-// ফন্ট টোকেন (Email Sender-এর Gmail/Email থিমের আসল ফন্ট) — শুধু enum, কখনো raw CSS নয়
+// Font tokens (authentic fonts from Email Sender's Gmail/Email themes) — strictly enum, never raw CSS
 export const ALLOWED_FONT_TOKENS = new Set(["sans", "display", "serif", "hand", "mono", "rounded"]);
 const DEFAULT_FONTS = Object.freeze({ body: "sans", head: "sans", code: "sans" });
 export const sanitizeFonts = (raw, fallback = DEFAULT_FONTS) => {
@@ -136,7 +136,7 @@ const makeTheme = (id, label, tag, desc, icon, layoutVariant, palette) => {
     };
 };
 
-// Email Sender-এর emailThemes.js ও leadEmailThemes.js-এর সাথে হুবহু রঙ মিলিয়ে ২৫টি পেজ-স্টাইল থিম
+// 25 page-style themes with colors matched verbatim to Email Sender's emailThemes.js and leadEmailThemes.js
 export const BUILTIN_CARD_THEMES = Object.freeze([
     makeTheme("classic", "Email Sender Classic", "Default Signature", "Signature deep-navy card with blue-to-orange gradient header", "mail", "standard", {
         cardBg: "#0f172a", cardText: "#f8fafc", mutedText: "#94a3b8",

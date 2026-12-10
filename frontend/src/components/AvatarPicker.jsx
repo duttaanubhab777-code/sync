@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Camera, Loader2, X, UserRound, Building2 } from "lucide-react";
 import { makeAvatarFile } from "../utils/image.js";
 
-// Register পেজের গোল প্রোফাইল-ছবি বাছাই। ছবি এখানেই বর্গাকার করে ছোট করা হয়;
-// আসল আপলোড হয় অ্যাকাউন্ট তৈরি হওয়ার পরপরই (তখনই লগইন token পাওয়া যায়)।
+// Circular profile photo picker on the Register page. Cropped to square and resized right here;
+// actual upload happens immediately after account creation (once the auth token is available).
 export default function AvatarPicker({
     file = null,
     onChange,
@@ -28,7 +28,7 @@ export default function AvatarPicker({
 
     const handlePick = async e => {
         const picked = e.target.files?.[0];
-        e.target.value = ""; // একই ছবি আবার বাছাই করা যাবে
+        e.target.value = ""; // Allow re-selecting the same image
         if (!picked) return;
         setBusy(true);
         onError?.("");

@@ -1,15 +1,15 @@
-// চ্যাট ও স্টোরির ছবি/ভিডিও/ফাইল/ভয়েস/টেক্সট পাঠানোর WhatsApp-এর মতো background queue ("outbox")।
+// WhatsApp-style background queue ("outbox") for sending chat and story images/videos/files/voice/text.
 //
-// বৈশিষ্ট্য:
-//   - চ্যাট ও স্টোরি দুটোরই কমপ্রেশন, আপলোড ও পাঠানো পেজের বাইরে (এই module-এ) চলে
-//   - ট্যাব/অ্যাপ ব্যাকগ্রাউন্ডে গেলেও ভিডিও কমপ্রেশন ও আপলোড থামে না (স্মুথভাবে চলতে থাকে)
-//   - নেট গেলে error না দেখিয়ে অপেক্ষা করে, নেট এলে নিজে থেকে বাকিটা (যে chunk-এ থেমেছিল সেখান থেকে) চালায়
-//   - ফাইল, chunk অবস্থা ও auth মেটা IndexedDB-তে রাখা হয়:
-//       * ট্যাব কেটে দিলে Service Worker Background Sync ("sync-outbox") ব্যাকগ্রাউন্ডে আপলোড ও পাঠানো শেষ করে
-//       * অ্যাপ বন্ধ/ক্র্যাশ হলেও পরের বার খুললে নিজে থেকে বাকিটা চালায়
-//   - স্টোরির ভিডিও শুধু ২৫ MB-এর বেশি হলেই কমপ্রেস হয়; চ্যাটে ২৫ MB-এর কম ভিডিওতেই শুধু "Send original" চলে
-//   - Android অ্যাপে কমপ্রেশন/আপলোড চলাকালীন foreground service চালু থাকে
-//   - সার্ভার clientMsgId / clientStoryId দিয়ে duplicate আটকায়, তাই রিট্রাইয়ে দুবার যায় না
+// Features:
+//   - Compression, upload, and sending for both chat and stories run outside the page (in this module)
+//   - Video compression and upload continue smoothly even when the tab/app goes to the background
+//   - Waits without showing an error if offline, and automatically resumes from the stopped chunk when back online
+//   - Files, chunk state, and auth metadata are stored in IndexedDB:
+//       * If the tab is closed, Service Worker Background Sync ("sync-outbox") finishes uploading and sending in the background
+//       * If the app closes/crashes, it automatically resumes remaining work on next launch
+//   - Story videos are only compressed if > 25 MB; in chat, "Send original" is only available for videos < 25 MB
+//   - On Android app, a foreground service stays active during compression/upload
+//   - Server prevents duplicates via clientMsgId / clientStoryId, so retries never send twice
 import { store } from "../store/index.js";
 import {
     addOptimisticMessage,
@@ -40,7 +40,7 @@ import { playSound } from "./sounds.js";
 import { generateClientMsgId } from "../utils/format.js";
 
 // ---------------------------------------------------------------------------
-// IndexedDB (v2: "jobs" + "meta")। Service Worker-ও এই একই DB পড়ে।
+// IndexedDB (v2: "jobs" + "meta"). The Service Worker also reads this same DB.
 // ---------------------------------------------------------------------------
 const DB_NAME = "sync-outbox";
 const DB_VERSION = 2;
@@ -104,7 +104,7 @@ const dbClearJobs = () => withStore(STORE_JOBS, "readwrite", os => os.clear());
 const dbPutMeta = rec => withStore(STORE_META, "readwrite", os => os.put(rec));
 const dbClearMeta = () => withStore(STORE_META, "readwrite", os => os.clear());
 
-// Service Worker localStorage পড়তে পারে না, তাই টোকেন ও URL-গুলো IndexedDB meta-তে রাখা
+// Service Worker cannot read localStorage, so tokens and URLs are stored in IndexedDB meta
 const syncAuthMeta = () => {
     try {
         const me = store.getState().auth.user;
@@ -130,7 +130,7 @@ const syncAuthMeta = () => {
     }
 };
 
-// ব্রাউজার সমর্থন করলে Background Sync রেজিস্টার করা (ট্যাব কেটে দিলেও নেট এলেই SW চালাবে)
+// Register Background Sync if supported by the browser (SW will run when online even if the tab is closed)
 const registerBackgroundSync = async () => {
     try {
         if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
@@ -139,7 +139,7 @@ const registerBackgroundSync = async () => {
             await reg.sync.register(BG_SYNC_TAG);
         }
     } catch {
-        /* সব ব্রাউজারে Background Sync নেই, pagehide message ও reopen resume কাজ করবে */
+        /* Not all browsers support Background Sync; pagehide message and reopen resume will handle it */
     }
 };
 
@@ -154,7 +154,7 @@ const notifySwBackgroundTakeover = () => {
 };
 
 // ---------------------------------------------------------------------------
-// অবস্থা (UI-র জন্য useSyncExternalStore)
+// State (for UI via useSyncExternalStore)
 // ---------------------------------------------------------------------------
 // entry = { job, stage, pct, info, error, ctrl, compressCtrl, cancelled, previewUrl, running }
 // stage: "queued" | "compressing" | "uploading" | "sending" | "failed"
@@ -197,7 +197,7 @@ export const subscribeOutbox = listener => {
 export const getOutboxSnapshot = () => snapshot;
 
 // ---------------------------------------------------------------------------
-// Android: কমপ্রেশন/আপলোড চলাকালীন foreground service (native bridge থাকলে)
+// Android: foreground service during compression/upload (if native bridge is available)
 // ---------------------------------------------------------------------------
 const ACTIVE_STAGES = new Set(["queued", "compressing", "uploading", "sending"]);
 
@@ -226,12 +226,12 @@ function updateKeepAlive() {
             bridge.setUploadActive(active.length > 0, text);
         }
     } catch {
-        /* native bridge না থাকলে/ব্যর্থ হলে সমস্যা নেই */
+        /* No issue if native bridge is unavailable or fails */
     }
 }
 
 // ---------------------------------------------------------------------------
-// ছোট সহায়ক
+// Small helpers
 // ---------------------------------------------------------------------------
 const safeObjectUrl = blob => {
     if (!blob) return "";
@@ -362,7 +362,7 @@ const setProgress = (entry, pct, info) => {
 };
 
 // ---------------------------------------------------------------------------
-// ১টা করে কমপ্রেশন লক (CPU/GPU-তে চাপ না ফেলে স্মুথ ৩০fps ধরে রাখতে)
+// Single-concurrency compression lock (to maintain smooth 30fps without overloading CPU/GPU)
 // ---------------------------------------------------------------------------
 let compressChain = Promise.resolve();
 const withCompressLock = fn => {
@@ -372,7 +372,7 @@ const withCompressLock = fn => {
 };
 
 // ---------------------------------------------------------------------------
-// Job চালানো (Chat + Story)
+// Job execution (Chat + Story)
 // ---------------------------------------------------------------------------
 const compressPhase = async (entry, signal) => {
     const { job } = entry;
@@ -396,7 +396,7 @@ const compressPhase = async (entry, signal) => {
             }
         });
 
-        // ব্যাকগ্রাউন্ডে গেলেও আর abort করা হয় না — video.js নিজেই ব্যাকগ্রাউন্ডে স্মুথভাবে কমপ্রেস করে
+        // No longer aborts when backgrounded — video.js smoothly compresses in the background on its own
         const ctrl = new AbortController();
         entry.compressCtrl = ctrl;
         const onOuterAbort = () => ctrl.abort();
@@ -425,7 +425,7 @@ const compressPhase = async (entry, signal) => {
     });
 };
 
-// চ্যাট মেসেজ পাঠানো: Socket.IO চালু থাকলে সকেট, নইলে REST POST /api/v1/messages (দুই পথেই clientMsgId ইডেম্পোটেন্ট)
+// Send chat message: uses socket if Socket.IO is connected, otherwise REST POST /api/v1/messages (clientMsgId is idempotent on both paths)
 const sendChatPhase = async (entry, signal) => {
     const { job } = entry;
     const wire = {
@@ -469,7 +469,7 @@ const sendChatPhase = async (entry, signal) => {
                 }
             }
         } else {
-            // Socket সংযুক্ত না থাকলেও নেট থাকলে REST দিয়ে সাথে সাথে পাঠিয়ে দেওয়া
+            // Send immediately via REST if online even when Socket is disconnected
             try {
                 const res = await api.post("/api/v1/messages", wire, { timeout: 20000 });
                 const msg = res.data?.data?.message || res.data?.data;
@@ -499,7 +499,7 @@ const sendChatPhase = async (entry, signal) => {
     }
 };
 
-// স্টোরি পোস্ট করা (অফলাইন/নেটওয়ার্ক এরর হলে নিজে থেকে রিট্রাই)
+// Post story (auto-retries on offline/network error)
 const sendStoryPhase = async (entry, signal) => {
     const { job } = entry;
     const payload = {
@@ -597,7 +597,7 @@ const runEntry = async entry => {
         if (needsUpload) {
             let file = job.prepared || job.file;
 
-            // কমপ্রেশন চলাকালীনই আপলোড signature আগেভাগে এনে রাখা (০ms-এ আপলোড শুরু)
+            // Prefetch upload signature during compression (so upload starts at 0ms)
             prewarmUploadSignature(job.options?.purpose || (job.kind === "story" ? "story" : "chat"));
             if (!job.prepared && !job.compressDone && job.options?.compress) {
                 const out = await compressPhase(entry, ctrl.signal);
@@ -605,7 +605,7 @@ const runEntry = async entry => {
                     throw Object.assign(new Error("cancelled"), { cancelled: true });
                 }
                 file = out;
-                // compress হয়ে গেলে আবার করতে হয় না (retry/restart-এও)
+                // Once compressed, no need to compress again (even on retry/restart)
                 job.prepared = out !== job.file ? out : null;
                 job.compressDone = true;
                 job.chunkState = null;
@@ -646,7 +646,7 @@ const runEntry = async entry => {
             job.media = media;
             job.chunkState = null;
             job.stage = "sending";
-            await persist(job); // আপলোড হয়ে গেছে: অ্যাপ বন্ধ হলেও আবার আপলোড লাগবে না
+            await persist(job); // Already uploaded: won't need to re-upload even if the app closes
         }
 
         setStage(entry, "sending", {
@@ -674,8 +674,8 @@ const runEntry = async entry => {
     }
 };
 
-// সর্বোচ্চ ২টি job একসাথে চলবে (যেমন ১টা বড় ভিডিও আপলোড হওয়ার পাশাপাশি ১টা ছবি/স্টোরিও চলে যাবে)
-// কমপ্রেশন আলাদা লক দিয়ে ১টা করে চলে যাতে ফ্রেম ড্রপ না হয়
+// Up to 2 jobs run concurrently (e.g., an image/story can send alongside a large video upload)
+// Compression runs one at a time via a separate lock to prevent frame drops
 const MAX_CONCURRENT_JOBS = 3;
 let activeWorkers = 0;
 
@@ -690,7 +690,7 @@ const pump = () => {
 };
 
 // ---------------------------------------------------------------------------
-// বাইরের API
+// External API
 // ---------------------------------------------------------------------------
 const makeEntry = (job, previewUrl) => ({
     job,
@@ -705,7 +705,7 @@ const makeEntry = (job, previewUrl) => ({
     previewUrl
 });
 
-// চ্যাটের মিডিয়া ফাইল পাঠানোর লাইনে দেওয়া। সাথে সাথে চ্যাটে প্রিভিউ বসে, বাকিটা background-এ।
+// Enqueue a chat media file for sending. Shows preview in chat immediately; rest runs in the background.
 export const enqueueMediaMessage = ({
     file,
     conversationId,
@@ -715,7 +715,7 @@ export const enqueueMediaMessage = ({
     purpose,
     type,
     duration = 0,
-    // ভিডিওর ছাঁটা অংশ: { start, end } সেকেন্ডে (না দিলে পুরো ভিডিও)
+    // Video trim range: { start, end } in seconds (full video if omitted)
     trim = null
 }) => {
     const me = store.getState().auth.user;
@@ -753,7 +753,7 @@ export const enqueueMediaMessage = ({
         replyToId: replyToMessage?._id || null,
         options: {
             compress: !asDocument && (msgType === "image" || msgType === "video"),
-            // ছাঁটা ভিডিও সাইজ যাই হোক এনকোড হয় (ছাঁটতে এনকোড লাগে)
+            // Trimmed video is always encoded regardless of size (trimming requires encoding)
             forceCompress:
                 !asDocument && msgType === "video" && (hasTrim || file.size >= SEND_ORIGINAL_MAX_BYTES),
             trim: trimRange,
@@ -793,14 +793,14 @@ export const enqueueMediaMessage = ({
     return id;
 };
 
-// স্টোরি (টেক্সট / ছবি / ভিডিও) ব্যাকগ্রাউন্ড কিউতে দেওয়া।
-// নিয়ম: স্টোরির ভিডিও ২৫ MB-এর বেশি হলেই কেবল স্মুথ কমপ্রেশন হবে; ২৫ MB বা কম হলে সরাসরি আপলোড।
+// Enqueue a story (text / image / video) in the background queue.
+// Rule: story videos > 25 MB get smooth compression; <= 25 MB upload directly.
 export const enqueueStoryUpload = ({
     type = "text",
     caption = "",
     backgroundColor = "#0F4C3A",
     file = null,
-    // ভিডিও স্টোরির ছাঁটা অংশ: { start, end } সেকেন্ডে (না দিলে পুরো ভিডিও)
+    // Video story trim range: { start, end } in seconds (full video if omitted)
     trim = null
 }) => {
     const me = store.getState().auth.user;
@@ -817,7 +817,7 @@ export const enqueueStoryUpload = ({
         Number(trim.end) > Number(trim.start);
     const trimRange = hasTrim ? { start: Number(trim.start), end: Number(trim.end) } : null;
 
-    // ছাঁটা ভিডিও সাইজ যাই হোক এনকোড হয় (ছাঁটতে এনকোড লাগে)
+    // Trimmed video is always encoded regardless of size (trimming requires encoding)
     const shouldCompress =
         storyType === "image"
             ? true
@@ -913,8 +913,8 @@ export const cancelUpload = id => {
     emit();
 };
 
-// চ্যাটের ভিডিও compress চলাকালীন "Send original":
-// কঠোর নিয়ম — ভিডিও ২৫ MB-এর কম হলেই কেবল compress বাদ দিয়ে আসল ফাইল আপলোড করা যাবে।
+// "Send original" while a chat video is compressing:
+// Strict rule — skipping compression to upload the original file is only allowed if video < 25 MB.
 export const skipCompression = id => {
     const entry = entries.get(id);
     if (!entry?.compressCtrl) return;
@@ -923,7 +923,7 @@ export const skipCompression = id => {
     entry.compressCtrl.abort();
 };
 
-// অ্যাপ চালুর সময় (লগইন করা অবস্থায়): আগের অসমাপ্ত চ্যাট ও স্টোরি আপলোড আবার চালু
+// On app startup (when logged in): resume previously unfinished chat and story uploads
 let started = false;
 export const startOutbox = async () => {
     const me = store.getState().auth.user;
@@ -942,13 +942,13 @@ export const startOutbox = async () => {
     const saved = await dbAll();
     for (const job of saved) {
         if (!job?.id) continue;
-        // টেক্সট স্টোরি বাদে বাকি সব job-এ file বা media থাকতে হবে
+        // All jobs except text stories must have a file or media
         const isTextStory = job.kind === "story" && job.storyType === "text";
         if (!isTextStory && !job.file && !job.media) {
             dbDelete(job.id);
             continue;
         }
-        // অন্য ইউজারের (আগের লগইন) job মুছে ফেলা
+        // Remove jobs belonging to another user (previous login)
         if (String(job.userId) !== String(me._id)) {
             dbDelete(job.id);
             continue;
@@ -976,7 +976,7 @@ export const startOutbox = async () => {
     pump();
 };
 
-// লগআউটে সব বাতিল ও মুছে ফেলা (অন্য ইউজারের ফাইল/টোকেন যেন না থাকে)
+// Cancel and clear everything on logout (so another user's files/tokens don't remain)
 export const resetOutbox = async () => {
     started = false;
     for (const entry of entries.values()) {
@@ -997,11 +997,11 @@ export const resetOutbox = async () => {
 
 export const hasActiveUploads = () => [...entries.values()].some(e => ACTIVE_STAGES.has(e.stage));
 
-// নেট ফিরলে / অ্যাপ সামনে এলে / ট্যাব বন্ধ হলে ব্যাকগ্রাউন্ড সিঙ্ক ও রিট্রাই
+// Background sync and retry on reconnect / app foreground / tab close
 if (typeof window !== "undefined") {
     const nudge = () => {
         syncAuthMeta();
-        // নেট ফিরলে সাময়িক কারণে ব্যর্থ হওয়া job-গুলোও নিজে থেকে আবার চেষ্টা করবে
+        // Auto-retry transiently failed jobs when back online
         if (isOnline()) {
             let revived = false;
             for (const entry of entries.values()) {
@@ -1033,7 +1033,7 @@ if (typeof window !== "undefined") {
         if (document.visibilityState === "visible") nudge();
     });
 
-    // ইউজার ট্যাব কেটে দিলে বা পেজ ছাড়লে Service Worker-কে ব্যাকগ্রাউন্ডে কাজ শেষ করতে বলা
+    // Ask Service Worker to finish work in the background when the user closes the tab or leaves the page
     const onPageExit = () => {
         if (!hasActiveUploads()) return;
         syncAuthMeta();
@@ -1043,7 +1043,7 @@ if (typeof window !== "undefined") {
     window.addEventListener("pagehide", onPageExit);
     window.addEventListener("beforeunload", onPageExit);
 
-    // Service Worker ব্যাকগ্রাউন্ডে কোনো job শেষ করলে UI সাথে সাথে আপডেট করা
+    // Immediately update UI when Service Worker completes a job in the background
     if ("serviceWorker" in navigator) {
         navigator.serviceWorker.addEventListener("message", event => {
             const msg = event.data;

@@ -7,7 +7,7 @@ import {
     serializeConversation
 } from "./conversation.service.js";
 
-// মেয়াদোত্তীর্ণ OTP কার্ডের কোড MongoDB থেকে মুছে ফেলা (redaction)
+// Redact expired OTP card codes from MongoDB
 export const redactExpiredOtpMessages = async () => {
     try {
         const res = await Message.updateMany(
@@ -28,7 +28,7 @@ export const redactExpiredOtpMessages = async () => {
         if (res.modifiedCount > 0) {
             console.log(`[OTP Redact] Cleared ${res.modifiedCount} expired OTP cards`);
         }
-        // পুরনো (২৪ ঘণ্টার বেশি বয়সী) সব OTP মেসেজও (যেগুলোতে আগে otpExpireAt ছিল না) অটোমেটিক ক্লিয়ার
+        // Automatically clear all older OTP messages (>24 hours old) that previously lacked otpExpireAt
         const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
         const del = await Message.deleteMany({
             "card.kind": "otp",
@@ -50,7 +50,7 @@ export const startOtpRedactionSweeper = () => {
     redactTimer.unref?.();
 };
 
-// MongoDB Change Stream: Vercel নতুন Business/OTP মেসেজ লিখলে Render জাগা থাকলে সাথে সাথে Socket.IO-তে লাইভ পাঠানো
+// MongoDB Change Stream: when Vercel writes a new Business/OTP message, push it live via Socket.IO if Render is awake
 export const startBusinessWatch = io => {
     if (!io) return;
     let stream;
@@ -92,7 +92,7 @@ export const startBusinessWatch = io => {
 
             joinConversationRoom(io, recipients, conv._id);
 
-            // নতুন DM তৈরি হয়ে থাকলে চ্যাট লিস্টে সাথে সাথে যোগ করা
+            // Immediately add to chat list if a new DM was created
             const isFreshConv =
                 Math.abs(
                     new Date(raw.createdAt || Date.now()).getTime() -

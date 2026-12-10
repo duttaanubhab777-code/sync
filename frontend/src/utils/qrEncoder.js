@@ -1,7 +1,7 @@
-// ছোট QR Code encoder (কোনো লাইব্রেরি লাগে না)।
-// Byte mode + error-correction level H (৩০% নষ্ট হলেও স্ক্যান হয়, তাই মাঝখানে প্রোফাইল ছবি বসানো যায়)।
-// Version ১–৪০ নিজে বেছে নেয়, ৮টা mask-এর মধ্যে সবচেয়ে ভালোটা নেয় (ISO/IEC 18004)।
-// ফেরত দেয়: { size, modules: boolean[][] }  (true = কালো মডিউল)
+// Lightweight QR Code encoder (zero external dependencies).
+// Byte mode + error-correction level H (scannable even with 30% damage, allowing a profile photo in the center).
+// Auto-selects Version 1–40 and picks the best of the 8 masks (ISO/IEC 18004).
+// Returns: { size, modules: boolean[][] }  (true = dark module)
 
 // ECC level H: [ecc codewords per block, number of blocks] — index = version
 const ECC_PER_BLOCK_H = [
@@ -136,7 +136,7 @@ const buildMatrix = ver => {
         }
     }
 
-    // format bits-এর জায়গা (পরে বসবে) + version info
+    // Space for format bits (placed later) + version info
     const drawFormat = mask => {
         const data = (2 << 3) | mask; // ECC level H = 2
         let rem = data;
@@ -283,7 +283,7 @@ export function encodeQr(text) {
             best = mask;
             bestScore = score;
         }
-        applyMask(m, mask); // XOR, তাই আবার চালালে আগের অবস্থায় ফেরে
+        applyMask(m, mask); // XOR, so running it again restores the previous state
     }
     applyMask(m, best);
     m.drawFormat(best);

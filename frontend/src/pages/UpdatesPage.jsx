@@ -74,7 +74,7 @@ export default function UpdatesPage() {
                     </p>
                 </div>
 
-                {/* ---------- অবস্থা কার্ড ---------- */}
+                {/* ---------- Status card ---------- */}
                 <div
                     className={`sync-profile-card sync-updates-status ${
                         hasUpdate ? "has-update" : upToDate ? "is-ok" : ""
@@ -184,7 +184,7 @@ export default function UpdatesPage() {
                     )}
                 </div>
 
-                {/* ---------- সর্বশেষ ভার্সনে কী এসেছে ---------- */}
+                {/* ---------- What's new in the latest version ---------- */}
                 {latest && (
                     <div className="sync-profile-card">
                         <h3>
@@ -197,7 +197,7 @@ export default function UpdatesPage() {
                     </div>
                 )}
 
-                {/* ---------- ভার্সনের ইতিহাস ---------- */}
+                {/* ---------- Version history ---------- */}
                 {history.length > 0 && (
                     <div className="sync-profile-card">
                         <h3>

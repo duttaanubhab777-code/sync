@@ -1,9 +1,9 @@
 /* ==========================================================================
-   Chat wallpaper: চ্যাটের পেছনের ছবি, user picker, admin tab
-   শুধু transform/opacity অ্যানিমেট হয়, তাই lag হয় না
+   Chat wallpaper: chat background image, user picker, admin tab
+   Only animates transform/opacity so there is no lag
    ========================================================================== */
 
-/* ---------- চ্যাটের পেছনের layer ---------- */
+/* ---------- Chat background layer ---------- */
 .sync-active-chat-wrap { position: relative; isolation: isolate; }
 
 .sync-wallpaper-layer {
@@ -16,16 +16,16 @@
     background-repeat: no-repeat;
     opacity: 0;
     transition: opacity 0.45s ease;
-    /* ছবি আলাদা GPU layer-এ, স্ক্রলের সময় আবার আঁকতে হয় না */
+    /* Image on its own GPU layer so it doesn't repaint during scroll */
     transform: translateZ(0);
 }
 .sync-wallpaper-layer.is-ready { opacity: 1; }
-/* আগে থেকে ডিভাইসে থাকা ছবি: কোনো fade নেই, প্রথম ফ্রেমেই */
+/* Image already cached on device: no fade, shown on the very first frame */
 .sync-wallpaper-layer.is-instant { transition: none; }
 
-/* ছবির আসল উজ্জ্বলতা অক্ষুণ্ণ: কোনো dim/গাঢ় আবরণ নেই */
+/* Preserve original image brightness: no dim or dark overlay */
 
-/* ---------- preview (ছোট ফোনের মতো) ---------- */
+/* ---------- Preview (mini phone mockup) ---------- */
 .sync-wp-preview {
     position: relative;
     align-self: center;
@@ -214,7 +214,7 @@
     .sync-wallpaper-layer, .sync-wp-thumb, .sync-wp-check { transition: none; animation: none; }
 }
 
-/* ---------- picker layout: ওপরে স্থির preview, মাঝে scroll হওয়া তালিকা, নিচে স্থির বাটন ---------- */
+/* ---------- Picker layout: fixed preview at top, scrollable list in middle, fixed button at bottom ---------- */
 .sync-wp-modal { height: min(calc(var(--app-h) * 0.92), 780px); }
 
 .sync-wp-stage {
@@ -553,7 +553,7 @@
 }
 
 /* ==========================================================================
-   Wallpaper ক্যাটাগরি: user picker-এর ট্যাব + admin-এর ক্যাটাগরি ম্যানেজার
+   Wallpaper categories: user picker tabs + admin category manager
    ========================================================================== */
 
 .sync-wp-total {
@@ -564,7 +564,7 @@
     color: var(--text-3);
 }
 
-/* আনুভূমিকভাবে স্ক্রল হওয়া ক্যাটাগরি ট্যাব */
+/* Horizontally scrollable category tabs */
 .sync-wp-cats {
     display: flex;
     gap: 8px;
@@ -610,7 +610,7 @@
 }
 .sync-wp-cat.is-active em { background: rgba(2, 16, 13, 0.18); color: #02100d; }
 
-/* ক্যাটাগরি বদলালে গ্রিড নরমভাবে আসে */
+/* Grid transitions in smoothly when switching categories */
 .sync-wp-grid { animation: sync-wp-grid-in 0.22s ease both; }
 @keyframes sync-wp-grid-in {
     from { opacity: 0; transform: translateY(6px); }

@@ -6,7 +6,7 @@ import { isTokenStale } from "../utils/tokenFreshness.js";
 import { User } from "../models/user.model.js";
 import { parseAppBuild } from "../utils/appVersion.js";
 
-// অ্যাপের রিকোয়েস্টে ইউজারের build নম্বর রাখা। বদলালে বা ১ ঘণ্টার বেশি পুরনো হলে তবেই লেখা হয়, তাই প্রতি রিকোয়েস্টে DB write হয় না।
+// Record the user's app build number on app requests. Written only when changed or older than 1 hour to avoid a DB write on every request.
 const APP_SEEN_REFRESH_MS = 60 * 60 * 1000;
 const rememberAppBuild = (user, userAgent) => {
     const build = parseAppBuild(userAgent);
@@ -15,7 +15,7 @@ const rememberAppBuild = (user, userAgent) => {
     if (user.androidBuild === build && Date.now() - seenAt < APP_SEEN_REFRESH_MS) {
         return;
     }
-    // রিকোয়েস্ট আটকে না রেখে ব্যাকগ্রাউন্ডে; ব্যর্থ হলেও কিছু আসে যায় না
+    // Run in the background without blocking the request; safe to ignore failures
     User.updateOne(
         { _id: user._id },
         { $set: { androidBuild: build, androidSeenAt: new Date() } },
@@ -23,7 +23,7 @@ const rememberAppBuild = (user, userAgent) => {
     ).catch(() => {});
 };
 
-// ---------- সাধারণ REST API-এর জন্য ----------
+// ---------- For standard REST API ----------
 export const verifyJWT = asyncHandler(async (req, res, next) => {
     const token =
         req.header("Authorization")?.replace("Bearer ", "").trim() ||
@@ -40,7 +40,7 @@ export const verifyJWT = asyncHandler(async (req, res, next) => {
         throw new ApiError(401, "Invalid or expired access token");
     }
 
-    // refresh token দিয়ে API চালানো যাবে না
+    // Refresh tokens cannot be used to call API endpoints
     if (decoded.tokenType === "refresh") {
         throw new ApiError(401, "Invalid access token");
     }
@@ -53,12 +53,12 @@ export const verifyJWT = asyncHandler(async (req, res, next) => {
         throw new ApiError(401, "Invalid access token");
     }
 
-    // block করা ইউজারের পুরনো token দিয়েও আর ঢোকা যাবে না
+    // Blocked users cannot access the API even with an existing token
     if (user.isBlocked) {
         throw new ApiError(403, "Your account has been blocked");
     }
 
-    // পাসওয়ার্ড বদলানোর আগের token দিয়ে আর ঢোকা যাবে না (401 হলে ফ্রন্টএন্ড refresh চেষ্টা করে, সেটাও বাতিল)
+    // Tokens issued before a password change are rejected (on 401 the frontend attempts refresh, which is also revoked)
     if (isTokenStale(decoded, user.passwordChangedAt)) {
         throw new ApiError(401, "Password was changed, please sign in again");
     }
@@ -69,8 +69,8 @@ export const verifyJWT = asyncHandler(async (req, res, next) => {
     next();
 });
 
-// ---------- Socket.IO কানেকশনের সময় ----------
-// token যাচাইয়ের পর DB থেকে দেখা হয় ইউজার এখনো আছে কিনা আর block হয়েছে কিনা
+// ---------- On Socket.IO connection ----------
+// After verifying the token, check DB to ensure the user still exists and is not blocked
 export const verifySocketToken = async (socket, next) => {
     try {
         const token =
@@ -89,7 +89,7 @@ export const verifySocketToken = async (socket, next) => {
             .select("username fullName isBlocked passwordChangedAt androidBuild androidSeenAt")
             .lean();
         if (!user || user.isBlocked) return next(new Error("UNAUTHORIZED"));
-        // অ্যাপ socket দিয়ে কানেক্ট হলেও build নম্বর রেকর্ড হয়, তাই API না ডেকে শুধু চ্যাটে থাকা ইউজারও ধরা পড়ে
+        // Also record the build number on app socket connect, catching users who only chat without hitting REST APIs
         rememberAppBuild(user, socket.handshake.headers?.["user-agent"]);
         if (isTokenStale(decoded, user.passwordChangedAt)) {
             return next(new Error("UNAUTHORIZED"));

@@ -1,4 +1,4 @@
-// ভোটার / রিয়্যাকশন দাতার নাম ও অবতার বের করার হেল্পার
+// Helper to extract name and avatar for a voter or reactor
 const idOf = v => String(v?._id ?? v ?? "");
 
 export const buildMemberMap = (members = []) => {

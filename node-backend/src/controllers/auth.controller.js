@@ -29,10 +29,10 @@ import {
 import { getClientIp } from "../utils/clientIp.js";
 import { onboardNewUser } from "../services/official.service.js";
 
-const MAX_DEVICES = 5; // একসাথে সর্বোচ্চ কয়টা ডিভাইসে লগইন থাকবে
+const MAX_DEVICES = 5; // Maximum number of devices allowed to stay logged in simultaneously
 const MAX_LOGIN_HISTORY = 20;
 
-// পাসওয়ার্ড, token, IP ছাড়া ইউজার ফেরত দেওয়া
+// Return user object without password, token, or IP
 export const publicUser = user => {
     const o = typeof user.toObject === "function" ? user.toObject() : { ...user };
     delete o.password;
@@ -63,17 +63,17 @@ const issueTokens = async user => {
 const readRefreshToken = req =>
     req.cookies?.refreshToken || req.body?.refreshToken || null;
 
-// ---------- OTP দিয়ে register ----------
-// ধাপ ১: POST /api/v1/auth/register/send-otp   (তথ্য যাচাই -> pending সংরক্ষণ -> ইমেইলে ৬ অঙ্কের কোড)
-// ধাপ ২: POST /api/v1/auth/register/verify-otp (সঠিক কোড দিলে আসল অ্যাকাউন্ট তৈরি + লগইন)
-// কোড না এলে: POST /api/v1/auth/register/resend-otp
+// ---------- Register with OTP ----------
+// Step 1: POST /api/v1/auth/register/send-otp   (validate info -> save pending -> email 6-digit code)
+// Step 2: POST /api/v1/auth/register/verify-otp (valid code creates the real account + logs in)
+// If code wasn't received: POST /api/v1/auth/register/resend-otp
 
 const secondsLeft = ms => Math.max(1, Math.ceil(ms / 1000));
 
-// ইমেইল / ইউজারনেম / ফোন আগেই নেওয়া থাকলে 409
+// Return 409 if email / username / phone is already taken
 const assertNotRegistered = async ({ email, username, phoneNumber }) => {
     const or = [{ email }, { username }];
-    // ফোন না থাকলে (Business ঐচ্ছিক) শর্তে যোগ নয়, নইলে { phoneNumber: undefined } সবাইকে মেলাতে পারে
+    // Omit phone from the filter if absent (optional for Business), otherwise { phoneNumber: undefined } could match everyone
     if (phoneNumber) or.push({ phoneNumber });
     const existing = await User.findOne({ $or: or })
         .select("email username phoneNumber")
@@ -88,8 +88,8 @@ const assertNotRegistered = async ({ email, username, phoneNumber }) => {
     throw new ApiError(409, `${field} is already registered`);
 };
 
-// pending-এ "কোড পাঠানোর সুযোগ" নেওয়া: cooldown ও সর্বোচ্চ-সংখ্যা এখানেই atomic ভাবে যাচাই হয়,
-// তাই দুটো রিকোয়েস্ট একসাথে এলেও একটাই পাঠানো যায়।
+// Acquire a "send code slot" on pending: cooldown and max attempts are checked atomically here,
+// so even if two requests arrive simultaneously, only one is sent.
 const claimSend = async (email, fields, otp, req) => {
     const now = new Date();
     const set = {
@@ -123,7 +123,7 @@ const claimSend = async (email, fields, otp, req) => {
         if (err?.code !== 11000) throw err;
     }
 
-    // ডকুমেন্ট আছে কিন্তু আটকে গেছে: কেন, সেটা ব্যবহারকারীকে জানানো
+    // Document exists but is blocked: inform the user why
     const current = await PendingSignup.findOne({ email })
         .select("sendCount lastSentAt expiresAt")
         .lean();
@@ -146,7 +146,7 @@ const claimSend = async (email, fields, otp, req) => {
     );
 };
 
-// ইমেইল পাঠানো। ব্যর্থ হলে cooldown/count ফেরত দেওয়া হয়, যাতে ইউজার সাথে সাথে আবার চেষ্টা করতে পারে।
+// Send email. On failure, roll back cooldown/count so the user can retry immediately.
 const deliverOtp = async (pending, otp) => {
     try {
         await sendOtpEmail({
@@ -191,7 +191,7 @@ const otpSentResponse = (res, pending) =>
         )
     );
 
-// POST /api/v1/auth/register/send-otp   (পুরনো POST /api/v1/auth/register-ও এখানেই আসে, OTP ছাড়া account বানানোর রাস্তা নেই)
+// POST /api/v1/auth/register/send-otp   (legacy POST /api/v1/auth/register also routes here; no account creation without OTP)
 export const register = asyncHandler(async (req, res) => {
     const {
         username,
@@ -231,16 +231,16 @@ export const register = asyncHandler(async (req, res) => {
     otpSentResponse(res, pending);
 });
 
-// ---------- username যাচাই ----------
+// ---------- Check username ----------
 // GET /api/v1/auth/username-available?username=jarvis_01
-// -> { available, username, suggestion }  (নেওয়া থাকলে suggestion হিসেবে ফাঁকা একটা username দেওয়া হয়)
+// -> { available, username, suggestion }  (returns an available username suggestion if taken)
 const USERNAME_RE = /^[a-z][a-z0-9_]{2,19}$/;
 
 const buildUsernameCandidates = base => {
     const out = [];
     const root = base.slice(0, 16);
     for (let i = 0; i < 8; i++) {
-        const n = String(Math.floor(Math.random() * 9000) + 100); // ৩-৪ অঙ্ক
+        const n = String(Math.floor(Math.random() * 9000) + 100); // 3-4 digits
         out.push(`${root}${n}`.slice(0, 20));
     }
     return out;
@@ -261,7 +261,7 @@ export const checkUsername = asyncHandler(async (req, res) => {
         );
     }
 
-    // নিজের pending signup (একই email) বাদ দিয়ে, অন্য কেউ আগে নিয়ে রাখলে সেটাও "নেওয়া" ধরা হয়
+    // Excluding own pending signup (same email), a username reserved by someone else is also treated as "taken"
     const isTaken = async names => {
         const [users, pendings] = await Promise.all([
             User.find({ username: { $in: names } })
@@ -321,7 +321,7 @@ export const resendOtp = asyncHandler(async (req, res) => {
             "Signup session expired. Please fill the form again."
         );
     }
-    // এর মধ্যে কেউ ওই ইমেইল/ইউজারনেম/ফোন নিয়ে নিলে নতুন কোড পাঠানো অর্থহীন
+    // Pointless to send a new code if someone else claimed that email/username/phone in the meantime
     await assertNotRegistered({
         email,
         username: existing.username,
@@ -353,7 +353,7 @@ export const verifyOtp = asyncHandler(async (req, res) => {
     const now = new Date();
     const maxAttempts = otpMaxAttempts();
 
-    // চেষ্টার সংখ্যা আগে বাড়ানো হয় (atomic), তাই একসাথে অনেক অনুমান পাঠিয়েও সীমা পার করা যায় না
+    // Increment attempt count first (atomic), so concurrent guesses cannot bypass the limit
     const pending = await PendingSignup.findOneAndUpdate(
         {
             email,
@@ -396,7 +396,7 @@ export const verifyOtp = asyncHandler(async (req, res) => {
         );
     }
 
-    // কোড একবারই ব্যবহার করা যায়: যে রিকোয়েস্ট ডকুমেন্ট মুছতে পারে, শুধু সে-ই account বানায়
+    // Code is single-use: only the request that successfully deletes the document creates the account
     const consumed = await PendingSignup.findOneAndDelete({
         _id: pending._id,
         otpHash: pending.otpHash
@@ -424,7 +424,7 @@ export const verifyOtp = asyncHandler(async (req, res) => {
             fullName: consumed.fullName,
             email: consumed.email,
             ...(consumed.phoneNumber ? { phoneNumber: consumed.phoneNumber } : {}),
-            password: consumed.passwordHash, // আগেই bcrypt hash করা
+            password: consumed.passwordHash, // Already bcrypt-hashed
             avatar: consumed.avatar || "",
             accountType: isBiz ? "business" : "user",
             businessStatus: isBiz ? (autoApprove ? "approved" : "pending") : "none",
@@ -433,7 +433,7 @@ export const verifyOtp = asyncHandler(async (req, res) => {
             ipAddress: getClientIp(req),
             loginHistory: [{ ipAddress: getClientIp(req) }]
         });
-        user.$locals.skipHash = true; // user.model.js-এর pre-save যেন আবার hash না করে
+        user.$locals.skipHash = true; // Prevent user.model.js pre-save hook from hashing again
         await user.save();
     } catch (err) {
         if (err?.code === 11000) {
@@ -442,7 +442,7 @@ export const verifyOtp = asyncHandler(async (req, res) => {
         throw err;
     }
 
-    // Business হিসেবে রেজিস্টার করলে স্বয়ংক্রিয়ভাবে Admin রিভিউ অনুরোধ তৈরি
+    // Automatically create an Admin review request when registering as a Business
     if (isBiz) {
         await BusinessRequest.create({
             user: user._id,
@@ -453,7 +453,7 @@ export const verifyOtp = asyncHandler(async (req, res) => {
         }).catch(err => console.error("[Business Signup Request]", err?.message || err));
     }
 
-    // নতুন ইউজারকে অফিশিয়াল Sync গ্রুপে যোগ ও Sync থেকে personal welcome মেসেজ পাঠানো
+    // Add new user to the official Sync group and send a personal welcome message from Sync
     await onboardNewUser(user, req.app.get("io"));
 
     const tokens = await issueTokens(user);
@@ -478,7 +478,7 @@ export const login = asyncHandler(async (req, res) => {
             { phoneNumber: identifier }
         ]
     });
-    // কোনটা ভুল সেটা বলা হয় না (user আছে কিনা জানতে না পারে; অফিশিয়াল সিস্টেম অ্যাকাউন্টেও লগইন বন্ধ)
+    // Don't reveal which field was wrong (prevents user enumeration; login to official system accounts is also disabled)
     if (!user || user.isOfficial || user.accountType === "sender" || !(await user.isPasswordCorrect(password))) {
         throw new ApiError(401, "Invalid credentials");
     }
@@ -514,13 +514,13 @@ export const login = asyncHandler(async (req, res) => {
     );
 });
 
-// ---------- পাসওয়ার্ড ভুলে গেলে (OTP দিয়ে রিসেট) ----------
-// ধাপ ১: POST /api/v1/auth/forgot-password/send-otp  { email }
-// ধাপ ২: POST /api/v1/auth/forgot-password/reset     { email, otp, newPassword }
-// গোপনীয়তা: ইমেইলটা আছে কিনা বোঝা যায় না, উত্তর সবসময় একই। আসল অ্যাকাউন্ট থাকলে তবেই কোড যায়।
+// ---------- Forgot password (reset via OTP) ----------
+// Step 1: POST /api/v1/auth/forgot-password/send-otp  { email }
+// Step 2: POST /api/v1/auth/forgot-password/reset     { email, otp, newPassword }
+// Privacy: always return the same response without revealing whether the email exists. Code is only sent if a real account exists.
 
 const RESET_TTL_MS = 60 * 60_000;
-// signup OTP আর reset OTP-র hash যেন কখনো মিলে না যায়, তাই আলাদা "namespace"
+// Separate "namespace" so signup OTP hashes and reset OTP hashes can never collide
 const resetKey = email => `reset:${email}`;
 const INVALID_RESET_CODE =
     "This code is invalid or has expired. Please request a new one.";
@@ -557,7 +557,7 @@ export const forgotPasswordSendOtp = asyncHandler(async (req, res) => {
         ipAddress: getClientIp(req)
     };
 
-    // cooldown ও সর্বোচ্চ-সংখ্যা atomic ভাবে যাচাই (একসাথে অনেক রিকোয়েস্ট এলেও একটাই ইমেইল যায়)
+    // Atomically enforce cooldown and max attempts (only one email sent even under concurrent requests)
     let doc = await PasswordReset.findOneAndUpdate(
         {
             email,
@@ -577,7 +577,7 @@ export const forgotPasswordSendOtp = asyncHandler(async (req, res) => {
             });
         } catch (err) {
             if (err?.code !== 11000) throw err;
-            // এখন কুলডাউনে বা সীমায় আটকে আছে: ইমেইল না পাঠিয়ে একই উত্তর
+            // Currently in cooldown or at limit: return the same response without sending an email
             return reply();
         }
     }
@@ -614,7 +614,7 @@ export const forgotPasswordReset = asyncHandler(async (req, res) => {
     const now = new Date();
     const maxAttempts = otpMaxAttempts();
 
-    // ভুল অনুমান ঠেকাতে চেষ্টা আগে বাড়ানো হয় (atomic)
+    // Increment attempts first (atomic) to prevent brute-force guessing
     const pending = await PasswordReset.findOneAndUpdate(
         { email, otpExpiresAt: { $gt: now }, attempts: { $lt: maxAttempts } },
         { $inc: { attempts: 1 } },
@@ -631,7 +631,7 @@ export const forgotPasswordReset = asyncHandler(async (req, res) => {
                 "Too many wrong attempts. Please request a new code."
             );
         }
-        // ডকুমেন্ট নেই বা মেয়াদ শেষ: কোনটা, সেটা আলাদা করে বলা হয় না
+        // Document missing or expired: do not distinguish between the two
         throw new ApiError(400, INVALID_RESET_CODE);
     }
 
@@ -645,7 +645,7 @@ export const forgotPasswordReset = asyncHandler(async (req, res) => {
         );
     }
 
-    // কোড একবারই চলে: যে রিকোয়েস্ট ডকুমেন্ট মুছতে পারে, শুধু সে-ই পাসওয়ার্ড বদলায়
+    // Code is single-use: only the request that deletes the document updates the password
     const consumed = await PasswordReset.findOneAndDelete({
         _id: pending._id,
         otpHash: pending.otpHash
@@ -655,7 +655,7 @@ export const forgotPasswordReset = asyncHandler(async (req, res) => {
     const user = await User.findById(consumed.userId).select("isBlocked");
     if (!user || user.isBlocked) throw new ApiError(400, INVALID_RESET_CODE);
 
-    // নতুন পাসওয়ার্ড বসানো + সব ডিভাইস লগআউট (refresh token মুছে, পুরনো access token-ও অকেজো)
+    // Set new password + log out all devices (clears refresh tokens and invalidates old access tokens)
     await User.updateOne(
         { _id: user._id },
         {
@@ -677,23 +677,23 @@ export const forgotPasswordReset = asyncHandler(async (req, res) => {
     );
 });
 
-// ---------- প্রোফাইল থেকে পাসওয়ার্ড বদলানো ----------
-// POST /api/v1/auth/change-password  { currentPassword, newPassword }   (লগইন লাগে)
-// বর্তমান ডিভাইস লগইন থাকে (নতুন token পায়); বাকি সব ডিভাইস লগআউট হয়।
+// ---------- Change password from profile ----------
+// POST /api/v1/auth/change-password  { currentPassword, newPassword }   (requires login)
+// Current device stays logged in (receives new token); all other devices are logged out.
 export const changePassword = asyncHandler(async (req, res) => {
     const { currentPassword, newPassword } = req.body;
 
     const user = await User.findById(req.user._id).select("+refreshTokens");
     if (!user || user.isOfficial || user.accountType === "sender") throw new ApiError(401, "Unauthorised request");
 
-    // 401 নয়, 400: নইলে ফ্রন্টএন্ড "session শেষ" ভেবে লগআউট করে দিত
+    // Use 400 instead of 401: otherwise the frontend would assume "session expired" and log the user out
     if (!(await user.isPasswordCorrect(currentPassword))) {
         throw new ApiError(400, "Current password is incorrect");
     }
 
     const changedAt = new Date();
     const password = await bcrypt.hash(newPassword, 10);
-    // changedAt-এর পরে ইস্যু হওয়ায় এই token বৈধ; পুরনো সব token (অন্য ডিভাইসের) অকেজো হয়
+    // Issued after changedAt so this token is valid; all older tokens (on other devices) become invalid
     const accessToken = user.generateAccessToken();
     const refreshToken = user.generateRefreshToken();
 
@@ -718,7 +718,7 @@ export const changePassword = asyncHandler(async (req, res) => {
     );
 });
 
-// POST /api/v1/auth/refresh   (cookie অথবা body.refreshToken) -> নতুন access token
+// POST /api/v1/auth/refresh   (cookie or body.refreshToken) -> new access token
 export const refresh = asyncHandler(async (req, res) => {
     const token = readRefreshToken(req);
     if (!token) throw new ApiError(401, "Refresh token is missing");
@@ -753,7 +753,7 @@ export const refresh = asyncHandler(async (req, res) => {
 });
 
 // POST /api/v1/auth/logout
-// access token মেয়াদ শেষ হয়ে গেলেও লগআউট যেন কাজ করে, তাই verifyJWT লাগে না
+// Skip verifyJWT so logout still works even if the access token has expired
 export const logout = asyncHandler(async (req, res) => {
     const token = readRefreshToken(req);
     if (token) {
@@ -764,7 +764,7 @@ export const logout = asyncHandler(async (req, res) => {
                 { $pull: { refreshTokens: hashToken(token) } }
             );
         } catch {
-            // token আগেই অকেজো, কিছু করার নেই
+            // Token is already invalid, nothing to do
         }
     }
     clearAuthCookies(res);

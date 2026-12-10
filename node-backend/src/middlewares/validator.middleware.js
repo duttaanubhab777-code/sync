@@ -1,5 +1,5 @@
-// req.body কে zod schema অনুযায়ী যাচাই করে। ভুল হলে প্রথম error message ফেরত দেয়।
-// (zod v4-এ error-এর তালিকা থাকে err.issues-এ, আগের err.errors আর নেই)
+// Validates req.body against the zod schema. Returns the first error message on failure.
+// (In zod v4, errors live in err.issues; the old err.errors no longer exists)
 export const validate = schema => async (req, res, next) => {
     try {
         req.body = await schema.parseAsync(req.body ?? {});

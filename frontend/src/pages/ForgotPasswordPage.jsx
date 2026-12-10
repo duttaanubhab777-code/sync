@@ -23,7 +23,7 @@ const formatTimer = total => {
 
 const emptyDigits = () => Array(OTP_LENGTH).fill("");
 
-// পাসওয়ার্ড ভুলে গেলে: ১) ইমেইল দিন -> কোড আসে  ২) কোড + নতুন পাসওয়ার্ড দিন
+// Forgot password flow: 1) enter email -> receive code  2) enter code + new password
 export default function ForgotPasswordPage() {
     const navigate = useNavigate();
     const location = useLocation();
@@ -95,7 +95,7 @@ export default function ForgotPasswordPage() {
                 otp: code,
                 newPassword
             });
-            // রিসেটে সব ডিভাইস লগআউট হয়; এই ডিভাইসে লগইন থাকলে পরিষ্কার করে লগইন পেজে পাঠানো
+            // Reset logs out all devices; if logged in on this device, clear session and redirect to the login page
             if (isAuthenticated) await signOut();
             navigate("/login", { replace: true, state: { passwordReset: true } });
         } catch (err) {

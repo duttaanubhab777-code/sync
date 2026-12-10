@@ -29,7 +29,7 @@ const cleanText = v =>
         .replace(/\s+/g, " ")
         .trim();
 
-// প্রথমবার ক্যাটাগরি তালিকা চাইলে আগে থেকে ঠিক করা ক্যাটাগরিগুলো বানিয়ে দেওয়া (Super Hero সবার আগে)
+// Seed default categories on first category list request (Super Hero first)
 let seeding = null;
 const seedDefaults = async () => {
     if ((await WallpaperCategory.estimatedDocumentCount()) > 0) return;
@@ -49,9 +49,9 @@ const seedDefaults = async () => {
     await seeding;
 };
 
-// এখন প্রতিটা wallpaper-এর একটা ক্যাটাগরি থাকা বাধ্যতামূলক।
-// আগের আপলোড করা (ক্যাটাগরি ছাড়া) wallpaper পেলে সেগুলো "Uncategorized" নামের একটা আসল ক্যাটাগরিতে রাখা হয়;
-// admin সেগুলো গুছিয়ে সরিয়ে ফেললে ক্যাটাগরিটা মুছে দিতে পারবে। আর কোনো wallpaper ক্যাটাগরি ছাড়া থাকবে না।
+// Every wallpaper is now required to belong to a category.
+// Any previously uploaded (uncategorized) wallpapers are placed in a real "Uncategorized" category;
+// once an admin organizes and moves them out, the category can be deleted. No wallpaper remains without a category.
 const adoptOrphans = async () => {
     const ids = (await WallpaperCategory.find().select("_id").lean()).map(c => c._id);
     if (!(await Wallpaper.exists({ category: { $nin: ids } }))) return;
@@ -70,7 +70,7 @@ const ensureCategories = async () => {
     await adoptOrphans();
 };
 
-// ক্যাটাগরি + প্রতিটায় কয়টা wallpaper
+// Categories + wallpaper count per category
 const buildCategoryStats = async list => {
     await ensureCategories();
     const cats = await WallpaperCategory.find().sort({ order: 1, createdAt: 1 }).lean();
@@ -89,7 +89,7 @@ const buildCategoryStats = async list => {
     };
 };
 
-// দেওয়া categoryId সত্যিই আছে কিনা যাচাই। ক্যাটাগরি বাধ্যতামূলক, খালি দেওয়া যাবে না
+// Verify that the given categoryId actually exists. Category is required and cannot be empty
 const resolveCategoryId = async raw => {
     if (raw === null || raw === undefined || raw === "") throw new ApiError(400, "Please choose a category");
     const id = assertObjectId(raw, "category id");
@@ -98,10 +98,10 @@ const resolveCategoryId = async raw => {
     return id;
 };
 
-// সবাইকে জানানো হয় যে wallpaper তালিকা/default বদলেছে (client নিজে নতুন করে আনবে)
+// Broadcast to everyone that the wallpaper list/default changed (clients will re-fetch)
 const broadcastChange = req => req.app.get("io")?.emit("wallpaper:changed", { at: Date.now() });
 
-// একাধিক isDefault থাকলে সবচেয়ে নতুন করে সেট করাটাই জেতে
+// If multiple isDefault entries exist, the most recently set one wins
 const pickDefaultId = list => {
     const defaults = list
         .filter(w => w.isDefault)
@@ -111,11 +111,11 @@ const pickDefaultId = list => {
 
 const loadAll = () => Wallpaper.find().sort({ createdAt: -1 }).lean();
 
-// ---------------- সব ইউজারের জন্য ----------------
+// ---------------- For all users ----------------
 
-// GET /api/v1/wallpapers : সব wallpaper + admin-এর default + আমার নিজের পছন্দ
+// GET /api/v1/wallpapers : all wallpapers + admin default + my personal choice
 export const listWallpapers = asyncHandler(async (req, res) => {
-    await ensureCategories(); // ক্যাটাগরি ছাড়া পুরোনো wallpaper থাকলে আগে সেগুলো ঠিক করে নেওয়া
+    await ensureCategories(); // Migrate any legacy uncategorized wallpapers first
     const list = await loadAll();
     const defaultId = pickDefaultId(list);
     const ids = new Set(list.map(w => String(w._id)));
@@ -132,14 +132,14 @@ export const listWallpapers = asyncHandler(async (req, res) => {
             categories: stats.categories,
             total: stats.total,
             defaultId,
-            // মুছে যাওয়া wallpaper বেছে রাখলে সেটা আর নেই, তাই default-এ ফেরত
+            // If the chosen wallpaper was deleted, fall back to default
             myChoice: mine && ids.has(mine) ? mine : null
         })
     );
 });
 
 // PUT /api/v1/wallpapers/me  { wallpaperId: "<id>" | null }
-// null = "Default" (admin যেটা ঠিক করবে সেটাই অনুসরণ করবে)
+// null = "Default" (follows whatever the admin sets)
 export const setMyWallpaper = asyncHandler(async (req, res) => {
     const { wallpaperId } = req.body || {};
 
@@ -156,9 +156,9 @@ export const setMyWallpaper = asyncHandler(async (req, res) => {
     res.status(200).json(new ApiResponse(200, { myChoice: id }, "Wallpaper updated"));
 });
 
-// ---------------- শুধু Admin / Super Admin ----------------
+// ---------------- Admin / Super Admin only ----------------
 
-// GET /api/v1/admin/wallpapers : তালিকা + কতজন কোনটা ব্যবহার করছে
+// GET /api/v1/admin/wallpapers : list + how many users are using each
 export const adminListWallpapers = asyncHandler(async (_req, res) => {
     await ensureCategories();
     const list = await Wallpaper.find()
@@ -183,7 +183,7 @@ export const adminListWallpapers = asyncHandler(async (_req, res) => {
             defaultId,
             categories: stats.categories,
             total: stats.total,
-            // যাদের নিজের কোনো পছন্দ নেই, তারা default ফলো করছে
+            // Users with no personal choice follow the default
             followingDefault: Math.max(0, totalUsers - chosenTotal),
             wallpapers: list.map(w => ({
                 ...toClient(w),
@@ -249,7 +249,7 @@ export const createWallpaper = asyncHandler(async (req, res) => {
 });
 
 // PATCH /api/v1/admin/wallpapers/:id  { name?, categoryId? }
-// নাম বদলানো এবং/অথবা অন্য ক্যাটাগরিতে নেওয়া (ক্যাটাগরি বাধ্যতামূলক, খালি করা যাবে না)
+// Rename and/or move to another category (category is required and cannot be cleared)
 export const renameWallpaper = asyncHandler(async (req, res) => {
     const id = assertObjectId(req.params.id, "wallpaper id");
     const body = req.body || {};
@@ -280,7 +280,7 @@ export const renameWallpaper = asyncHandler(async (req, res) => {
 });
 
 // PATCH /api/v1/admin/wallpapers/move  { ids: [...], categoryId: "<id>" }
-// একসাথে অনেকগুলো wallpaper এক ক্যাটাগরিতে সরানো (আগের ৫১টা গুছাতে এটাই কাজে লাগবে)
+// Move multiple wallpapers to one category at once (useful for organizing the earlier 51)
 export const moveWallpapers = asyncHandler(async (req, res) => {
     const { ids, categoryId } = req.body || {};
     if (!Array.isArray(ids) || ids.length === 0) throw new ApiError(400, "Select at least one wallpaper");
@@ -296,7 +296,7 @@ export const moveWallpapers = asyncHandler(async (req, res) => {
     );
 });
 
-// ---------------- ক্যাটাগরি (শুধু Admin / Super Admin) ----------------
+// ---------------- Categories (Admin / Super Admin only) ----------------
 
 const cleanCategoryName = raw => {
     const name = cleanText(raw);
@@ -305,7 +305,7 @@ const cleanCategoryName = raw => {
     return name;
 };
 
-// POST /api/v1/admin/wallpaper-categories  { name }  : নতুন ক্যাটাগরি সবসময় শেষে যোগ হয়
+// POST /api/v1/admin/wallpaper-categories  { name }  : new categories are always appended at the end
 export const createWallpaperCategory = asyncHandler(async (req, res) => {
     await ensureCategories();
     const name = cleanCategoryName(req.body?.name);
@@ -354,7 +354,7 @@ export const renameWallpaperCategory = asyncHandler(async (req, res) => {
 });
 
 // DELETE /api/v1/admin/wallpaper-categories/:id
-// ক্যাটাগরিতে wallpaper থাকলে মোছা যাবে না (আগে সেগুলো অন্য ক্যাটাগরিতে সরাতে হবে), কারণ ক্যাটাগরি ছাড়া wallpaper থাকতে পারে না
+// Cannot delete a category that still contains wallpapers (move them first), since uncategorized wallpapers are not allowed
 export const deleteWallpaperCategory = asyncHandler(async (req, res) => {
     const id = assertObjectId(req.params.id, "category id");
     const category = await WallpaperCategory.findById(id);
@@ -378,12 +378,12 @@ export const deleteWallpaperCategory = asyncHandler(async (req, res) => {
 });
 
 // PUT /api/v1/admin/wallpapers/default  { wallpaperId: "<id>" | null }
-// শুধু যারা "Default" ব্যবহার করছে তাদেরটাই বদলাবে। যারা নিজে বেছে নিয়েছে তাদের কিছু বদলাবে না,
-// কারণ default আলাদা করে সংরক্ষিত, ইউজারের পছন্দ User.wallpaperChoice-এ।
+// Only changes for users on "Default". Users with a custom choice are unaffected,
+// because default is stored separately from the user's choice in User.wallpaperChoice.
 export const setDefaultWallpaper = asyncHandler(async (req, res) => {
     const { wallpaperId } = req.body || {};
 
-    // সরানোর আগে যাচাই, যাতে ভুল id দিলে আগের default হারিয়ে না যায়
+    // Verify before clearing so an invalid id does not wipe out the previous default
     if (wallpaperId === null || wallpaperId === undefined || wallpaperId === "") {
         await Wallpaper.updateMany({ isDefault: true }, { $set: { isDefault: false } });
         broadcastChange(req);
@@ -412,7 +412,7 @@ export const deleteWallpaper = asyncHandler(async (req, res) => {
     if (!wallpaper) throw new ApiError(404, "Wallpaper not found");
     cleanupInBackground([wallpaper.image?.url]);
 
-    // এটা যারা বেছে রেখেছিল তারা "Default"-এ ফিরে যাবে
+    // Users who had selected this wallpaper will fall back to "Default"
     await User.updateMany({ wallpaperChoice: id }, { $set: { wallpaperChoice: null } });
 
     broadcastChange(req);

@@ -13,9 +13,9 @@ const toPositiveInt = (val, fallback, min, max) => {
     return Math.min(max, Math.max(min, Math.round(n)));
 };
 
-// Pure, unit-testable rate-limit evaluator (MongoDB hitWindow বাইরে থেকে পাস হয়)
-// Phase 2: first-party সেন্ডার সাধারণ দৈনিক কোটা থেকে অব্যাহতি পায় (তবে উচ্চ সেফটি সিলিং + অ্যালার্ট থাকে),
-// এবং OTP লিমিট শেয়ার্ড প্ল্যাটফর্ম সেন্ডারের বদলে আলাদা esAppId অনুযায়ী গোনা হয়।
+// Pure, unit-testable rate-limit evaluator (MongoDB hitWindow is injected externally)
+// Phase 2: first-party senders are exempt from the standard daily quota (with a high safety ceiling + alert),
+// and OTP limits are counted per esAppId rather than against the shared platform sender.
 export const evaluateMessageLimits = async ({
     sender,
     recipientKey,
@@ -31,7 +31,7 @@ export const evaluateMessageLimits = async ({
 
     if (!firstParty) {
         const dailyQuota = Math.max(10, Number(sender.dailyQuota) || 500);
-        // সেন্ডার-প্রতি মিনিটে ৬০ এবং দৈনিক কোটা (পুরনো আচরণ ১০০% অপরিবর্তিত)
+        // 60/min per sender and daily quota (legacy behavior 100% unchanged)
         await Promise.all([
             hitWindow(`msg:min:${sid}`, 60, 60),
             hitWindow(`msg:day:${sid}`, dailyQuota, 86400)
@@ -47,7 +47,7 @@ export const evaluateMessageLimits = async ({
         return { mode: "standard", firstParty: false, appScope: null };
     }
 
-    // First-party প্ল্যাটফর্ম সেফটি সিলিং (অসীম নয় — উচ্চ সীমা + ৮০%-এ সতর্কতা)
+    // First-party platform safety ceiling (not unlimited — high limit + warning at 80%)
     const minCeiling = toPositiveInt(env.SYNC_FIRST_PARTY_PER_MIN_CEILING, 600, 60, 10000);
     const dayCeiling = toPositiveInt(
         sender.safetyDailyCeiling ?? env.SYNC_FIRST_PARTY_DAILY_CEILING,
@@ -63,7 +63,7 @@ export const evaluateMessageLimits = async ({
     ]);
 
     if (dayRes?.count >= alertThreshold) {
-        // দিনে একবার সেফটি অ্যালার্ট লগ
+        // Log safety alert once per day
         const alertHit = await hitWindow(`fp:alert:${sid}`, 1000000, 86400);
         if (alertHit?.count === 1) {
             logger.warn("[Sync FirstParty Safety Alert]", {
@@ -75,7 +75,7 @@ export const evaluateMessageLimits = async ({
         }
     }
 
-    // esAppId অনুযায়ী প্রতি অ্যাপের আলাদা কাউন্টিং (এক অ্যাপ অন্য অ্যাপের কোটা খেতে পারবে না)
+    // Per-app counting by esAppId (one app cannot exhaust another app's quota)
     const cleanAppId = sanitizeEsAppId(esAppId);
     const appScope = cleanAppId ? `app:${cleanAppId}` : `fp:${sid}`;
 

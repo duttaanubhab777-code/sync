@@ -5,13 +5,13 @@ import { Conversation } from "../../models/conversation.model.js";
 export const registerPresenceHandlers = (io, socket) => {
     const userId = socket.user.id;
 
-    // ১. কানেক্ট হলে অনলাইন কাউন্টার বাড়ানো
+    // 1. Increment online counter on connect
     const { isFirstConnection } = addUserConnection(userId);
 
     Conversation.find({ members: userId }, { members: 1 })
         .lean()
         .then(convs => {
-            // নিজের জন্য: আমার চ্যাটের কোন কোন মানুষ এখন অনলাইনে (নতুন ফোন/ট্যাব খুললে কাজে লাগে)
+            // For self: which contacts from my chats are currently online (useful when opening a new phone/tab)
             const onlineUserIds = new Set();
             for (const c of convs) {
                 for (const m of c.members) {
@@ -23,7 +23,7 @@ export const registerPresenceHandlers = (io, socket) => {
                 onlineUserIds: [...onlineUserIds]
             });
 
-            // অন্যদের জন্য: আমি এইমাত্র অনলাইনে এলাম
+            // For others: broadcast that I just came online
             if (isFirstConnection && convs.length > 0) {
                 const rooms = convs.map(c => `conv:${c._id.toString()}`);
                 socket.to(rooms).emit("presence:update", {
@@ -35,9 +35,9 @@ export const registerPresenceHandlers = (io, socket) => {
         })
         .catch(() => {});
 
-    // ২. typing শুরু ও শেষ
-    // socket.rooms.has(...) দিয়ে দেখা হয় ইউজার সত্যিই ওই চ্যাটের সদস্য কিনা (নইলে যে কেউ অন্যের চ্যাটে typing পাঠাতে পারত)
-    // activity: "typing" | "recording" (ভয়েস রেকর্ড হচ্ছে) — অন্য কিছু এলে "typing" ধরা হয়
+    // 2. Typing start and stop
+    // Check socket.rooms.has(...) to ensure the user is actually a member of that chat (prevents spoofing typing events)
+    // activity: "typing" | "recording" (recording voice) — defaults to "typing" for any other value
     const emitTyping = (conversationId, isTyping, activity) => {
         if (!conversationId) return;
         const room = `conv:${conversationId}`;
@@ -57,7 +57,7 @@ export const registerPresenceHandlers = (io, socket) => {
         emitTyping(conversationId, false)
     );
 
-    // ৩. অ্যাপ বন্ধ বা ইন্টারনেট কেটে গেলে
+    // 3. When the app closes or internet disconnects
     socket.on("disconnect", async () => {
         const { isCompletelyOffline } = removeUserConnection(userId);
         if (!isCompletelyOffline) return;

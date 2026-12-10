@@ -1,10 +1,10 @@
-// Render ফ্রি প্ল্যানে SMTP বন্ধ, তাই ইমেইল পাঠানোর কাজ PythonAnywhere-এর mail relay-কে দেওয়া হয়।
-//   Node (Render) --POST /mail/send + X-Relay-Key--> Flask (PythonAnywhere) --Gmail SMTP--> ইউজার
-// দরকারি .env: PYTHON_SERVICE_URL, MAIL_RELAY_SECRET (Python-এর config.py-র সাথে হুবহু এক)
+// SMTP is blocked on Render's free plan, so email delivery is delegated to the PythonAnywhere mail relay.
+//   Node (Render) --POST /mail/send + X-Relay-Key--> Flask (PythonAnywhere) --Gmail SMTP--> User
+// Required .env: PYTHON_SERVICE_URL, MAIL_RELAY_SECRET (must match Python's config.py exactly)
 
-// Python relay দুটো SMTP port চেষ্টা করে (প্রতিটায় ১২ সেকেন্ড), তাই এর চেয়ে বেশি অপেক্ষা
+// Python relay tries two SMTP ports (12s each), so wait longer than that
 const RELAY_TIMEOUT_MS = 30_000;
-// relay-র body সীমা ৮ KB, তাই HTML ছোট রাখতে হবে (test-এ এটা যাচাই করা আছে)
+// Relay body limit is 8 KB, so keep HTML compact (verified in tests)
 export const MAX_MAIL_HTML_BYTES = 6_000;
 
 const isProd = () =>
@@ -40,9 +40,9 @@ const escapeHtml = s =>
             })[c]
     );
 
-// Gmail-এর "Copy code" বোতাম Gmail নিজেই ঠিক করে (গ্যারান্টি নেই); তবে সাধারণ, পরিষ্কার OTP মেইলে
-// (লেখা + আলাদা লাইনে শুধু কোড + "valid for N minutes") সেটা আসার সম্ভাবনা সবচেয়ে বেশি।
-// Subject-এ কোড রাখা হয় না, আর মেইল সাধারণ লেখার মতো রাখা হয় (spam filter-এর জন্য ভালো)।
+// Gmail's "Copy code" button is decided by Gmail itself (no guarantee); however, a simple, clean OTP email
+// (text + code alone on its own line + "valid for N minutes") has the highest chance of triggering it.
+// Keep the code out of the Subject and format the email like plain text (better for spam filters).
 const buildCodeEmail = ({ fullName, otp, minutes, intro, ignoreNote }) => {
     const name = escapeHtml(String(fullName || "User").split(" ")[0]);
     const code = escapeHtml(otp);
@@ -69,7 +69,7 @@ export const buildOtpEmail = ({ fullName, otp, minutes }) => {
     return { subject: "Your OTP to verify your Sync account", html };
 };
 
-// পাসওয়ার্ড রিসেটের ইমেইল (relay-র ৮ KB সীমার ভেতরে ছোট HTML)
+// Password reset email (compact HTML within the relay's 8 KB limit)
 export const buildPasswordResetEmail = ({ fullName, otp, minutes }) => {
     const html = buildCodeEmail({
         fullName,
@@ -82,7 +82,7 @@ export const buildPasswordResetEmail = ({ fullName, otp, minutes }) => {
     return { subject: "Your OTP to reset your Sync password", html };
 };
 
-// relay-এর JSON error-কে MailRelayError বানানো (secret বা পুরো body কখনো log হয় না)
+// Convert relay JSON error into MailRelayError (secret and full body are never logged)
 const relayFailure = (status, body) => {
     const message = String(body?.message || "").slice(0, 200);
     if (status === 403)
@@ -122,10 +122,10 @@ export const sendMail = async ({ to, subject, html, fromName }) => {
             "X-Relay-Key": process.env.MAIL_RELAY_SECRET
         },
         body: JSON.stringify({ to, subject, html, fromName }),
-        redirect: "error" // redirect হলে secret অন্য জায়গায় চলে যেতে পারে
+        redirect: "error" // Redirects could leak the secret elsewhere
     };
 
-    // শুধু কানেকশন-ব্যর্থতায় একবার আবার চেষ্টা; timeout হলে আর না (ইউজারকে বেশিক্ষণ বসিয়ে রাখা হবে না)
+    // Retry once only on connection failure; do not retry on timeout (avoid keeping the user waiting too long)
     let lastError;
     for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -151,7 +151,7 @@ export const sendMail = async ({ to, subject, html, fromName }) => {
     );
 };
 
-// signup OTP ইমেইল। লোকাল ডেভেলপমেন্টে relay না থাকলে OTP কনসোলে ছাপা হয় (প্রোডাকশনে কখনো না)।
+// Signup OTP email. In local development without a relay, prints OTP to console (never in production).
 export const sendOtpEmail = async ({ to, fullName, otp, minutes }) => {
     if (!isMailRelayConfigured() && !isProd()) {
         console.log(`[DEV][OTP] ${to} -> ${otp}  (mail relay not configured)`);
@@ -161,7 +161,7 @@ export const sendOtpEmail = async ({ to, fullName, otp, minutes }) => {
     return sendMail({ to, subject, html, fromName: "Sync" });
 };
 
-// পাসওয়ার্ড রিসেট OTP। লোকাল ডেভেলপমেন্টে relay না থাকলে কনসোলে ছাপা হয়।
+// Password reset OTP. In local development without a relay, prints to console.
 export const sendPasswordResetEmail = async ({ to, fullName, otp, minutes }) => {
     if (!isMailRelayConfigured() && !isProd()) {
         console.log(`[DEV][RESET OTP] ${to} -> ${otp}  (mail relay not configured)`);

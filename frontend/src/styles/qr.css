@@ -1,5 +1,5 @@
 /* ==========================================================================
-   QR code (My code + Scan) — Sync ব্র্যান্ড রঙ
+   QR code (My code + Scan) — Sync brand colors
    ========================================================================== */
 .sync-qr-modal { max-width: 440px; }
 
@@ -141,7 +141,7 @@
 .sync-qrscan-hint.is-warn { color: #ffd37a; }
 .sync-qrscan > .sync-btn { width: 100%; max-width: 320px; }
 
-/* ---- /u/<username> লোডিং পেজ ---- */
+/* ---- /u/<username> loading page ---- */
 .sync-userlink {
     flex: 1;
     min-height: 60vh;
@@ -161,7 +161,7 @@
     .sync-qrscan-line { animation: none; top: 50%; }
 }
 
-/* ---- চ্যাট লিস্টের floating QR বাটন (মোবাইল): নতুন-চ্যাট বাটনের ঠিক ওপরে ছোট করে ---- */
+/* ---- Floating QR button on chat list (mobile): compact, right above new-chat button ---- */
 .sync-fab-qr { display: none; }
 @media (max-width: 820px), (max-height: 540px) {
     .sync-fab-qr {
@@ -182,7 +182,7 @@
         transition: transform 0.28s var(--ease), opacity 0.2s;
     }
     .sync-fab-qr:active { transform: scale(0.92); }
-    /* মেনু খুললে বা স্ক্রলে লুকালে QR বাটনও সরে যায় */
+    /* QR button also hides when menu opens or hidden on scroll */
     .sync-fab-root.is-open .sync-fab-qr { opacity: 0; pointer-events: none; transform: scale(0.6); }
     .sync-fab-root.is-hidden:not(.is-open) .sync-fab-qr { transform: translateY(150px) scale(0.7); opacity: 0; pointer-events: none; animation: none; }
 }

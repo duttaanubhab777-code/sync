@@ -1,10 +1,10 @@
 /* ==========================================================================
    Sync — Admin Panel Pro
-   Admin / Super Admin dashboard-এর নতুন প্রফেশনাল ডিজাইন (Desktop + Mobile)
-   - Desktop: বাঁ পাশে sticky sidebar menu + ডানে কনটেন্ট
-   - Mobile : sticky স্ক্রলযোগ্য tab bar, 2-column stat grid, touch-friendly বাটন
-   - শুধু transform/opacity অ্যানিমেট; backdrop-filter নেই → lag হয় না
-   এই ফাইল সবার শেষে import হয়, তাই আগের admin স্টাইল override করে।
+   New professional design for Admin / Super Admin dashboard (Desktop + Mobile)
+   - Desktop: sticky left sidebar menu + right content
+   - Mobile : sticky scrollable tab bar, 2-column stat grid, touch-friendly buttons
+   - Animates transform/opacity only; no backdrop-filter -> zero lag
+   Imported last so it overrides previous admin styles.
    ========================================================================== */
 
 .sync-admin-page {
@@ -726,7 +726,7 @@
     .sync-admin-section { gap: 14px; }
     .sync-admin-section-head { align-items: flex-start; }
 
-    /* Stats: 2 column, শেষ কার্ড পুরো প্রস্থ */
+    /* Stats: 2 columns, last card spans full width */
     .sync-admin-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .sync-admin-stats-grid > .sync-stat-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
@@ -788,7 +788,7 @@
     .sync-stat-sub { font-size: 0.68rem; }
 }
 
-/* কম গতি পছন্দ করলে অ্যানিমেশন বন্ধ */
+/* Disable animations when reduced motion is preferred */
 @media (prefers-reduced-motion: reduce) {
     .sync-admin-page,
     .sync-admin-page * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

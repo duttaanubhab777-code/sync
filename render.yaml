@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    # Root directory ফাঁকা (repo root), কারণ একটাই Web Service থেকে frontend/dist ও node-backend একসাথে চলবে
+    # Leave Root directory blank (repo root), since a single Web Service serves both frontend/dist and node-backend together
     buildCommand: npm --prefix frontend install --include=dev && npm --prefix frontend run build && npm --prefix node-backend install
     startCommand: npm --prefix node-backend start
     healthCheckPath: /health
@@ -52,7 +52,7 @@ services:
       # Signup OTP mail: must exactly match MAIL_RELAY_SECRET in python-service/config.py (24+ chars)
       - key: MAIL_RELAY_SECRET
         sync: false
-      # একাধিক Super Admin দিতে চাইলে কমা দিয়ে আলাদা করে দাও: a@gmail.com,b@gmail.com
+      # To specify multiple Super Admins, separate them with commas: a@gmail.com,b@gmail.com
       - key: SUPER_ADMIN_EMAILS
         sync: false
       - key: SUPER_ADMIN_EMAIL
@@ -65,8 +65,8 @@ services:
       - key: VAPID_SUBJECT
         value: mailto:sync93346@gmail.com
       # Android App Push Notifications (Firebase Service Account)
-      # ডাউনলোড করা Firebase private key JSON ফাইলটা পুরোটা FIREBASE_SERVICE_ACCOUNT_JSON-এ পেস্ট করো
-      # অথবা নিচের FIREBASE_CLIENT_EMAIL ও FIREBASE_PRIVATE_KEY আলাদাভাবে দাও
+      # Paste the entire downloaded Firebase private key JSON file into FIREBASE_SERVICE_ACCOUNT_JSON
+      # Or provide FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY separately below
       - key: FIREBASE_PROJECT_ID
         value: "sync-34886"
       - key: FIREBASE_SERVICE_ACCOUNT_JSON
@@ -75,6 +75,6 @@ services:
         sync: false
       - key: FIREBASE_PRIVATE_KEY
         sync: false
-      # প্রতিটা commit মেসেজ অটো অ্যানাউন্সমেন্ট (GitHub secret COMMIT_ANNOUNCE_SECRET-এর সাথে এক মান)
+      # Auto-announce every commit message (must match the GitHub secret COMMIT_ANNOUNCE_SECRET)
       - key: COMMIT_ANNOUNCE_SECRET
         sync: false

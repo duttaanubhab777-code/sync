@@ -6,7 +6,7 @@ import PollIcon from "./PollIcon.jsx";
 import { buildMemberMap, resolvePerson } from "./people.js";
 import { pushBackHandler } from "../../services/backNavigation.js";
 
-/** কোন অপশনে কে ভোট দিয়েছে — অপশন অনুযায়ী গ্রুপ করা তালিকা */
+/** Who voted for which option — list grouped by option */
 export function PollVotersList({ poll, members, myId }) {
     const map = useMemo(() => buildMemberMap(members), [members]);
     const total = (poll?.options || []).reduce(
@@ -57,7 +57,7 @@ export function PollVotersList({ poll, members, myId }) {
     );
 }
 
-/** পোল কার্ড থেকে খোলা স্বতন্ত্র ভোটার শিট */
+/** Standalone voters sheet opened from a poll card */
 export default function PollVotersSheet({ poll, members, myId, onClose }) {
     useEffect(() => {
         const off = pushBackHandler(() => {

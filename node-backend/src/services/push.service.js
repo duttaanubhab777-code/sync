@@ -10,7 +10,7 @@ let webPushConfigured = false;
 let webPushWarned = false;
 let fcmWarned = false;
 
-// ক্যাশ করা Google OAuth2 access token (FCM HTTP v1 এর জন্য)
+// Cached Google OAuth2 access token (for FCM HTTP v1)
 let cachedFcmToken = {
     accessToken: "",
     expiresAtMs: 0,
@@ -41,7 +41,7 @@ const tryParseJson = raw => {
     const trimmed = raw.trim();
     try {
         if (trimmed.startsWith("{")) return JSON.parse(trimmed);
-        // কেউ base64 করে পুরো JSON দিলে সেটাও পড়া যাবে
+        // Also supports passing the entire JSON base64-encoded
         const decoded = Buffer.from(trimmed, "base64").toString("utf8").trim();
         if (decoded.startsWith("{")) return JSON.parse(decoded);
     } catch {
@@ -50,9 +50,9 @@ const tryParseJson = raw => {
     return null;
 };
 
-// Render বা .env থেকে Firebase Service Account এর তথ্য বের করা।
-// ইউজার চাইলে পুরো ডাউনলোড করা JSON ফাইলটা `FIREBASE_SERVICE_ACCOUNT_JSON`-এ দিতে পারে,
-// অথবা আলাদাভাবে `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` দিতে পারে।
+// Extract Firebase Service Account credentials from Render or .env.
+// Users can either provide the full downloaded JSON file in `FIREBASE_SERVICE_ACCOUNT_JSON`,
+// or provide `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` separately.
 export const resolveFcmCredentials = (env = process.env) => {
     const rawJson =
         env.FIREBASE_SERVICE_ACCOUNT_JSON ||
@@ -151,7 +151,7 @@ const getFcmAccessToken = async creds => {
     return accessToken;
 };
 
-// FCM HTTP v1 এর `data` ম্যাপে সব মান অবশ্যই string হতে হয়
+// All values in the FCM HTTP v1 `data` map must be strings
 export const buildFcmDataMap = (payload = {}) => {
     const nested =
         payload.data && typeof payload.data === "object" ? payload.data : {};
@@ -170,12 +170,12 @@ export const buildFcmDataMap = (payload = {}) => {
         conversationId: nested.conversationId || payload.conversationId || "",
         messageId: nested.messageId || payload.messageId || "",
         noticeId: nested.noticeId || payload.noticeId || "",
-        // push পৌঁছানোর প্রমাণ ("delivered" ডাবল টিক): Android native service এটা দিয়ে সার্ভারকে জানায়
+        // Proof of push delivery ("delivered" double tick): Android native service uses this to notify the server
         ackToken: nested.ackToken || "",
         ackUserId: nested.ackUserId || "",
         ackUrl: nested.ackUrl || "",
         storyId: nested.storyId || payload.storyId || "",
-        // Android অ্যাপ আপডেট নোটিফিকেশন (type = "app_update") এর তথ্য
+        // Android app update notification payload (type = "app_update")
         build: payload.build || nested.build || "",
         version: payload.version || nested.version || "",
         downloadUrl: payload.downloadUrl || nested.downloadUrl || "",
@@ -184,7 +184,7 @@ export const buildFcmDataMap = (payload = {}) => {
             nested.url ||
             payload.url ||
             (nested.conversationId ? `/chats/${nested.conversationId}` : "/"),
-        // অ্যাপ আইকনের badge সংখ্যা (০ হলেও পাঠানো হয়, যাতে badge মুছে যায়)
+        // App icon badge count (sent even when 0 so the badge gets cleared)
         badgeCount:
             payload.badgeCount === undefined || payload.badgeCount === null
                 ? ""
@@ -229,7 +229,7 @@ const configureWebPush = () => {
 export const getVapidPublicKey = () => process.env.VAPID_PUBLIC_KEY || "";
 
 export const savePushSubscription = async (userId, subscription) => {
-    // ১. Android অ্যাপের Native FCM Token রেজিস্ট্রেশন
+    // 1. Native FCM Token registration for the Android app
     const rawFcmToken =
         typeof subscription?.fcmToken === "string"
             ? subscription.fcmToken.trim()
@@ -260,7 +260,7 @@ export const savePushSubscription = async (userId, subscription) => {
         );
     }
 
-    // ২. ব্রাউজার / PWA এর Web Push রেজিস্ট্রেশন
+    // 2. Web Push registration for browser / PWA
     if (
         !subscription?.endpoint ||
         !subscription?.keys?.p256dh ||
@@ -381,7 +381,7 @@ const deliverFcm = async (item, payload) => {
     }
 };
 
-// একটা subscription-এ পাঠানো (Web Push বা Android FCM)। মেয়াদ-শেষ (404/410) হলে DB থেকে মুছে দেয়
+// Send to a single subscription (Web Push or Android FCM). Removes expired subscriptions (404/410) from DB
 const deliver = async (item, payload, body, options) => {
     if (isFcmItem(item)) {
         return deliverFcm(item, payload);
@@ -428,13 +428,13 @@ export const sendPushToUser = async (userId, payload, options = {}) => {
     return results.filter(Boolean).length;
 };
 
-// সব ইউজারের সব ডিভাইসে (block করা ইউজার ও excludeUserId বাদে) পাঠানো, ৫০টা করে একসাথে
+// Send to all devices of all users (excluding blocked users and excludeUserId), in batches of 50
 export const sendPushToAll = async (payload, options = {}) => {
     const canWeb = options.fcmOnly ? false : configureWebPush();
     const canFcm = isFcmConfigured();
     if (!canWeb && !canFcm) return { sent: 0, total: 0, skipped: true };
 
-    // fcmOnly = true হলে শুধু Android অ্যাপের (FCM) ডিভাইসে যায়, ব্রাউজার/PWA-তে যায় না
+    // If fcmOnly = true, sends only to Android app (FCM) devices, not browser/PWA
     const { excludeUserId, fcmOnly, ...pushOptions } = options;
     const blocked = await User.find({ isBlocked: true }, { _id: 1 }).lean();
     const excludedIds = blocked.map(u => u._id);

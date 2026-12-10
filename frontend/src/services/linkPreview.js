@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 
-// WhatsApp-এর মত লিংক preview: সার্ভার থেকে title/description/image আনে।
-// একই লিংক বারবার এলে (চ্যাট লোড, স্ক্রল, re-render) নেটওয়ার্কে যায় না, আর একসাথে সর্বোচ্চ ৩টা রিকোয়েস্ট চলে।
+// WhatsApp-style link preview: fetches title/description/image from the server.
+// Avoids redundant network calls for repeated links (chat load, scroll, re-render), capped at 3 concurrent requests.
 const MAX_PARALLEL = 3;
 const STORE_KEY = "sync_link_previews_v1";
 const STORE_MAX = 80;
@@ -11,7 +11,7 @@ const inflight = new Map(); // url -> Promise
 const queue = [];
 let running = 0;
 
-// ট্যাব রিলোডেও যেন আবার আনতে না হয়, তাই sessionStorage-এ ছোট করে রাখা
+// Store a compact cache in sessionStorage to avoid refetching on tab reload
 const loadStore = () => {
     try {
         const raw = JSON.parse(sessionStorage.getItem(STORE_KEY) || "{}");
@@ -63,7 +63,7 @@ export const fetchLinkPreview = url => {
                 saveStore();
                 resolve(value);
             } catch {
-                // নেটওয়ার্ক/৪২৯ এরর cache করি না — পরে আবার চেষ্টা হতে পারে
+                // Do not cache network/429 errors — they may succeed on a later retry
                 resolve(null);
             }
         });

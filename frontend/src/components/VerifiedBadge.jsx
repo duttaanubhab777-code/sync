@@ -1,11 +1,11 @@
 import React from "react";
 
 /**
- * ভেরিফায়েড SVG ব্যাজ (কোনো কীবোর্ড টিক বা ইমোজি নয়):
- *  - variant="group"        -> সবুজ ভেরিফায়েড টিক (অফিশিয়াল Sync গ্রুপের জন্য)
- *  - variant="official"     -> নীল ভেরিফায়েড টিক (অফিশিয়াল Sync পার্সোনাল অ্যাকাউন্টের জন্য)
- *  - variant="business"     -> সোনালি ভেরিফায়েড টিক (Admin-অনুমোদিত Business অ্যাকাউন্টের জন্য)
- *  - variant="email_sender" -> ইন্ডিগো এনভেলপ সিল (Email Sender প্ল্যাটফর্মের মাধ্যমে পাঠানো অ্যাপ মেসেজের জন্য)
+ * Verified SVG badge (never a keyboard checkmark or emoji):
+ *  - variant="group"        -> Green verified tick (for the official Sync group)
+ *  - variant="official"     -> Blue verified tick (for the official Sync personal account)
+ *  - variant="business"     -> Gold verified tick (for Admin-approved Business accounts)
+ *  - variant="email_sender" -> Indigo envelope seal (for app messages sent via the Email Sender platform)
  */
 export default function VerifiedBadge({
     variant = "group",
@@ -48,13 +48,13 @@ export default function VerifiedBadge({
                 xmlns="http://www.w3.org/2000/svg"
                 aria-hidden="true"
             >
-                {/* স্ক্যালপড ভেরিফায়েড সিল ব্যাকগ্রাউন্ড */}
+                {/* Scalloped verified seal background */}
                 <path
                     className="sync-verified-seal"
                     d="M12 1.75l2.37 1.78 2.95-.28 1.24 2.7 2.7 1.24-.28 2.95L22.25 12l-1.78 2.37.28 2.95-2.7 1.24-1.24 2.7-2.95-.28L12 22.25l-2.37-1.78-2.95.28-1.24-2.7-2.7-1.24.28-2.95L1.75 12l1.78-2.37-.28-2.95 2.7-1.24 1.24-2.7 2.95.28L12 1.75z"
                 />
                 {mode === "email_sender" ? (
-                    /* Email Sender-এর আলাদা সাদা এনভেলপ SVG চিহ্ন */
+                    /* Dedicated white envelope SVG icon for Email Sender */
                     <g
                         stroke="#ffffff"
                         strokeWidth="1.9"
@@ -65,7 +65,7 @@ export default function VerifiedBadge({
                         <path d="M7.4 9.1l4.6 3.5 4.6-3.5" />
                     </g>
                 ) : (
-                    /* ভেতরের পরিষ্কার সাদা SVG টিক */
+                    /* Crisp inner white SVG checkmark */
                     <path
                         className="sync-verified-check"
                         d="M8.4 12.25l2.35 2.35 4.95-5.15"

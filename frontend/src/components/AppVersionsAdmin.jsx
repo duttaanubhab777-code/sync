@@ -28,7 +28,7 @@ const statusText = u => {
     return `${u.behind} version${u.behind === 1 ? "" : "s"} behind`;
 };
 
-// Admin / Super Admin: কে কোন Android build-এ, latest থেকে কত পিছনে, আর আপডেট মেসেজ পাঠানো (অফিশিয়াল Sync থেকে, গ্রুপে নয়)
+// Admin / Super Admin: see which Android build each user is on, how far behind latest, and send update notices (from official Sync, not in groups)
 export default function AppVersionsAdmin({ flashError, flashSuccess }) {
     const [filter, setFilter] = useState("all");
     const [searchInput, setSearchInput] = useState("");
@@ -37,7 +37,7 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [selected, setSelected] = useState(() => new Set());
-    // null | "outdated" | "appUnknown" = পেজ নির্বিশেষে ওই গ্রুপের সবাই (সার্ভার নিজে তালিকা বানায়)
+    // null | "outdated" | "appUnknown" = everyone in that cohort across all pages (server builds the list)
     const [allTarget, setAllTarget] = useState(null);
     const [composeOpen, setComposeOpen] = useState(false);
     const [title, setTitle] = useState("");
@@ -65,7 +65,7 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
         } finally {
             setLoading(false);
         }
-        // flashError প্রতি রেন্ডারে নতুন ফাংশন, তাই dependency-তে নেই
+        // flashError is recreated every render, so omit it from dependencies
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filter, search, page]);
 
@@ -100,7 +100,7 @@ export default function AppVersionsAdmin({ flashError, flashSuccess }) {
         });
     };
 
-    // আপডেট লাগে না (up to date) বা অ্যাপই নেই (web only) এমন ইউজারকে আপডেট মেসেজ পাঠানো যায় না
+    // Cannot send update messages to users who are already up to date or web-only (no app)
     const canSelect = u => u.status === "outdated" || u.status === "appUnknown";
     const eligible = users.filter(canSelect);
     const pageAllSelected =

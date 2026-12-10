@@ -1,6 +1,6 @@
 import { ApiError } from "./ApiError.js";
 
-// ফিশিং ও ভুয়া ব্র্যান্ড ঠেকাতে সংরক্ষিত নামের তালিকা
+// Reserved names list to prevent phishing and impersonated brands
 const DEFAULT_RESERVED = [
     "sync",
     "syncapp",
@@ -40,7 +40,7 @@ const DEFAULT_RESERVED = [
     "government"
 ];
 
-// অ্যাডমিনকে বাড়তি সতর্ক করার মতো শব্দ (নামে থাকলে review flag ওঠে)
+// Keywords that alert admins for extra scrutiny (triggers review flag if present in name)
 const REVIEW_KEYWORDS = [
     "sync",
     "bank",
@@ -56,10 +56,10 @@ const REVIEW_KEYWORDS = [
     "auth"
 ];
 
-// অদৃশ্য/শূন্য-প্রস্থ Unicode অক্ষর সরিয়ে NFKC নরমালাইজেশন (lookalike ঠেকাতে)
+// Strip invisible/zero-width Unicode characters and apply NFKC normalization (to prevent lookalikes)
 const INVISIBLE_RE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g;
 
-// লাতিন, বাংলা, দেবনাগরী অক্ষর, সংখ্যা, স্পেস এবং সাধারণ চিহ্ন (. - & ') অনুমোদিত
+// Allows Latin, Bengali, and Devanagari letters, digits, spaces, and common punctuation (. - & ')
 const ALLOWED_NAME_RE = /^[\p{Script=Latin}\p{Script=Bengali}\p{Script=Devanagari}0-9 .&'-]+$/u;
 
 export const normalizeBusinessName = raw =>
@@ -114,7 +114,7 @@ export const assertBusinessNameAllowed = raw => {
     return clean;
 };
 
-// ওয়েবসাইট URL যাচাই ও নরমালাইজেশন ("acme.com" -> "https://acme.com")
+// Website URL validation and normalization ("acme.com" -> "https://acme.com")
 export const normalizeWebsiteUrl = raw => {
     const text = String(raw ?? "").trim();
     if (!text) return "";

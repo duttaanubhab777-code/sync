@@ -78,20 +78,20 @@ export default function RegisterPage() {
     const [showPass, setShowPass] = useState(false);
     const [localError, setLocalError] = useState("");
 
-    // প্রোফাইল ছবি (অ্যাকাউন্ট তৈরি হওয়ার পরপরই আপলোড হয়)
+    // Profile photo (uploaded right after account creation)
     const [avatarFile, setAvatarFile] = useState(null);
     const [avatarPreview, setAvatarPreview] = useState("");
     const [finishing, setFinishing] = useState(false);
     const finishingRef = useRef(false);
 
-    // username: ইমেইল থেকে নিজে নিজে তৈরি হয়; ইউজার হাত দিলে (touched) আর বদলায় না
+    // username: auto-generated from email; stops auto-updating once the user edits it (touched)
     const [usernameTouched, setUsernameTouched] = useState(false);
     const [usernameStatus, setUsernameStatus] = useState("idle"); // idle | checking | available | taken | invalid
     const [usernameSuggestion, setUsernameSuggestion] = useState("");
     const usernameCache = useRef(new Map());
     const [infoMessage, setInfoMessage] = useState("");
 
-    // "form" -> ধাপ ১ (অ্যাকাউন্টের তথ্য), "otp" -> ধাপ ২ (ইমেইল ওটিপি যাচাই)
+    // "form" -> step 1 (account details), "otp" -> step 2 (email OTP verification)
     const [step, setStep] = useState("form");
     const [otpEmail, setOtpEmail] = useState("");
     const [otpDigits, setOtpDigits] = useState(() =>
@@ -117,7 +117,7 @@ export default function RegisterPage() {
         }
     }, [isAuthenticated, user, navigate]);
 
-    // ছবি বাছা হলে OTP ধাপে ছোট প্রিভিউ দেখানোর জন্য
+    // Show a small preview on the OTP step if a photo was selected
     useEffect(() => {
         if (!avatarFile) {
             setAvatarPreview("");
@@ -128,7 +128,7 @@ export default function RegisterPage() {
         return () => URL.revokeObjectURL(url);
     }, [avatarFile]);
 
-    // ইমেইল ঠিকঠাক হলে username নিজে নিজে বানানো (ইউজার নিজে বদলালে আর না)
+    // Auto-generate username once email is valid (unless the user already customized it)
     useEffect(() => {
         if (usernameTouched) return;
         const email = form.email.trim().toLowerCase();
@@ -137,7 +137,7 @@ export default function RegisterPage() {
         if (auto) setForm(prev => (prev.username === auto ? prev : { ...prev, username: auto }));
     }, [form.email, usernameTouched]);
 
-    // username ফাঁকা আছে কিনা (টাইপ থামার ৪৫০ms পরে সার্ভারকে জিজ্ঞেস)
+    // Check username availability (query the server 450ms after typing stops)
     useEffect(() => {
         const name = form.username.trim().toLowerCase();
         setUsernameSuggestion("");
@@ -167,7 +167,7 @@ export default function RegisterPage() {
                 const data = res.data?.data || {};
                 usernameCache.current.set(name, data);
                 if (!data.available && !usernameTouched && data.suggestion) {
-                    // নিজে নিজে বানানো নামটা নেওয়া থাকলে ফাঁকা একটা নাম বসিয়ে দেওয়া
+                    // If the auto-generated username is taken, substitute an available one
                     usernameCache.current.set(data.suggestion, {
                         available: true,
                         suggestion: null
@@ -179,7 +179,7 @@ export default function RegisterPage() {
                 setUsernameSuggestion(data.suggestion || "");
             } catch (err) {
                 if (err?.code === "ERR_CANCELED" || err?.name === "CanceledError") return;
-                // নেট/সার্ভার সমস্যা হলে আটকাই না; submit-এ সার্ভার আবার যাচাই করে
+                // Do not block on network/server errors; the server re-validates on submit
                 setUsernameStatus("idle");
             }
         }, 450);
@@ -191,7 +191,7 @@ export default function RegisterPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [form.username]);
 
-    // প্রতি সেকেন্ডে রিসেন্ড কুলডাউন ও কোডের মেয়াদের টাইমার কমানো
+    // Decrement resend cooldown and code expiry timers every second
     useEffect(() => {
         if (step !== "otp") return undefined;
         const timer = setInterval(() => {
@@ -216,7 +216,7 @@ export default function RegisterPage() {
         setLocalError("");
         if (error) dispatch(clearAuthError());
         if (!value) {
-            // পুরোটা মুছে দিলে আবার অটো মোডে ফেরা
+            // Clearing the entire field switches back to auto mode
             setUsernameTouched(false);
             setForm(prev => ({
                 ...prev,
@@ -291,7 +291,7 @@ export default function RegisterPage() {
         const rawPhone = form.phoneNumber.trim();
         const normalizedPhone = rawPhone ? normalizeIndianPhone(rawPhone) : "";
         if (isBusiness) {
-            // Business অ্যাকাউন্টে ফোন ঐচ্ছিক; দিলে তবেই ফরম্যাট যাচাই
+            // Phone is optional for Business accounts; only validate format if provided
             if (normalizedPhone && !/^[6-9]\d{9}$/.test(normalizedPhone)) {
                 setLocalError("Enter a valid 10-digit Indian mobile number");
                 return;
@@ -330,7 +330,7 @@ export default function RegisterPage() {
             setStep("otp");
             setTimeout(() => focusDigit(0), 60);
         } else if (res.payload?.retryAfterSeconds) {
-            // যদি আগে থেকেই কোড পাঠানো থাকে এবং রিকোয়েস্ট কুলডাউনে আটকায়, তবুও ওটিপি স্ক্রিনে যাওয়ার সুযোগ
+            // Allow proceeding to the OTP screen even if a code was already sent and the request hits the cooldown
             setOtpEmail(cleanEmail);
             setResendLeft(res.payload.retryAfterSeconds);
             if (!expiresLeft) setExpiresLeft(600);
@@ -353,7 +353,7 @@ export default function RegisterPage() {
             return;
         }
 
-        // একাধিক অঙ্ক পেস্ট বা টাইপ করলে ঘরগুলোতে পরপর বসানো
+        // Distribute pasted or typed multi-digit input sequentially across the boxes
         if (digitsOnly.length > 1) {
             const chars = digitsOnly.slice(0, OTP_LENGTH).split("");
             setOtpDigits(prev => {
@@ -439,7 +439,7 @@ export default function RegisterPage() {
             return;
         }
 
-        // ছবি থাকলে অ্যাকাউন্ট তৈরির পর আপলোড শেষ না হওয়া পর্যন্ত auto-redirect আটকে রাখা
+        // Hold off auto-redirect after account creation until the selected photo finishes uploading
         finishingRef.current = Boolean(avatarFile);
 
         const res = await dispatch(
@@ -470,7 +470,7 @@ export default function RegisterPage() {
 
         finishingRef.current = false;
         if (isBusiness || createdUser?.accountType === "business") {
-            // Business সাইনআপ শেষে সরাসরি Business পেজে পাঠানো (অ্যাডমিন রিভিউ অবস্থা দেখতে)
+            // Route Business signups directly to the Business page (to check admin review status)
             navigate("/business", {
                 replace: true,
                 state: { justRegistered: true, avatarUploadFailed: avatarFailed }
@@ -478,7 +478,7 @@ export default function RegisterPage() {
             return;
         }
         if (avatarFailed) {
-            // অ্যাকাউন্ট তৈরি হয়ে গেছে; শুধু ছবিটা যায়নি, তাই প্রোফাইলে নিয়ে গিয়ে আবার দিতে বলা
+            // Account was created; only the photo failed, so redirect to Profile and prompt to re-upload
             navigate("/profile", { replace: true, state: { avatarUploadFailed: true } });
             return;
         }

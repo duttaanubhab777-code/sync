@@ -1,15 +1,15 @@
 import React, { useRef, useState, useCallback } from "react";
 import "../../styles/msg-gestures.css";
 
-// মেসেজ সারি (row): WhatsApp-এর মতো
-//   • ডানে বা বামে swipe করলে reply
-//   • টিপে ধরলে (hold) মেনু (Reply / Info / Delete)
-// ভার্টিক্যাল স্ক্রল ঠিক থাকে (touch-action: pan-y), আর ট্র্যাকিং ref দিয়ে হয়, তাই swipe-এ re-render নেই।
+// Message row: WhatsApp-style
+//   • Swipe right or left to reply
+//   • Press and hold for menu (Reply / Info / Delete)
+// Preserves vertical scrolling (touch-action: pan-y), and tracks state via refs so swiping causes no re-renders.
 const LONG_PRESS_MS = 420;
-const MOVE_SLOP = 10; // এর বেশি নড়লে hold বাতিল
-const TRIGGER_DX = 78; // এতটা টানলে reply হয়
-const MAX_SHIFT = 64; // বাবল সর্বোচ্চ এতটা সরে
-// এগুলোর ওপর থেকে শুরু হলে swipe হয় না (সিকবার, প্লেয়ার, বাটন, লিংক), hold তবু কাজ করে
+const MOVE_SLOP = 10; // Moving beyond this threshold cancels hold
+const TRIGGER_DX = 78; // Pulling past this distance triggers reply
+const MAX_SHIFT = 64; // Maximum horizontal offset for the bubble
+// Do not start swipe on these elements (seekbar, player, button, link), though hold still works
 const NO_SWIPE =
     'input,textarea,select,button,a,audio,video,canvas,[role="slider"],[data-no-gesture],.sync-ap,.sync-vp-bar,.sync-vp-track';
 
@@ -17,7 +17,7 @@ const buzz = ms => {
     try {
         if (navigator.vibrate) navigator.vibrate(ms);
     } catch {
-        // সব ডিভাইসে নেই
+        // Not supported on all devices
     }
 };
 
@@ -93,7 +93,7 @@ export default function MessageGesture({
             s.armed = false;
             s.noSwipe = Boolean(e.target?.closest?.(NO_SWIPE));
             clearTimer();
-            // মাউসে hold মেনু খোলে না (ডেস্কটপে ডান-ক্লিক আছে), শুধু টাচে
+            // Do not open the hold menu on mouse (desktop uses right-click), only on touch
             if (e.pointerType !== "mouse") {
                 s.timer = setTimeout(() => {
                     s.timer = 0;
@@ -165,9 +165,9 @@ export default function MessageGesture({
 
     const onContextMenu = useCallback(
         e => {
-            e.preventDefault(); // টাচে hold করলে ব্রাউজারের নিজের মেনু/সিলেকশন নয়
+            e.preventDefault(); // Prevent the browser's native context menu/selection on touch hold
             if (disabled) return;
-            // টাচে আমাদের নিজস্ব hold আগেই মেনু খুলেছে; ডেস্কটপের ডান-ক্লিকে এখানে খোলে
+            // Touch uses our own hold handler to open the menu; desktop right-click opens it here
             if (st.current.mode === "long") return;
             if (e.nativeEvent?.pointerType === "touch") return;
             suppressClickUntil.current = Date.now() + 300;

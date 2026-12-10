@@ -14,12 +14,12 @@ const conversationSchema = new Schema(
                 required: true
             }
         ],
-        // একই দুজনের মধ্যে যেন ভুল করে দুটো আলাদা direct chat তৈরি না হয় (যেমন: "userIdA_userIdB")
+        // Prevent accidentally creating two separate direct chats between the same pair (e.g., "userIdA_userIdB")
         pairKey: {
             type: String
         },
 
-        // অফিশিয়াল Sync গ্রুপ চেনার জন্য (কেউ মুছতে বা ছাড়তে পারবে না)
+        // Identifies the official Sync group (cannot be deleted or left)
         isOfficial: {
             type: Boolean,
             default: false
@@ -48,7 +48,7 @@ const conversationSchema = new Schema(
             maxlength: 500
         },
 
-        // group admin কারা: এটাই একমাত্র source of truth (member হলে এখানে নাম থাকবে না)
+        // Group admins: single source of truth (regular members are not listed here)
         admins: [
             {
                 type: Schema.Types.ObjectId,
@@ -66,13 +66,13 @@ const conversationSchema = new Schema(
             default: false
         },
 
-        // Business Official Sender-এর একমুখী DM (true হলে শুধু createdBy/sender মেসেজ পাঠাতে পারে)
+        // One-way DM for Business Official Sender (when true, only createdBy/sender can send messages)
         oneWay: {
             type: Boolean,
             default: false
         },
 
-        // চ্যাট লিস্টে শেষ মেসেজের প্রিভিউ দ্রুত দেখানোর জন্য
+        // Cached last message preview for fast rendering in the chat list
         lastMessage: {
             messageId: { type: Schema.Types.ObjectId, ref: "Message" },
             text: { type: String, default: "" },
@@ -80,7 +80,7 @@ const conversationSchema = new Schema(
             sender: { type: Schema.Types.ObjectId, ref: "User" },
             createdAt: { type: Date }
         },
-        // চ্যাটের উপরে পিন করা মেসেজ (একবারে একটি)
+        // Message pinned at the top of the chat (one at a time)
         pinnedMessage: {
             messageId: { type: Schema.Types.ObjectId, ref: "Message" },
             text: { type: String, default: "" },
@@ -89,7 +89,7 @@ const conversationSchema = new Schema(
             pinnedBy: { type: Schema.Types.ObjectId, ref: "User" },
             pinnedAt: { type: Date }
         },
-        // কারা এই চ্যাট লিস্টের উপরে পিন করে রেখেছে ও কারা নোটিফিকেশন মিউট করেছে
+        // Users who pinned this chat to the top of their list and users who muted notifications
         pinnedBy: [
             {
                 type: Schema.Types.ObjectId,
@@ -102,7 +102,7 @@ const conversationSchema = new Schema(
                 ref: "User"
             }
         ],
-        // কোন ইউজারের কটা মেসেজ এখনো দেখা হয়নি (userId -> সংখ্যা)
+        // Unread message count per user (userId -> count)
         unread: {
             type: Map,
             of: Number,
@@ -112,16 +112,16 @@ const conversationSchema = new Schema(
     { timestamps: true }
 );
 
-// ইউজারের চ্যাট লিস্ট দ্রুত লোড করার জন্য ইনডেক্স
+// Index for fast loading of a user's chat list
 conversationSchema.index({ members: 1, updatedAt: -1 });
 
-// শুধু direct চ্যাটে pairKey থাকে; group-এ থাকে না (string হলেই unique চেক হবে)
+// pairKey exists only on direct chats, not groups (unique check applies only when it's a string)
 conversationSchema.index(
     { pairKey: 1 },
     { unique: true, partialFilterExpression: { pairKey: { $type: "string" } } }
 );
 
-// অফিশিয়াল সিস্টেম গ্রুপ যেন কখনো ডুপ্লিকেট না হয়
+// Ensure the official system group is never duplicated
 conversationSchema.index(
     { systemKey: 1 },
     { unique: true, partialFilterExpression: { systemKey: { $type: "string" } } }
@@ -130,7 +130,7 @@ conversationSchema.index(
 const idOf = v => String(v?._id ?? v);
 
 conversationSchema.pre("validate", function () {
-    // members থেকে duplicate বাদ
+    // Deduplicate members
     const seen = new Set();
     this.members = this.members.filter(m => {
         const key = idOf(m);
@@ -148,7 +148,7 @@ conversationSchema.pre("validate", function () {
             return;
         }
         this.pairKey = this.members.map(idOf).sort().join("_");
-        // direct চ্যাটে group এর কিছু থাকবে না
+        // Clear group-only fields on direct chats
         this.admins = [];
         this.groupName = "";
         this.groupIcon = "";
@@ -160,7 +160,7 @@ conversationSchema.pre("validate", function () {
     // ---------- group ----------
     this.pairKey = undefined;
 
-    // অফিশিয়াল গ্রুপের createdBy সিস্টেম অ্যাকাউন্ট হওয়ায় তাকে সদস্য করা হয় না
+    // The official group's createdBy is a system account, so do not add it as a member
     if (!this.isOfficial && this.createdBy && !seen.has(idOf(this.createdBy))) {
         this.members.push(this.createdBy);
         seen.add(idOf(this.createdBy));
@@ -173,7 +173,7 @@ conversationSchema.pre("validate", function () {
         this.invalidate("members", "A group must have at least 2 members");
     }
 
-    // admin হতে হলে আগে member হতে হবে (member না থাকলে admin থেকেও বাদ) + duplicate বাদ
+    // Admins must be members (remove non-members from admins) + deduplicate
     const adminSeen = new Set();
     this.admins = this.admins.filter(a => {
         const key = idOf(a);
@@ -182,7 +182,7 @@ conversationSchema.pre("validate", function () {
         return true;
     });
 
-    // সাধারণ group-এ অন্তত একজন admin সবসময় থাকবে (অফিশিয়াল গ্রুপের admin তালিকা platform role থেকে আসে)
+    // Regular groups must always have at least one admin (official group admins come from platform roles)
     if (!this.isOfficial && this.admins.length === 0 && this.members.length > 0) {
         const creatorIsMember =
             this.createdBy && seen.has(idOf(this.createdBy));
@@ -201,7 +201,7 @@ conversationSchema.methods.isGroupAdmin = function (userId) {
     );
 };
 
-// onlyAdminCanMessage চালু থাকলে শুধু group admin মেসেজ পাঠাতে পারবে
+// When onlyAdminCanMessage is enabled, only group admins can send messages
 conversationSchema.methods.canSendMessage = function (userId) {
     if (!this.isMember(userId)) return false;
     if (this.oneWay) {

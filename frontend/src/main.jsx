@@ -11,14 +11,14 @@ import { requestPersistentStorage } from "./services/wallpaperCache.js";
 import { hasNativeStore } from "./services/nativeMedia.js";
 import { initTheme } from "./utils/theme.js";
 
-// স্ক্রিন উচ্চতা (--app-h) সবার আগে সেট হয়, যাতে পুরনো WebView-তেও লেআউট ও স্ক্রল ঠিক থাকে
+// Set viewport height (--app-h) first so layout and scrolling work reliably even on older WebViews
 initViewportHeight();
 
-// Light/Dark/System থিম প্রথম আঁকার আগেই বসানো
+// Apply Light/Dark/System theme before first paint
 initTheme();
 
-// Android APK (User-Agent-এ SyncApp/): টিপে ধরলে লেখা সিলেক্ট হওয়া, copy/share বার ও context menu বন্ধ।
-// শুধু ইনপুট/টেক্সটএরিয়ায় সিলেকশন চলে। এতে মেসেজ টিপে ধরার (hold) অ্যানিমেশন ঠিক থাকে।
+// Android APK (SyncApp/ in User-Agent): disable long-press text selection, copy/share bar, and context menu.
+// Allow selection only inside inputs/textareas so message long-press (hold) animations work smoothly.
 if (/SyncApp\//.test(navigator.userAgent || "")) {
     const root = document.documentElement;
     root.classList.add("sync-native");
@@ -35,7 +35,7 @@ if (/SyncApp\//.test(navigator.userAgent || "")) {
     document.addEventListener("selectstart", e => {
         if (!isEditable(e.target)) e.preventDefault();
     });
-    // কিছু WebView ওপরের দুটো এড়িয়ে সিলেকশন করে ফেললে সঙ্গে সঙ্গে মুছে দেওয়া
+    // Immediately clear selection if a WebView bypasses the rules above
     document.addEventListener("selectionchange", () => {
         const sel = window.getSelection && window.getSelection();
         if (!sel || sel.isCollapsed || !sel.anchorNode) return;
@@ -53,10 +53,10 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     </React.StrictMode>
 );
 
-// index.html এর boot splash (লোগো + অ্যানিমেশন)।
-// - PWA ও Android অ্যাপ দুটোতেই অ্যাপ খোলার সময় অন্তত SPLASH_MIN_MS দেখায়
-// - একই সেশনে (যেমন রিলোড) আবার দেখায় না, সরাসরি অ্যাপে যায়
-// - React mount না হলেও position:fixed ওভারলে যেন আটকে না থাকে, তাই failsafe আছে
+// Boot splash from index.html (logo + animation).
+// - Shown for at least SPLASH_MIN_MS on launch in both PWA and Android app
+// - Skipped within the same session (e.g., on reload), going straight into the app
+// - Includes a failsafe so the position:fixed overlay never gets stuck even if React fails to mount
 const SPLASH_MIN_MS = 2400;
 const SPLASH_MAX_MS = 6000;
 const SPLASH_KEY = "sync_splash_seen";
@@ -66,7 +66,7 @@ try {
     splashSeen = sessionStorage.getItem(SPLASH_KEY) === "1";
     sessionStorage.setItem(SPLASH_KEY, "1");
 } catch {
-    // storage বন্ধ থাকলে প্রতিবার splash দেখাবে, সমস্যা নেই
+    // If storage is disabled, splash shows every time — safe to ignore
 }
 
 let splashHidden = false;
@@ -82,28 +82,28 @@ const hideBootSplash = () => {
 if (splashSeen) {
     requestAnimationFrame(() => requestAnimationFrame(hideBootSplash));
 } else {
-    // পেজ লোড শুরুর সময় থেকে গুনে মোট SPLASH_MIN_MS পূর্ণ করা
+    // Wait out the remaining SPLASH_MIN_MS elapsed since page load started
     const elapsed = typeof performance !== "undefined" ? performance.now() : 0;
     setTimeout(hideBootSplash, Math.max(0, SPLASH_MIN_MS - elapsed));
 }
 setTimeout(hideBootSplash, SPLASH_MAX_MS);
 
-// Android অ্যাপ: native splash (গাঢ় ব্যাকগ্রাউন্ডে গোল লোগো) ততক্ষণ থাকে যতক্ষণ না ওয়েব পেজ আঁকা হয়;
-// এখানে সেটা লুকানো হয়, যাতে সাদা স্ক্রিন না আসে। না হলে capacitor.config.json-এর launchShowDuration পর নিজেই যায়।
+// Android app: native splash (round logo on dark background) stays visible until the web page paints;
+// hide it here to prevent a white flash. Otherwise it auto-hides after capacitor.config.json's launchShowDuration.
 const hideNativeSplash = () => {
     try {
         const cap = window.Capacitor;
         const plugin = cap && cap.Plugins && cap.Plugins.SplashScreen;
         if (plugin && typeof plugin.hide === "function") plugin.hide();
     } catch {
-        // ওয়েব/PWA-তে এই প্লাগিন নেই, সমস্যা নেই
+        // Plugin isn't present on web/PWA — safe to ignore
     }
 };
 requestAnimationFrame(() => requestAnimationFrame(hideNativeSplash));
 
-// ডিভাইসে ছবি/অ্যাপ ফাইল স্থায়ীভাবে রাখা (Android অ্যাপ + PWA + ওয়েবসাইট):
-// - service worker শুরুতেই চালু হয়, তাই notification চালু না করলেও অ্যাপ ফাইল ও ছবি (প্রোফাইল, চ্যাট, স্টোরি, wallpaper) cache হয়
-// - persistent storage চাওয়া হয়, যাতে ফোনে জায়গা কম হলেও cache নিজে থেকে মুছে না যায়
+// Persist images/app files on-device (Android app + PWA + website):
+// - Register the service worker on startup so app files and images (avatars, chat, stories, wallpapers) are cached even if notifications are off
+// - Request persistent storage so the OS doesn't evict the cache automatically under low storage
 requestPersistentStorage();
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
     const register = () =>
@@ -113,7 +113,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
                 updateViaCache: "none"
             })
             .catch(() => {});
-    // APK + Filesystem প্লাগিন থাকলে service worker-কে জানানো, যাতে একই ছবি/ভিডিও দুবার সেভ না হয়
+    // Notify the service worker when APK + Filesystem plugin is available so images/videos aren't saved twice
     const tellWorker = () =>
         navigator.serviceWorker.ready
             .then(reg =>

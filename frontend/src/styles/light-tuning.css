@@ -1,12 +1,12 @@
 /* ==========================================================================
-   Sync — Light থিম (ভেরিয়েবল) + থিম সুইচ + নতুন মাইক্রো-অ্যানিমেশন
-   নিয়ম: শুধু transform/opacity অ্যানিমেট; backdrop-filter নেই → lag নেই
+   Sync — Light theme (variables) + theme switch + new micro-animations
+   Rule: animates transform/opacity only; no backdrop-filter -> zero lag
    ========================================================================== */
 
-/* ---------- Light প্যালেট ---------- */
+/* ---------- Light palette ---------- */
 :root[data-theme="light"] {
     color-scheme: light;
-    /* নিউট্রাল-ঠান্ডা সাদা ব্যাকগ্রাউন্ড + গাঢ় স্লেট টেক্সট + একটাই এমারেল্ড অ্যাকসেন্ট */
+    /* Cool-neutral white background + dark slate text + single emerald accent */
     --bg-0: #f2f5f4;
     --bg-1: #ffffff;
     --bg-2: #f6f8f7;
@@ -74,12 +74,12 @@ html[data-theme="light"][data-skin="business"] body {
         radial-gradient(1000px 700px at 104% 110%, rgba(255, 168, 0, 0.1), transparent 62%),
         var(--bg-0);
 }
-/* সবুজ ব্র্যান্ড বাটনে সাদা লেখা, লাইটে কনট্রাস্ট ভালো */
+/* White text on green brand buttons for strong contrast in light mode */
 html[data-theme="light"] .sync-btn.primary { color: #fff; }
 html[data-theme="light"] .sync-msg-row.outgoing .sync-msg-bubble { color: #fff; }
 html[data-theme="light"] ::selection { background: rgba(8, 145, 90, 0.22); color: inherit; }
 
-/* ---------- থিম পরিবর্তনের রিভিল (View Transitions: GPU, lag নেই) ---------- */
+/* ---------- Theme transition reveal (View Transitions: GPU, zero lag) ---------- */
 ::view-transition-old(root),
 ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 ::view-transition-new(root) { animation: sync-theme-reveal 0.55s var(--ease) backwards; }
@@ -88,7 +88,7 @@ html[data-theme="light"] ::selection { background: rgba(8, 145, 90, 0.22); color
     to { clip-path: circle(150% at var(--tx, 100%) var(--ty, 0%)); }
 }
 
-/* ---------- Theme switch (সেটিং মেনুতে) ---------- */
+/* ---------- Theme switch (in settings menu) ---------- */
 .sync-theme-seg {
     position: relative;
     display: grid;
@@ -128,7 +128,7 @@ html[data-theme="light"] ::selection { background: rgba(8, 145, 90, 0.22); color
 .sync-theme-seg svg { transition: transform 0.45s var(--ease); }
 .sync-theme-seg button.is-on svg { transform: rotate(360deg) scale(1.08); }
 
-/* ---------- নতুন স্মুথ অ্যানিমেশন (সব GPU-friendly) ---------- */
+/* ---------- New smooth animations (all GPU-friendly) ---------- */
 @keyframes sync-rise {
     from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); }
     to { opacity: 1; transform: none; }
@@ -151,7 +151,7 @@ html[data-theme="light"] ::selection { background: rgba(8, 145, 90, 0.22); color
     to { transform: translate3d(320%, 0, 0) skewX(-18deg); }
 }
 
-/* পেজ/কার্ড এন্ট্রি */
+/* Page/card entry */
 .sync-profile-card,
 .sync-auth-card,
 .sync-modal-card { animation: sync-rise 0.5s var(--ease) backwards; }
@@ -159,7 +159,7 @@ html[data-theme="light"] ::selection { background: rgba(8, 145, 90, 0.22); color
 .sync-profile-card:nth-child(3) { animation-delay: 0.12s; }
 .sync-profile-card:nth-child(4) { animation-delay: 0.18s; }
 
-/* চ্যাট লিস্ট স্টেগার (প্রথম ১০টি, তারপর ইনস্ট্যান্ট → লম্বা লিস্টেও lag নেই) */
+/* Chat list stagger (first 10 items, then instant -> zero lag on long lists) */
 .sync-conv-row { animation: sync-slide-l 0.42s var(--ease) backwards; transition: transform 0.18s var(--ease), background-color 0.2s ease; }
 .sync-conv-row:nth-child(1) { animation-delay: 0.02s; }
 .sync-conv-row:nth-child(2) { animation-delay: 0.05s; }
@@ -173,7 +173,7 @@ html[data-theme="light"] ::selection { background: rgba(8, 145, 90, 0.22); color
 .sync-conv-row:nth-child(10) { animation-delay: 0.29s; }
 .sync-conv-row:active { transform: scale(0.985); }
 
-/* বাটন প্রেস ও হোভার লিফট */
+/* Button press and hover lift */
 .sync-btn, .sync-icon-btn, .sync-nav-item, .sync-more-btn {
     transition: transform 0.18s var(--ease), background-color 0.2s ease, color 0.2s ease, box-shadow 0.25s ease;
 }
@@ -184,7 +184,7 @@ html[data-theme="light"] ::selection { background: rgba(8, 145, 90, 0.22); color
     .sync-profile-card:hover { transform: translateY(-2px); }
 }
 
-/* মেনু আইটেম ধাপে ধাপে */
+/* Staggered menu items */
 .sync-more-panel .sync-more-item { animation: sync-slide-r 0.34s var(--ease) backwards; }
 .sync-more-panel .sync-more-item:nth-child(3) { animation-delay: 0.03s; }
 .sync-more-panel .sync-more-item:nth-child(4) { animation-delay: 0.06s; }
@@ -192,12 +192,12 @@ html[data-theme="light"] ::selection { background: rgba(8, 145, 90, 0.22); color
 .sync-more-panel .sync-more-item:nth-child(6) { animation-delay: 0.12s; }
 .sync-more-panel .sync-more-item:nth-child(7) { animation-delay: 0.15s; }
 
-/* স্ক্রলবার পাতলা ও থিম-মানানসই */
+/* Slim, theme-matching scrollbar */
 * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 html[data-theme="light"] .sync-more-panel,
 html[data-theme="light"] .sync-modal-card { box-shadow: 0 24px 60px -20px rgba(16, 35, 28, 0.3); }
 
-/* কম মোশন পছন্দ করলে সব অ্যানিমেশন বন্ধ */
+/* Disable all animations when reduced motion is preferred */
 @media (prefers-reduced-motion: reduce) {
     .sync-profile-card, .sync-auth-card, .sync-modal-card, .sync-conv-row,
     .sync-more-panel .sync-more-item { animation: none !important; }

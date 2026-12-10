@@ -60,7 +60,7 @@ function ProtectedRoute({ children }) {
     }
 
     if (!isAuthenticated) {
-        // QR/প্রোফাইল লিংক (/u/<username>) খুলে লগইন না থাকলে, লগইনের পর ওই চ্যাটেই ফেরা হবে
+        // If a QR/profile link (/u/<username>) was opened while logged out, redirect back to that chat after login
         if (location.pathname.startsWith("/u/")) {
             rememberPendingPath(location.pathname);
         }
@@ -96,16 +96,16 @@ export default function App() {
         dispatch(initializeApp());
     }, [dispatch]);
 
-    // Business অ্যাকাউন্ট হলে পুরো অ্যাপ হলুদ থিমে; অন্য সবার UI আগের মতোই।
-    // লোড চলাকালীন (initializing) সিদ্ধান্ত নেওয়া হয় না, নইলে রিলোডে থিম ঝিলিক দেবে —
-    // তখন index.html-এর স্ক্রিপ্টের বসানো থিমই থাকে।
+    // Business accounts get the yellow theme across the app; everyone else keeps the standard UI.
+    // Don't decide while initializing to avoid a theme flicker on reload —
+    // keep the theme applied by index.html's script until then.
     useEffect(() => {
         if (initializing) return;
         applyBusinessSkin(isBusinessUser);
     }, [initializing, isBusinessUser]);
 
-    // Android APK-র Back বাটন: MainActivity এই ফাংশন ডাকে।
-    // পপআপ খোলা থাকলে বন্ধ, নইলে আগের পেজে; একদম হোমে থাকলে false (APK তখন অ্যাপ মিনিমাইজ করে)
+    // Android APK Back button: MainActivity invokes this function.
+    // Closes an open popup if any, otherwise navigates back; returns false on the home screen (so the APK minimizes the app)
     useEffect(() => {
         const handler = createBackHandler(navigate);
         window.__syncHandleBack = handler;
@@ -152,7 +152,7 @@ export default function App() {
 
             <Route path="*" element={<HomeRedirect />} />
         </Routes>
-        {/* Android অ্যাপে নতুন ভার্সন থাকলে ৫ সেকেন্ডের কাউন্টডাউন সহ আপডেট পপআপ */}
+        {/* Update popup with 5-second countdown when a new Android app version is available */}
         <UpdatePopup />
         </>
     );

@@ -33,7 +33,7 @@ const userSchema = new mongoose.Schema(
             trim: true
         },
 
-        // সাধারণ ইউজারের ফোন বাধ্যতামূলক; Business ও sender-এর ঐচ্ছিক (partial unique index db.js-এ)
+        // Phone is required for regular users; optional for Business and sender accounts (partial unique index in db.js)
         phoneNumber: {
             type: String,
             trim: true,
@@ -85,14 +85,14 @@ const userSchema = new mongoose.Schema(
             type: Boolean,
             default: false
         },
-        // Sync-এর অফিশিয়াল সিস্টেম অ্যাকাউন্ট (লগইন করা যায় না, ভেরিফায়েড ব্যাজ থাকে)
+        // Sync's official system account (cannot log in, displays verified badge)
         isOfficial: {
             type: Boolean,
             default: false,
             index: true
         },
 
-        // Business অ্যাকাউন্ট ফিল্ডসমূহ ("user" = সাধারণ, "business" = Business মালিক, "sender" = official DM পরিচয়)
+        // Business account fields ("user" = regular, "business" = Business owner, "sender" = official DM identity)
         accountType: {
             type: String,
             enum: ["user", "business", "sender"],
@@ -125,14 +125,14 @@ const userSchema = new mongoose.Schema(
             default: null
         },
 
-        // Android অ্যাপের কোন build-এ ইউজার সর্বশেষ দেখা গেছে (User-Agent "SyncApp/1.0.<build>" থেকে)।
-        // null = অ্যাপে কখনো দেখা যায়নি (ওয়েব ইউজার বা পুরনো ডাটা), 0 = build নম্বরহীন খুব পুরনো APK।
-        // শুধু অ্যাপের রিকোয়েস্টে বদলায়, তাই একই ইউজার ওয়েবে ঢুকলেও এটা মুছে যায় না।
+        // Latest Android app build the user was seen on (from User-Agent "SyncApp/1.0.<build>").
+        // null = never seen on app (web user or legacy data), 0 = very old APK without build number.
+        // Updated only on app requests, so logging in on web does not overwrite it.
         androidBuild: { type: Number, default: null, index: true },
         androidSeenAt: { type: Date, default: null },
 
-        // ইউজারের বেছে নেওয়া chat wallpaper (Wallpaper-এর _id)।
-        // null মানে কিছু বাছেনি, তাই admin-এর default wallpaper-ই দেখবে (default বদলালে সাথে সাথে বদলাবে)।
+        // User's chosen chat wallpaper (Wallpaper _id).
+        // null means no custom choice, so it follows the admin's default wallpaper (updates immediately when default changes).
         wallpaperChoice: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Wallpaper",
@@ -147,10 +147,10 @@ const userSchema = new mongoose.Schema(
             maxlength: 140
         },
 
-        // পাসওয়ার্ড শেষ কখন বদলেছে: এর আগে ইস্যু হওয়া সব access token অকেজো হয়ে যায়
+        // Last password change timestamp: all access tokens issued before this are invalidated
         passwordChangedAt: { type: Date, default: null },
 
-        // প্রতিটা ডিভাইসের refresh token-এর SHA-256 hash (সর্বোচ্চ ৫টা), যাতে এক ডিভাইসে লগইন করলে আরেকটা লগআউট না হয়
+        // SHA-256 hashes of per-device refresh tokens (max 5), so logging in on one device doesn't log out another
         refreshTokens: {
             type: [String],
             default: [],
@@ -160,9 +160,9 @@ const userSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
-// validate এর আগেই role ও phone নিয়ম ঠিক করা হয়
+// Normalize role and phone rules before validation
 userSchema.pre("validate", function () {
-    // SUPER_ADMIN_EMAILS (.env) তালিকার ইমেইলে register বা save করলেই Super Admin
+    // Automatically promote to Super Admin on register/save if email is in SUPER_ADMIN_EMAILS (.env)
     if (isSuperAdminEmail(this.email)) {
         this.isSuperAdmin = true;
     }
@@ -173,12 +173,12 @@ userSchema.pre("validate", function () {
         this.isBlocked = false;
     }
 
-    // কখনো খালি স্ট্রিং "" সংরক্ষণ নয় (নইলে partial unique index-এ duplicate হবে)
+    // Never store an empty string "" (otherwise it triggers duplicate errors on the partial unique index)
     if (this.phoneNumber === "" || this.phoneNumber === null) {
         this.phoneNumber = undefined;
     }
 
-    // সাধারণ ইউজার ও admin-এর ফোন লাগবেই; Business, sender ও official Sync-এর ঐচ্ছিক
+    // Phone is required for regular users and admins; optional for Business, sender, and official Sync accounts
     const phoneOptional =
         this.accountType === "business" ||
         this.accountType === "sender" ||
@@ -189,7 +189,7 @@ userSchema.pre("validate", function () {
 });
 
 userSchema.pre("save", async function () {
-    // OTP দিয়ে register হলে password আগেই hash করা থাকে, তাই আবার hash করা হবে না
+    // Password is already hashed when registering via OTP, so skip hashing again
     if (!this.isModified("password") || this.$locals?.skipHash) return;
 
     this.password = await bcrypt.hash(this.password, 10);
@@ -199,7 +199,7 @@ userSchema.methods.isPasswordCorrect = async function (password) {
     return await bcrypt.compare(password, this.password);
 };
 
-// Node ও Python দুই সার্ভিসেই যেন একই token কাজ করে, তাই payload-এ id আর _id দুটোই আছে
+// Include both id and _id in the payload so the same token works across both Node and Python services
 userSchema.methods.generateAccessToken = function () {
     return jwt.sign(
         {
@@ -219,7 +219,7 @@ userSchema.methods.generateRefreshToken = function () {
         {
             id: this._id.toString(),
             _id: this._id.toString(),
-            // refresh token যেন access token হিসেবে চলতে না পারে
+            // Prevent refresh tokens from being accepted as access tokens
             tokenType: "refresh"
         },
         getRefreshSecret(),
@@ -230,7 +230,7 @@ userSchema.methods.generateRefreshToken = function () {
     );
 };
 
-// আগের বানান-ভুল নামগুলোও রাখা হলো, যাতে কোথাও পুরনো নামে কল করলে এরর না দেয়
+// Retain previously misspelled names so legacy callers do not break
 userSchema.methods.genarateAccessToken = userSchema.methods.generateAccessToken;
 userSchema.methods.genarateRefreshToken =
     userSchema.methods.generateRefreshToken;

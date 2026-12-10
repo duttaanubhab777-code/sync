@@ -3,8 +3,8 @@ import { enforceCheckLimits } from "../../lib/limits.js";
 import { findSyncRecipient } from "../../lib/deliver.js";
 
 // POST /api/v1/check-recipient
-// Business-এর ব্যাকএন্ড চেক করতে পারবে ইউজার Sync-এ আছে কিনা (থাকলে ওয়েবসাইটে "Send via Sync" অপশন দেখাতে)
-// নিরাপত্তার জন্য শুধু { available: true | false } ফেরত দেয় — নাম, ছবি বা আইডি কখনো নয়।
+// Allows Business backends to check if a user is on Sync (to display "Send via Sync" option on their website)
+// For security, returns only { available: true | false } — never name, photo, or ID.
 export default async function handler(req, res) {
     try {
         if (req.method !== "POST") return res.status(405).end();

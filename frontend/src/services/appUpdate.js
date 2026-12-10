@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { api } from "./api.js";
 
-// Android অ্যাপ User-Agent-এ "SyncApp/1.0.<build>" যোগ করে (build নম্বর GitHub Actions বসায়)।
-// পুরনো APK-তে শুধু "SyncApp/1.0" থাকে, তাই build = 0 ধরে আপডেট দেখানো হয়।
+// The Android app appends "SyncApp/1.0.<build>" to User-Agent (build number is set by GitHub Actions).
+// Older APKs only have "SyncApp/1.0", so assume build = 0 to prompt an update.
 const UA = typeof navigator !== "undefined" ? navigator.userAgent : "";
 export const isAndroidApp = /SyncApp\//.test(UA);
 export const installedBuild = (() => {
@@ -10,7 +10,7 @@ export const installedBuild = (() => {
     return m ? Number(m[1]) : 0;
 })();
 
-const CACHE_MS = 60 * 1000; // আগে ৫ মিনিট ছিল, তাই নতুন ভার্সন দেরিতে ধরা পড়ত
+const CACHE_MS = 60 * 1000; // Was 5 minutes previously, which delayed detecting new versions
 
 let state = { status: "idle", data: null, error: "" };
 let lastAt = 0;
@@ -35,8 +35,8 @@ export function loadUpdates(force = false) {
     if (!state.data) emit({ status: "loading", error: "" });
     inflight = api
         .get("/api/v1/updates", {
-            // force হলে সার্ভারের ক্যাশ ভেঙে সরাসরি GitHub থেকে সর্বশেষ release আনে;
-            // `_` প্রতিবার আলাদা, যাতে কোনো ক্যাশ (ব্রাউজার/প্রক্সি) পুরনো জবাব না দেয়
+            // When force is true, bypass the server cache and fetch the latest release directly from GitHub;
+            // `_` changes on every request so no cache (browser/proxy) returns a stale response
             params: force
                 ? { fresh: 1, _: Date.now() }
                 : { _: Math.floor(Date.now() / 60000) }
@@ -64,7 +64,7 @@ export function useAppUpdates({ autoLoad = true } = {}) {
         if (autoLoad) loadUpdates();
     }, [autoLoad]);
 
-    // অ্যাপ ব্যাকগ্রাউন্ড থেকে ফিরলে আবার চেক (অ্যাপ অনেকক্ষণ খোলা থাকলে নতুন release ধরা পড়ে)
+    // Re-check when returning from background (catches new releases if the app has been open a long time)
     useEffect(() => {
         if (!autoLoad) return;
         const onVisible = () => {
@@ -92,8 +92,8 @@ export function useAppUpdates({ autoLoad = true } = {}) {
     };
 }
 
-// অ্যাপের ভেতর থেকে অন্য হোস্টের লিংক Android-এ সিস্টেম ব্রাউজারে খোলে (Capacitor তাই করে),
-// ব্রাউজার APK নামায়, নামা শেষে ইউজার ফাইলে ট্যাপ করে Install করে।
+// Links to external hosts open in the Android system browser (Capacitor's default behavior),
+// the browser downloads the APK, and the user taps the file to install it once finished.
 export function openDownload(url) {
     if (!url) return;
     if (isAndroidApp) {

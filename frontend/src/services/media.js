@@ -3,29 +3,29 @@ import { getStoredToken, PY_URL_KEY, refreshAccessToken } from "./api.js";
 import { compressMediaFile } from "../utils/compress.js";
 
 // ---------------------------------------------------------------------------
-// আপলোড ইঞ্জিন: নেট চলে গেলে/ধীর হলে নিজে থেকে অপেক্ষা করে আবার চেষ্টা করে (error দেখায় না)।
-//   - নেট নেই (offline)  : "online" ইভেন্ট আসা পর্যন্ত অপেক্ষা, তারপর যেখানে থেমেছিল সেখান থেকে
-//   - বড় ফাইল (>10MB)   : ৬MB-এর chunk-এ আপলোড; প্রতিটা chunk সেভ হয়, তাই নেট গেলে/অ্যাপ বন্ধ হলেও
-//                          আটকে যাওয়া chunk থেকেই আবার শুরু হয়
-//   - আটকে যাওয়া (stall) : ২৫ সেকেন্ড কোনো বাইট না গেলে request থামিয়ে আবার চেষ্টা
-//   - signature পুরনো    : নতুন signature এনে আবার শুরু
-// persistent: true (চ্যাট ও স্টোরির background queue) হলে নেট না আসা পর্যন্ত অনির্দিষ্টকাল অপেক্ষা করে।
-// false (প্রোফাইল ছবি ইত্যাদি) হলে অল্প সময় অপেক্ষা করে তারপর স্পষ্ট বার্তা সহ ব্যর্থ হয়।
+// Upload engine: automatically waits and retries on offline/slow connections (without showing an error).
+//   - Offline           : wait for the "online" event, then resume from where it stopped
+//   - Large files (>10MB): upload in 6MB chunks; each chunk is saved so even if the network drops or the app closes,
+//                          it resumes from the stalled chunk
+//   - Stall             : abort and retry the request if no bytes transfer for 25 seconds
+//   - Expired signature : fetch a fresh signature and restart
+// When persistent: true (chat and story background queues), waits indefinitely until the network returns.
+// When false (profile photos, etc.), waits briefly and then fails with a clear message.
 // ---------------------------------------------------------------------------
 
 const MAX_BYTES = 25 * 1024 * 1024;
-// চ্যাটে ভিডিও ২৫ MB-এর কম হলেই কেবল "Send original" বোতাম দেখাবে
+// Show the "Send original" button in chat only for videos under 25 MB
 export const SEND_ORIGINAL_MAX_BYTES = 25 * 1024 * 1024;
-// স্টোরিতে ভিডিও ২৫ MB-এর বেশি হলেই কেবল কমপ্রেস হবে (≤25MB হলে সরাসরি আপলোড)
+// Compress story videos only when larger than 25 MB (≤25MB uploads directly)
 export const STORY_VIDEO_COMPRESS_THRESHOLD = 25 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 export const maxBytesFor = file =>
     detectMessageTypeFromFile(file) === "video" ? MAX_VIDEO_BYTES : MAX_BYTES;
 
-// দ্রুত নেটে (4G/5G/Wi-Fi) ২০MB পর্যন্ত একটানা হাই-স্পিড স্ট্রিমে আপলোড (chunk-এর মাঝে থামা নয়),
-// আর ২০MB-এর বড় ফাইলে ১২MB চাঙ্ক যাতে TCP স্পিড পুরোটা পাওয়া যায়। ধীর 2G/3G নেটে ৬MB চাঙ্ক।
+// On fast connections (4G/5G/Wi-Fi), upload up to 20MB in one continuous high-speed stream (no pauses between chunks),
+// and use 12MB chunks for files over 20MB to saturate TCP throughput. Use 6MB chunks on slower 2G/3G networks.
 export const CHUNK_THRESHOLD = 20 * 1024 * 1024;
-export const CHUNK_SIZE = 12 * 1024 * 1024; // Cloudinary: শেষেরটা বাদে প্রতিটা chunk >= 5MB
+export const CHUNK_SIZE = 12 * 1024 * 1024; // Cloudinary: every chunk except the last must be >= 5MB
 const SLOW_CHUNK_THRESHOLD = 10 * 1024 * 1024;
 const SLOW_CHUNK_SIZE = 6 * 1024 * 1024;
 
@@ -40,7 +40,7 @@ const isSlowNetwork = () => {
 const STALL_MS = 25 * 1000;
 const NON_PERSISTENT_MAX_ATTEMPTS = 6;
 const NON_PERSISTENT_ONLINE_WAIT_MS = 3 * 60 * 1000;
-const PERSISTENT_MAX_ATTEMPTS = 40; // অনলাইন থাকা অবস্থায় বারবার ব্যর্থ হলে তবেই হাল ছাড়া
+const PERSISTENT_MAX_ATTEMPTS = 40; // Only give up after repeated failures while online
 
 class UploadError extends Error {
     constructor(message, { retryable = false, offline = false, resign = false, status = 0 } = {}) {
@@ -80,7 +80,7 @@ const sleep = (ms, signal) =>
         signal?.addEventListener("abort", onAbort);
     });
 
-// নেট ফিরলে (বা maxMs পেরোলে) resolve। সময় পেরোলে false, নেট এলে true
+// Resolves when network returns (or maxMs elapses). Returns false on timeout, true when online
 const waitForOnline = (signal, maxMs = Infinity) =>
     new Promise((resolve, reject) => {
         if (signal?.aborted) return reject(abortError());
@@ -114,8 +114,8 @@ const backoffMs = attempt => {
     return base + Math.floor(Math.random() * 600);
 };
 
-// মসৃণ progress: ব্রাউজার অনেক সময় বড় লাফে জানায়, তাই আসল গতি মেপে বারকে 0→100 মসৃণভাবে বাড়ানো হয়।
-// chunk বা retry-তে বার কখনো পিছনে যায় না (shown শুধু বাড়ে)।
+// Smooth progress: browsers often report progress in big jumps, so estimate real speed and smoothly advance the bar 0→100.
+// The bar never moves backward across chunks or retries (shown is monotonically increasing).
 const createTracker = (total, onProgress, initialLoaded = 0) => {
     let loaded = Math.max(0, Math.min(initialLoaded, total));
     let realPct = total > 0 ? Math.min(99, (loaded / total) * 100) : 0;
@@ -178,7 +178,7 @@ const createTracker = (total, onProgress, initialLoaded = 0) => {
             }
             if (total > 0) realPct = Math.min(99, (loaded / total) * 100);
         },
-        // retry-র পর নতুন অফসেট থেকে শুরু
+        // Start from the new offset after a retry
         reset(absLoaded) {
             loaded = absLoaded;
             lastLoaded = absLoaded;
@@ -223,8 +223,8 @@ const createTracker = (total, onProgress, initialLoaded = 0) => {
     };
 };
 
-// একটাই XHR request (পুরো ফাইল অথবা একটা chunk)।
-// tracker-এ absLoaded = baseLoaded + এই request-এ যত বাইট গেছে।
+// Single XHR request (either the whole file or one chunk).
+// In tracker, absLoaded = baseLoaded + bytes sent in this request.
 const sendRequest = ({ url, formData, headers, signal, tracker, baseLoaded, partLength, isLast }) =>
     new Promise((resolve, reject) => {
         if (signal?.aborted) return reject(abortError());
@@ -256,7 +256,7 @@ const sendRequest = ({ url, formData, headers, signal, tracker, baseLoaded, part
                 /* ignore */
             }
         };
-        // নেট বন্ধ হলে ঝুলে না থেকে সাথে সাথে থামিয়ে অপেক্ষায় যাওয়া
+        // Abort immediately and wait instead of hanging when the network goes offline
         const onOffline = () => {
             reason = "offline";
             try {
@@ -338,7 +338,7 @@ const sendRequest = ({ url, formData, headers, signal, tracker, baseLoaded, part
         xhr.send(formData);
     });
 
-// ব্যর্থতা কোন ধরনের: "cancel" | "retry" (নেট/সার্ভার সাময়িক) | "fatal" (আবার চেষ্টায় লাভ নেই)
+// Failure classification: "cancel" | "retry" (transient network/server) | "fatal" (no point retrying)
 const classifyError = err => {
     if (isCancelError(err)) return "cancel";
     if (err instanceof UploadError) return err.retryable ? "retry" : "fatal";
@@ -350,7 +350,7 @@ const classifyError = err => {
     return "fatal";
 };
 
-// retry/অপেক্ষার লুপ। attemptFn(attemptNo) সফল হলে ফল ফেরত; retryable ব্যর্থতায় অপেক্ষা করে আবার
+// Retry/wait loop. Returns result when attemptFn(attemptNo) succeeds; waits and retries on retryable failures
 const runWithRetry = async (attemptFn, { persistent, signal, onWait, onResign }) => {
     const maxAttempts = persistent ? PERSISTENT_MAX_ATTEMPTS : NON_PERSISTENT_MAX_ATTEMPTS;
     let failures = 0;
@@ -366,7 +366,7 @@ const runWithRetry = async (attemptFn, { persistent, signal, onWait, onResign })
             if (!back) {
                 throw new Error("No internet connection. Please check your network and try again.");
             }
-            // নেট ফিরলেও সংযোগ স্থির হতে একটু সময় দেওয়া
+            // Give the connection a brief moment to stabilize after coming back online
             await sleep(300, signal);
         }
 
@@ -377,7 +377,7 @@ const runWithRetry = async (attemptFn, { persistent, signal, onWait, onResign })
 
             if (err?.resign) onResign?.();
 
-            // offline কারণে ব্যর্থ হলে চেষ্টা গোনা হয় না: শুধু নেটের অপেক্ষা
+            // Offline failures do not count toward retry attempts: just wait for the network
             if (!(err?.offline || !isOnline())) failures += 1;
             if (failures >= maxAttempts) {
                 throw new Error(
@@ -400,8 +400,8 @@ const newUploadId = () =>
         .toString(36)
         .slice(2, 10)}`;
 
-// Cloudinary signature ১ ঘণ্টা বৈধ থাকে; ৪৫ মিনিট ক্যাশ করে রাখলে প্রতি আপলোডে
-// আলাদা করে Python সার্ভিসে অপেক্ষা করতে হয় না — আপলোড সাথে সাথে ফুল স্পিডে শুরু হয়
+// Cloudinary signatures are valid for 1 hour; caching for 45 minutes avoids waiting on the
+// Python service before every upload — uploads start immediately at full speed
 const SIG_TTL_MS = 45 * 60 * 1000;
 const sigCache = new Map(); // purpose -> { data, at }
 const sigInflight = new Map(); // purpose -> Promise
@@ -422,7 +422,7 @@ export const prewarmUploadSignature = (purpose = "chat") => {
     }
 };
 
-// Python সার্ভিস থেকে আপলোডের signature আনা (ক্যাশ + 401 হলে token refresh করে আবার চেষ্টা)
+// Fetch upload signature from the Python service (cached + refreshes token and retries on 401)
 const fetchUploadSignature = async (options = {}) => {
     const cacheKey = String(options?.purpose || "chat");
     if (!options?.bypassCache) {
@@ -458,7 +458,7 @@ const fetchUploadSignature = async (options = {}) => {
         if (err.response?.status === 401) {
             signRes = await sign(await refreshAccessToken());
         } else if (!err.response) {
-            // নেটওয়ার্ক সমস্যা: retry লুপ আবার চেষ্টা করবে
+            // Network error: the retry loop will try again
             throw new UploadError("Network error while preparing the upload.", {
                 retryable: true,
                 offline: !isOnline()
@@ -497,7 +497,7 @@ const buildFields = (signData, resourceEndpoint) => {
         timestamp: String(signData.timestamp)
     };
     if (signData.folder) fields.folder = signData.folder;
-    // সার্ভার যদি allowed_formats সই করে থাকে (ENFORCE_ALLOWED_FORMATS চালু), ঠিক সেটাই পাঠাতে হবে
+    // If the server signed allowed_formats (ENFORCE_ALLOWED_FORMATS enabled), send the exact same value
     if (signData.allowedFormats) fields.allowed_formats = signData.allowedFormats;
     fields.signature = signData.signature;
     return {
@@ -506,21 +506,21 @@ const buildFields = (signData, resourceEndpoint) => {
     };
 };
 
-// একটা ফাইল Cloudinary-তে তোলা (retry + resumable chunk সহ)। ফেরত: Cloudinary-র JSON
+// Upload a single file to Cloudinary (with retry + resumable chunks). Returns Cloudinary's JSON
 const uploadFileResilient = async (
     file,
     { purpose, persistent, signal, onProgress, initialChunkState, onChunkCommitted }
 ) => {
     const total = file.size;
     const detectedType = detectMessageTypeFromFile(file);
-    // ডকুমেন্টের জন্য /raw/upload ব্যবহার করলে PDF/ZIP/DOCX আসল ফাইল হিসেবে নিরাপদে ডেলিভার হয়
+    // Using /raw/upload for documents ensures PDF/ZIP/DOCX are safely delivered as original files
     const resourceEndpoint = detectedType === "file" ? "raw" : "auto";
     const slowNet = isSlowNetwork();
     const chunkThreshold = slowNet ? SLOW_CHUNK_THRESHOLD : CHUNK_THRESHOLD;
     const chunkSize = slowNet ? SLOW_CHUNK_SIZE : CHUNK_SIZE;
     const useChunks = total > chunkThreshold;
 
-    // আগের সেভ করা chunk state (অ্যাপ বন্ধ/রিলোড হলেও যে chunk-এ থেমেছিল সেখান থেকে শুরু)
+    // Previously saved chunk state (resumes from the last incomplete chunk even after app close/reload)
     const canResume =
         useChunks &&
         initialChunkState &&
@@ -595,7 +595,7 @@ const uploadFileResilient = async (
                         partLength: end - offset,
                         isLast
                     });
-                    offset = end; // এই chunk নিশ্চিত, retry বা restart হলে এখান থেকেই চলবে
+                    offset = end; // This chunk is confirmed; retries or restarts will continue from here
                     tracker.bytes(offset);
                     if (!isLast && typeof onChunkCommitted === "function") {
                         onChunkCommitted({ uploadId, offset, total, signData });
@@ -608,7 +608,7 @@ const uploadFileResilient = async (
                 signal,
                 onWait: handleWait,
                 onResign: () => {
-                    // signature পুরনো: ক্যাশ মুছে নতুন signature ও নতুন upload id নিয়ে শুরু থেকে
+                    // Expired signature: clear cache and restart with a new signature and upload id
                     clearSignatureCache(purpose || "chat");
                     signData = null;
                     uploadId = newUploadId();
@@ -625,8 +625,8 @@ const uploadFileResilient = async (
     }
 };
 
-// ছবি/ভিডিও ফোনেই ছোট করা। ফেরত: যে ফাইল আপলোড হবে (ব্যর্থ বা বাতিল হলে আসলটাই)
-// options.compressSignal: abort করলে আসল ফাইলই যায় (ভিডিওর "Send original")
+// Shrink image/video on-device. Returns the file to upload (falls back to original on failure or cancel)
+// options.compressSignal: aborting sends the original file (video "Send original")
 export const prepareMediaFile = async (file, onProgress, options = {}) => {
     const originalSize = file.size;
     const originalKind = detectMessageTypeFromFile(file);
@@ -642,7 +642,7 @@ export const prepareMediaFile = async (file, onProgress, options = {}) => {
         return file;
     }
     report(0, { phase: "compressing", total: originalSize });
-    // options.trim = { start, end } (সেকেন্ড): শুধু ভিডিওর ওই অংশ রাখা (স্টোরি trim)
+    // options.trim = { start, end } (seconds): keep only that video segment (story trim)
     const trim = originalKind === "video" && options?.trim ? options.trim : null;
     const out = await compressMediaFile(file, {
         signal: options?.compressSignal,
@@ -661,7 +661,7 @@ export const prepareMediaFile = async (file, onProgress, options = {}) => {
     return out;
 };
 
-// compress হয়ে যাওয়া (বা আসল) ফাইল আপলোড; ফল সরাসরি মেসেজে বা স্টোরিতে বসানোর মতো
+// Upload the compressed (or original) file; result is ready to attach directly to a message or story
 export const uploadPreparedFile = async (file, onProgress, options = {}, sizes = {}) => {
     if (!file) throw new Error("No file selected");
     const maxBytes = maxBytesFor(file);
@@ -698,10 +698,10 @@ export const uploadPreparedFile = async (file, onProgress, options = {}, sizes =
     };
 };
 
-// options.purpose (ঐচ্ছিক): "chat" (ডিফল্ট) | "voice" | "avatar" | "story" | "group"
-// options.compress === true হলে ছবি/ভিডিও আপলোডের আগে ফোনেই ছোট করা হয়।
-// options.compressSignal / options.signal (AbortSignal, ঐচ্ছিক)।
-// options.persistent === true হলে নেট না আসা পর্যন্ত অপেক্ষা করে (চ্যাট ও স্টোরির background queue)।
+// options.purpose (optional): "chat" (default) | "voice" | "avatar" | "story" | "group"
+// When options.compress === true, shrink images/videos on-device before uploading.
+// options.compressSignal / options.signal (AbortSignal, optional).
+// When options.persistent === true, wait until the network returns (chat and story background queues).
 export const uploadMediaToCloudinary = async (file, onProgress, options = {}) => {
     if (!file) throw new Error("No file selected");
     const originalSize = file.size;
@@ -719,7 +719,7 @@ export const detectMessageTypeFromFile = file => {
     if (mime.startsWith("video/")) return "video";
     if (mime.startsWith("audio/")) return "audio";
 
-    // কিছু Android WebView ফাইল পিকারে MIME খালি থাকে, তাই এক্সটেনশন fallback
+    // Some Android WebView file pickers leave MIME empty, so fall back to file extension
     const name = (file?.name || "").toLowerCase();
     if (/\.(jpe?g|png|webp|gif|heic|heif|avif)$/.test(name)) return "image";
     if (/\.(mp4|mov|webm|m4v|3gp|ogv|mkv)$/.test(name)) return "video";

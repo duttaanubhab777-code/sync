@@ -35,7 +35,7 @@ const getFirstName = name =>
         .split(/\s+/)[0] || "there";
 
 /**
- * নতুন ইউজারের জন্য Sync অফিশিয়াল অ্যাকাউন্ট থেকে পাঠানো ওয়েলকাম মেসেজ কার্ড প্যালেট
+ * Welcome message card palette sent from the official Sync account to new users
  */
 export default function WelcomeCard({ name = "" }) {
     const firstName = getFirstName(name);

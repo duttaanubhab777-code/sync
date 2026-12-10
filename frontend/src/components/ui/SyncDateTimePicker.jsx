@@ -10,9 +10,9 @@ import {
 import { pushBackHandler } from "../../services/backNavigation.js";
 import { useIsMobile } from "./SyncSelect.jsx";
 
-// ফোনের/ব্রাউজারের সাদা datetime-local এর বদলে Sync-এর নিজস্ব তারিখ + সময় বাছাইয়ের পপআপ।
-// value / onChange এর ফরম্যাট আগের মতোই "YYYY-MM-DDTHH:mm" (খালি হলে "")
-// ফোনে: নিচ থেকে শিট (Date → Time ধাপে ধাপে)। ডেস্কটপে: মাঝখানে কার্ড (ক্যালেন্ডার + সময় পাশাপাশি)।
+// Sync's custom date + time picker popup replacing the default white mobile/browser datetime-local input.
+// value / onChange keeps the same "YYYY-MM-DDTHH:mm" format (or "" when empty)
+// Mobile: bottom sheet (Date → Time step-by-step). Desktop: centered card (calendar + time side by side).
 
 const pad = n => String(n).padStart(2, "0");
 const MONTHS = [
@@ -38,7 +38,7 @@ const fromDate = dt => ({
     mi: dt.getMinutes()
 });
 
-// এখন থেকে পরের ৫ মিনিটের ঘরে
+// Round up to the next 5-minute mark from now
 const defaultDraft = () => {
     const dt = new Date(Date.now() + 5 * 60 * 1000);
     dt.setMinutes(Math.ceil(dt.getMinutes() / 5) * 5, 0, 0);
@@ -61,7 +61,7 @@ const formatTime = p => {
     return `${hour}:${pad(p.mi)} ${pm ? "PM" : "AM"}`;
 };
 
-// ---------- স্ক্রল-হুইল ----------
+// ---------- Scroll wheel ----------
 function Wheel({ items, value, onChange, label, width }) {
     const ref = useRef(null);
     const timer = useRef(null);
@@ -171,9 +171,9 @@ export default function SyncDateTimePicker({
 }) {
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState(defaultDraft);
-    const [view, setView] = useState({ y: 0, mo: 0 }); // ক্যালেন্ডারে কোন মাস দেখাচ্ছে
+    const [view, setView] = useState({ y: 0, mo: 0 }); // Currently displayed month in the calendar
     const [mode, setMode] = useState("days"); // days | months
-    const [step, setStep] = useState("date"); // শুধু ফোনে: date | time
+    const [step, setStep] = useState("date"); // Mobile only: date | time
     const triggerRef = useRef(null);
     const mobile = useIsMobile();
 
@@ -223,7 +223,7 @@ export default function SyncDateTimePicker({
         return new Date(y, mo, d).getTime() < new Date(today.y, today.mo, today.d).getTime();
     };
 
-    // মাসের ৪২ ঘরের গ্রিড
+    // 42-cell grid for the month
     const cells = useMemo(() => {
         const first = new Date(view.y, view.mo, 1).getDay();
         const dim = new Date(view.y, view.mo + 1, 0).getDate();
@@ -369,7 +369,7 @@ export default function SyncDateTimePicker({
                             </div>
 
                             <div className="sync-dp-body">
-                                {/* ---------- তারিখ ---------- */}
+                                {/* ---------- Date ---------- */}
                                 <section className="sync-dp-pane sync-dp-date" aria-label="Date">
                                     <div className="sync-dp-nav">
                                         <button
@@ -484,7 +484,7 @@ export default function SyncDateTimePicker({
                                     </div>
                                 </section>
 
-                                {/* ---------- সময় ---------- */}
+                                {/* ---------- Time ---------- */}
                                 <section className="sync-dp-pane sync-dp-time" aria-label="Time">
                                     <div className="sync-dp-wheels" key={mobile ? step : "all"}>
                                         <Wheel

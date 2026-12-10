@@ -1,17 +1,17 @@
-// আপলোডের আগে মিডিয়া ছোট করার একটাই প্রবেশদ্বার।
-// ছবি (image.js) ও ভিডিও (video.js) দুটোই এখানে compress হয়; progress UI ("Compressing... 40%") আগে থেকেই তৈরি।
+// Single entry point for shrinking media before upload.
+// Both images (image.js) and videos (video.js) are compressed here; progress UI ("Compressing... 40%") is already wired up.
 //
-// compressMediaFile(file, { onProgress, signal, force, trim }) সবসময় একটা File ফেরত দেয় (ব্যর্থ হলে আসলটাই), কখনো throw করে না।
-// একমাত্র ব্যতিক্রম: trim = { start, end } দিয়ে ভিডিও ছাঁটতে বললে এবং ছাঁটা না গেলে throw করে (না-ছাঁটা ভিডিও পোস্ট হওয়া ঠেকাতে)।
-// onProgress(0..100, { current, duration }) ঐচ্ছিক: যে compress-এর অগ্রগতি জানা যায় (ভিডিও) সে-ই ডাকবে।
-// signal (AbortSignal) ঐচ্ছিক: abort হলে ভিডিও compress থেমে আসল ফাইল ফেরত যায় ("Send original" বোতামের জন্য)।
+// compressMediaFile(file, { onProgress, signal, force, trim }) always returns a File (falls back to original on failure) and never throws.
+// Only exception: when trim = { start, end } is requested and trimming fails, it throws (to prevent posting an untrimmed video).
+// onProgress(0..100, { current, duration }) is optional: invoked by compressors that report progress (video).
+// signal (AbortSignal) is optional: aborting stops video compression and returns the original file (for the "Send original" button).
 import { compressImageFile } from "./image.js";
 import { compressVideoFile } from "./video.js";
 
 export const compressMediaFile = async (file, { onProgress, signal, force = false, trim = null } = {}) => {
     try {
         const type = String(file?.type || "").toLowerCase();
-        // কিছু Android WebView ফাইল পিকারে MIME খালি আসে, তাই এক্সটেনশন দিয়েও ভিডিও চেনা
+        // Some Android WebView file pickers return an empty MIME type, so detect video by extension as well
         const looksVideo =
             type.startsWith("video/") || (!type && /\.(mp4|mov|webm|m4v|3gp)$/i.test(file?.name || ""));
         if (type.startsWith("image/")) return await compressImageFile(file);

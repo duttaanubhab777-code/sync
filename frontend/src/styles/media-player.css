@@ -455,7 +455,7 @@
     animation: sync-act-mic 1.1s ease-in-out infinite;
 }
 
-/* মেসেজ লিস্টের নিচের বাবল */
+/* Bottom bubble in message list */
 .sync-act-row { animation: sync-bubble-in 0.26s var(--ease) both; }
 
 .sync-msg-bubble.sync-act-bubble {
@@ -537,7 +537,7 @@
     z-index: 4;
 }
 
-/* স্পিড বাটন সবসময় দেখা যাবে (1x হলে হালকা, 1.5x/2x হলে হাইলাইট) */
+/* Speed button always visible (subtle at 1x, highlighted at 1.5x/2x) */
 .sync-ap:not(.is-playing) .sync-ap-rate.is-default {
     display: inline-flex;
     opacity: 0.72;

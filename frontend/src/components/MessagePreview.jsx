@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import PollIcon from "./chat/PollIcon.jsx";
 
-// চ্যাট লিস্ট / রিপ্লাই প্রিভিউতে "[AUDIO]" বা emoji এর বদলে professional SVG আইকন + লেখা
+// Professional SVG icon + label instead of "[AUDIO]" or emoji in chat list / reply previews
 const TYPE_META = {
     image: { Icon: ImageIcon, label: "Photo" },
     video: { Icon: Video, label: "Video" },
@@ -27,7 +27,7 @@ const stripLeadingSymbol = s =>
         .replace(/^Contact:\s*/i, "")
         .trim();
 
-// পুরনো/নতুন দুই ধরনের সংরক্ষিত টেক্সট থেকেই টাইপ বের করে
+// Infers media type from both legacy and new stored text formats
 export const resolvePreview = ({ type, text, deleted } = {}) => {
     const raw = String(text || "");
     if (deleted || raw === "This message was deleted") {
@@ -48,7 +48,7 @@ export const resolvePreview = ({ type, text, deleted } = {}) => {
     let detail = "";
     if (!bracket && kind !== "image" && kind !== "video" && kind !== "audio") {
         detail = stripLeadingSymbol(raw);
-        // "Location" / "Attachment" ডিফল্ট লেখা আলাদা করে দেখানোর দরকার নেই
+        // No need to display default "Location" / "Attachment" labels separately
         if (/^(Location|Attachment|Contact|Poll)$/i.test(detail)) detail = "";
     }
     return { Icon: meta.Icon, label: meta.label, detail };

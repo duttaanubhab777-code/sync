@@ -7,7 +7,7 @@ const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const SAFE_LAYOUTS = new Set(["standard", "compact", "vault", "terminal", "ticket", "editorial", "neon", "brutal", "notebook"]);
 
 
-// Email/Gmail থিমের আসল ফন্ট (শুধু whitelisted টোকেন → নির্দিষ্ট ফন্ট-স্ট্যাক; কখনো raw CSS নয়)
+// Authentic Email/Gmail theme fonts (only whitelisted tokens → fixed font-stacks; never raw CSS)
 const FONT_STACKS = {
     sans: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
     display: "'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
@@ -35,7 +35,7 @@ const fmtCountdown = seconds => {
     return `${m}:${String(r).padStart(2, "0")}`;
 };
 
-// পেজ-স্টাইল থিমযুক্ত পূর্ণাঙ্গ OTP কার্ড (সেভ করা kicker, headline, intro, code box, CTA বাটন ও security notice সহ)
+// Full page-style themed OTP card (with saved kicker, headline, intro, code box, CTA button, and security notice)
 export default function OtpCard({ card, sender }) {
     const senderName = card?.senderName || sender?.fullName || "Business";
     const senderAvatar = card?.senderAvatar || sender?.avatar || "";

@@ -27,14 +27,14 @@ import {
 import { pushBackHandler } from "../services/backNavigation.js";
 import { useCachedWallpaper } from "../services/wallpaperCache.js";
 
-// ডিভাইসে সেভ করা ছবি দেখায় (নেট ছাড়াই), নাহলে সরাসরি URL
+// Display locally cached image (works offline), falling back to direct URL
 export function CachedImg({ url, alt = "", ...rest }) {
     const src = useCachedWallpaper(url);
     if (!src) return <span className="sync-wp-thumb-plain" />;
     return <img src={src} alt={alt} draggable="false" {...rest} />;
 }
 
-// ছোট ফোনের মতো preview: wallpaper + কয়েকটা নমুনা মেসেজ, যাতে আসলে কেমন দেখাবে বোঝা যায়
+// Mini phone preview: wallpaper + sample messages so users can see how it actually looks
 export function WallpaperPreview({ url, className = "" }) {
     const isRemote = Boolean(url) && !url.startsWith("blob:") && !url.startsWith("data:");
     const cached = useCachedWallpaper(isRemote ? url : "");
@@ -60,7 +60,7 @@ export function WallpaperPreview({ url, className = "" }) {
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
-// ---------- ডানদিকের উজ্জ্বলতা slider (ওপরে = পূর্ণ উজ্জ্বলতা) ----------
+// ---------- Right-side brightness slider (top = full brightness) ----------
 function BrightnessSlider({ value, onChange }) {
     const trackRef = useRef(null);
     const dragging = useRef(false);
@@ -135,11 +135,11 @@ function BrightnessSlider({ value, onChange }) {
     );
 }
 
-// ---------- swipe করার একেকটা পাতা ----------
+// ---------- Individual swipeable page ----------
 function PreviewPage({ wallpaper, near, brightness }) {
     const full = wallpaper ? wallpaperFullUrl(wallpaper.url) : "";
     const thumb = wallpaper ? wallpaperThumbUrl(wallpaper.url) : "";
-    // কাছের পাতায় পূর্ণ ছবি, দূরেরগুলোতে হালকা thumbnail (দ্রুত ও কম ডেটা)
+    // Full-resolution image for nearby pages, lightweight thumbnail for distant ones (faster, less data)
     const src = useCachedWallpaper(near ? full : thumb);
     return (
         <div className="sync-wpx-page">
@@ -161,7 +161,7 @@ function PreviewPage({ wallpaper, near, brightness }) {
     );
 }
 
-// বেশি wallpaper হলেও সর্বোচ্চ ৭টা বিন্দু দেখায়, দুই প্রান্তেরগুলো ছোট
+// Show at most 7 pagination dots even with many wallpapers, shrinking the outer dots
 function Dots({ count, index }) {
     const SHOW = 7;
     const start = clamp(index - 3, 0, Math.max(0, count - SHOW));
@@ -207,7 +207,7 @@ function PreviewScreen({
         []
     );
 
-    // খুলতেই বেছে নেওয়া wallpaper-এর পাতায় যাওয়া
+    // Jump directly to the selected wallpaper's page on open
     useLayoutEffect(() => {
         const el = pagerRef.current;
         if (el) el.scrollLeft = index * el.clientWidth;
@@ -288,8 +288,8 @@ function PreviewScreen({
     );
 }
 
-// ইউজার এখানে admin-দের দেওয়া wallpaper-এর মধ্য থেকে একটা বেছে নেয়:
-// ১) gallery (সব wallpaper একসাথে)  →  ২) full-screen preview (swipe, উজ্জ্বলতা, ✓ দিয়ে সেট)
+// Users pick a wallpaper from the admin-curated set:
+// 1) gallery (all wallpapers together)  →  2) full-screen preview (swipe, brightness, tap ✓ to apply)
 export default function WallpaperPicker({ onClose }) {
     const {
         wallpapers,
@@ -314,9 +314,9 @@ export default function WallpaperPicker({ onClose }) {
         [wallpapers, defaultId]
     );
 
-    // ---- ক্যাটাগরি ট্যাব ----
-    // প্রতিটা wallpaper-এর ক্যাটাগরি আছে। যেসব ক্যাটাগরিতে অন্তত একটা wallpaper আছে সেগুলোই দেখায়
-    // (খালিগুলো ইউজারকে দেখানো হয় না), ক্রম admin যেভাবে সাজিয়েছে সেভাবে (Super Hero প্রথমে)
+    // ---- Category tabs ----
+    // Every wallpaper belongs to a category. Only categories with at least one wallpaper are shown
+    // (empty ones are hidden from users), ordered as configured by admin (Super Hero first)
     const tabs = useMemo(() => {
         const counts = new Map();
         for (const w of wallpapers) {
@@ -328,7 +328,7 @@ export default function WallpaperPicker({ onClose }) {
     }, [categories, wallpapers]);
 
     const [catId, setCatId] = useState(null);
-    // কোনো ট্যাব বাছা না থাকলে: এখন যে wallpaper ব্যবহার করছি সেটার ক্যাটাগরি, নাহলে প্রথম ক্যাটাগরি (Super Hero)
+    // If no tab is selected: use the current wallpaper's category, otherwise the first category (Super Hero)
     const activeId = useMemo(() => {
         if (tabs.some(t => t.id === catId)) return catId;
         const mine = wallpapers.find(w => w._id === myChoice);
@@ -341,7 +341,7 @@ export default function WallpaperPicker({ onClose }) {
         [wallpapers, activeId]
     );
 
-    // প্রথম পাতা "Default" সব ক্যাটাগরিতেই থাকে (admin যা ঠিক করে সেটাই অনুসরণ), তারপর ওই ক্যাটাগরির wallpaper
+    // The first page "Default" appears in every category (follows admin default), followed by that category's wallpapers
     const pages = useMemo(
         () => [
             {
@@ -357,7 +357,7 @@ export default function WallpaperPicker({ onClose }) {
 
     const current = myChoice || "default";
 
-    // Android Back / Esc: preview → gallery → বন্ধ
+    // Android Back / Esc: preview → gallery → close
     const viewRef = useRef(view);
     viewRef.current = view;
     useEffect(() => {

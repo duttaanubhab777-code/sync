@@ -5,19 +5,19 @@ import {
 } from "./official.service.js";
 
 /*
- * প্রতিটা git commit মেসেজ অটো-অ্যানাউন্সমেন্ট হয়ে যায়:
- *   GitHub Actions push-এ POST /api/v1/commits/announce → এই সার্ভিস
- *   → (১) সবার personal "Sync" DM-এ ব্রডকাস্ট কার্ড + push
- *   → (২) অফিশিয়াল "Sync" গ্রুপে একই কার্ড
+ * Every git commit message becomes an auto-announcement:
+ *   On GitHub Actions push, POST /api/v1/commits/announce → this service
+ *   → (1) Broadcast card + push to everyone's personal "Sync" DM
+ *   → (2) Same card posted in the official "Sync" group
  *
- * commit মেসেজ লেখার নিয়ম (Conventional Commits হলে সুন্দর দেখায়):
- *   feat(chat): Poll votes now show who voted      ← প্রথম লাইন = কার্ডের শিরোনাম
- *   - See who voted for each option                ← বাকি লাইন = কার্ডের বার্তা (• বুলেট হয়ে যায়)
+ * Commit message guidelines (Conventional Commits look best):
+ *   feat(chat): Poll votes now show who voted      ← First line = card title
+ *   - See who voted for each option                ← Remaining lines = card body (converted to • bullets)
  *   - New emoji picker for reactions
- * না চাইলে মেসেজের যেকোনো জায়গায় [skip announce] লিখো।
+ * To opt out, include [skip announce] anywhere in the message.
  */
 
-const MAX_INDIVIDUAL = 5; // এর বেশি commit একসাথে এলে একটা সারাংশ কার্ড যায়
+const MAX_INDIVIDUAL = 5; // If more commits than this arrive at once, send a single summary card
 const SKIP_MARKER = /\[(?:skip|no)[ -]?announce\]/i;
 const TRAILER = /^(co-authored-by|signed-off-by|change-id|reviewed-by)\s*:/i;
 const CONVENTIONAL = /^(\w+)(?:\(([^)]*)\))?(!)?:\s*(.+)$/;
@@ -62,7 +62,7 @@ const skipTypes = () =>
 
 const capitalise = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
-// commit মেসেজ → { title, body, tag, type } (ঘোষণার অযোগ্য হলে null)
+// Commit message → { title, body, tag, type } (null if not eligible for announcement)
 export const parseCommitMessage = rawMessage => {
     const raw = String(rawMessage || "").replace(/\r/g, "").trim();
     if (!raw) return null;
@@ -105,7 +105,7 @@ export const parseCommitMessage = rawMessage => {
 };
 
 const deliver = async (card, key, io) => {
-    // দুই জায়গায় আলাদা আলাদা চেষ্টা: একটা ব্যর্থ হলে আরেকটা আটকাবে না
+    // Try both destinations independently: failure in one does not block the other
     const [dm, group] = await Promise.allSettled([
         sendOfficialBroadcast({ ...card, broadcastKey: key }, io),
         sendOfficialGroupPost({ ...card, broadcastKey: key }, io)
@@ -116,7 +116,7 @@ const deliver = async (card, key, io) => {
     if (group.status === "rejected") {
         console.error("[Commit Announce Group]", group.reason?.message || group.reason);
     }
-    // দুটোই ব্যর্থ হলে "হয়নি" ধরা হবে, যাতে পরের চেষ্টায় আবার যায়
+    // If both fail, treat as "not sent" so it can be retried on the next attempt
     if (dm.status === "rejected" && group.status === "rejected") {
         throw new Error("Announcement delivery failed");
     }
@@ -148,8 +148,8 @@ const record = (shas, subject, tag, result) =>
     );
 
 /**
- * commits: [{ id, message }] — GitHub push event-এর commit তালিকা (পুরনো থেকে নতুন ক্রমে)
- * ফেরত: { announced, skipped, summarized }
+ * commits: [{ id, message }] — List of commits from GitHub push event (oldest to newest)
+ * Returns: { announced, skipped, summarized }
  */
 export const announceCommits = async (commits, io) => {
     const seen = new Set();
@@ -162,7 +162,7 @@ export const announceCommits = async (commits, io) => {
         if (card) candidates.push({ sha, card });
     }
 
-    // আগে ঘোষণা হয়ে গেছে এমন commit বাদ (GitHub retry / workflow rerun-এ দুবার যাবে না)
+    // Skip commits already announced (prevents duplicates on GitHub retry / workflow rerun)
     const done = new Set(
         (
             await CommitAnnouncement.find(
@@ -175,7 +175,7 @@ export const announceCommits = async (commits, io) => {
     const skipped = seen.size - fresh.length;
     if (fresh.length === 0) return { announced: 0, skipped, summarized: false };
 
-    // অনেক commit একসাথে এলে ইউজারকে স্প্যাম না করে একটা সারাংশ কার্ড
+    // When many commits arrive at once, send a single summary card instead of spamming users
     if (fresh.length > MAX_INDIVIDUAL) {
         const lines = fresh.map(c => `• ${c.card.title}`).join("\n");
         const card = {

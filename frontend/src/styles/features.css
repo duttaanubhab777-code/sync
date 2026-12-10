@@ -704,7 +704,7 @@
     .sync-poll-opt,.sync-poll-bar,.sync-poll-trigger { transition:none !important; }
 }
 
-/* ---- Broadcast কার্ডের ভেতরের লিংক: ক্লিকযোগ্য, টাচে সহজে ধরা যায় ---- */
+/* ---- Links inside Broadcast card: clickable, easy tap target ---- */
 .sync-broadcast-body .sync-broadcast-link,
 .sync-broadcast-title .sync-broadcast-link {
     position: relative;

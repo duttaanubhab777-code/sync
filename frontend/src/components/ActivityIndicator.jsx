@@ -4,8 +4,8 @@ import { Mic } from "lucide-react";
 /* ==========================================================================
    Sync — live activity indicators (WhatsApp style)
    info = { activity: "typing" | "recording", names: string[] }
-   - ActivityLabel  : চ্যাট লিস্টের প্রিভিউ ও হেডারের ছোট লাইভ টেক্সট
-   - ActivityBubble : মেসেজ লিস্টের নিচে অ্যানিমেটেড বাবল
+   - ActivityLabel  : compact live text in chat list previews and headers
+   - ActivityBubble : animated bubble at the bottom of the message list
    ========================================================================== */
 
 const namesText = names => {

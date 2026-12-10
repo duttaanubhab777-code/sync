@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Sync — Light থিম জেনারেটর
-src/styles/*.css-এর হার্ডকোড করা ডার্ক রঙ খুঁজে লাইট ভার্সন বানিয়ে src/styles/light-theme.css তৈরি করে।
-শুধু <html data-theme="light"> থাকলে প্রযোজ্য। চালাও (frontend ফোল্ডার থেকে):
+Sync — Light Theme Generator
+Finds hardcoded dark colors in src/styles/*.css and generates light variants in src/styles/light-theme.css.
+Applies only when <html data-theme="light"> is set. Usage (from the frontend directory):
     python3 scripts/build-light-theme.py
 """
 import colorsys, importlib.util, re, sys
@@ -26,33 +26,33 @@ def parse_num(v):
 
 
 def conv(r, g, b, prop, a=None):
-    """একটা রঙ → লাইট রঙ। None মানে অপরিবর্তিত।"""
+    """Maps a color → light variant. None means unchanged."""
     h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
     hd = h * 360
     is_text = prop in COLOR_PROPS
-    # কালো (শ্যাডো/স্ক্রিম) অপরিবর্তিত
+    # Leave black (shadows/scrims) unchanged
     if l < 0.02:
         return None
-    # সাদা/প্রায় সাদা নিউট্রাল
+    # White / near-white neutral
     if l > 0.8 and s < 0.5 and not (68 <= hd <= 205 and s > 0.5):
         if is_text or prop.startswith("border") or prop in ("outline", "outline-color"):
-            return (13, 43, 33)   # গাঢ় সবুজাভ টেক্সট
-        return (6, 52, 36)        # হালকা ট্যান্ট (hover/fill) — alpha ছোট থাকে
-    # গাঢ় ব্যাকগ্রাউন্ড → হালকা সারফেস
+            return (13, 43, 33)   # Dark greenish text
+        return (6, 52, 36)        # Subtle tint (hover/fill) — low alpha
+    # Dark background → light surface
     if l < 0.3 and not is_text:
         nl = 1 - l * 0.35 - 0.0
         nl = min(0.985, max(0.9, nl))
         ns = min(s, 0.35) if (68 <= hd <= 205) else min(s, 0.25)
         nr, ng, nb = colorsys.hls_to_rgb(h, nl, ns)
         return (round(nr * 255), round(ng * 255), round(nb * 255))
-    # গাঢ় টেক্সট (on-brand) অপরিবর্তিত
+    # Leave dark text (on-brand) unchanged
     if l < 0.3 and is_text:
         return None
-    # মাঝারি ধূসর/মিউট টেক্সট
+    # Medium gray / muted text
     if is_text and s < 0.45 and l >= 0.3:
         nr, ng, nb = colorsys.hls_to_rgb(h, 0.34 if l > 0.55 else l, min(s, 0.25))
         return (round(nr * 255), round(ng * 255), round(nb * 255))
-    # উজ্জ্বল অ্যাকসেন্ট টেক্সট → কনট্রাস্টের জন্য গাঢ়
+    # Bright accent text → darken for contrast
     if is_text and l > 0.4:
         nr, ng, nb = colorsys.hls_to_rgb(h, 0.27 if 68 <= hd <= 205 else 0.38, max(s, 0.6))
         return (round(nr * 255), round(ng * 255), round(nb * 255))
@@ -65,7 +65,7 @@ RGB = re.compile(r"rgba?\(\s*" + NUM + r"\s*,\s*" + NUM + r"\s*,\s*" + NUM + r"\
 
 
 def map_value(prop, v):
-    # সাবধান: অ্যাকসেন্ট gradient বাটন বদলাবো না
+    # Careful: don't alter accent gradient buttons
     if "gradient" in v and prop.startswith("background") and re.search(r"#00ed64|#4ee58a|#2fd3a8|#b6f34d", v, re.I):
         return v
     if "url(" in v:
@@ -118,9 +118,9 @@ def main():
 
     for r in rules:
         if any(k.endswith("background-clip") and v.strip() == "text" for k, v in r.decls):
-            continue  # gradient টেক্সট (background-clip:text) আলাদা হাতে ঠিক করা
+            continue  # Gradient text (background-clip:text) is tuned manually
         if r.sel in (":root",) and not r.ctx:
-            continue  # ভেরিয়েবল আলাদা হাতে লেখা (light-tuning.css)
+            continue  # Variables are hand-written separately (light-tuning.css)
         ds = []
         for prop, val in r.decls:
             if prop.startswith("--") or prop in ("box-shadow", "text-shadow", "filter", "-webkit-box-shadow"):

@@ -3,7 +3,7 @@ import { ArrowLeft, Globe, Loader2, LogIn, RefreshCw } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import { api, extractErrorMessage } from "../services/api.js";
 
-// সময় সবসময় ভারতীয় সময়ে (IST, UTC+5:30), ডিভাইসের টাইমজোন যা-ই হোক
+// Always format timestamps in Indian Standard Time (IST, UTC+5:30), regardless of device timezone
 const IST_FORMAT = new Intl.DateTimeFormat("en-IN", {
     timeZone: "Asia/Kolkata",
     day: "2-digit",
@@ -24,11 +24,11 @@ export const formatIST = value => {
     )} IST`;
 };
 
-// Admin / Super Admin: শেষ ২০টা লগইন (কে, কোন IP থেকে, IST-তে কখন)
+// Admin / Super Admin: last 20 logins (who, from which IP, and when in IST)
 export default function LoginHistoryAdmin({ flashError }) {
     const [logins, setLogins] = useState([]);
     const [loading, setLoading] = useState(true);
-    // null = পুরো প্ল্যাটফর্ম, নইলে একজন ইউজারের নিজস্ব শেষ ২০টা
+    // null = entire platform; otherwise a single user's last 20 logins
     const [focus, setFocus] = useState(null);
 
     const load = useCallback(async () => {
@@ -48,7 +48,7 @@ export default function LoginHistoryAdmin({ flashError }) {
 
     useEffect(() => {
         load();
-        // flashError প্রতি রেন্ডারে নতুন ফাংশন, তাই শুধু focus বদলালেই লোড হবে
+        // flashError is recreated every render, so only reload when focus changes
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [focus]);
 

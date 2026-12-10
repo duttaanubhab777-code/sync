@@ -18,10 +18,10 @@ router.use(verifyJWT);
 
 router.get("/", searchUsers);
 router.post("/match-contacts", matchContacts);
-// "/me" আর "/blocked" অবশ্যই "/:id"-এর আগে থাকতে হবে
+// "/me" and "/blocked" must be defined before "/:id"
 router.patch("/me", validate(updateProfileSchema), updateMyProfile);
 router.get("/blocked", getBlockedUsers);
-// "/by-username/:username" ও "/:id"-এর আগে থাকতে হবে না (পথ আলাদা), তবু পাশে রাখা হলো
+// "/by-username/:username" does not need to precede "/:id" (different path), but kept nearby anyway
 router.get("/by-username/:username", getUserByUsername);
 router.get("/:id", getUserProfile);
 router.post("/:id/block", blockUser);

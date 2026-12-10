@@ -8,7 +8,7 @@ import { resetOutbox } from "../services/outbox.js";
 import { clearAppBadge } from "../services/appBadge.js";
 import { unsubscribeDevicePush } from "../components/notifications/EnableNotifications.jsx";
 
-// AppLayout (ডেস্কটপ রেইল) ও ProfilePage (মোবাইল) দুই জায়গা থেকেই একই লগআউট
+// Shared logout handler used by both AppLayout (desktop rail) and ProfilePage (mobile)
 export default function useSignOut() {
     const dispatch = useDispatch();
     const navigate = useNavigate();

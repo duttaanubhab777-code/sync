@@ -65,13 +65,13 @@ const connectDB = async () => {
 mongoose.connection.on("disconnected", () => console.warn("[DB] disconnected"));
 mongoose.connection.on("reconnected", () => console.log("[DB] reconnected"));
 
-// phoneNumber-এ পুরনো সাধারণ unique index সরিয়ে partial unique index বসানো (idempotent)।
-// ফলে একাধিক Business অ্যাকাউন্টে ফোন না থাকলেও (ফিল্ড না থাকলে) duplicate error আসে না।
+// Drop legacy plain unique index on phoneNumber and create a partial unique index (idempotent).
+// This allows multiple Business accounts without a phone number (omitted field) without duplicate errors.
 export const migratePhoneIndex = async () => {
     if (mongoose.connection.readyState !== 1) return;
     try {
         const col = mongoose.connection.collection("users");
-        // পুরনো কোনো ডকুমেন্টে phoneNumber: "" বা null থাকলে ফিল্ড সরিয়ে ফেলা
+        // Remove the field from any legacy documents that have phoneNumber: "" or null
         await col.updateMany(
             { $or: [{ phoneNumber: "" }, { phoneNumber: null }] },
             { $unset: { phoneNumber: "" } }

@@ -1,8 +1,8 @@
 /* ==========================================================================
    Sync — Story player v2 (advanced)
-   - মসৃণ প্রগ্রেস বার, হোল্ড-টু-পজ, সোয়াইপ-ডাউনে বন্ধ, গ্রুপ বদলে 3D ট্রানজিশন
-   - ছবি: blur ব্যাকড্রপ + Ken-Burns zoom, ভিডিও: ambient glow, টেক্সট: শব্দ ধরে ভেসে ওঠা
-   সব অ্যানিমেশন শুধু transform / opacity / filter
+   - Smooth progress bar, hold-to-pause, swipe-down to close, 3D transition between groups
+   - Image: blur backdrop + Ken-Burns zoom, Video: ambient glow, Text: word-by-word reveal
+   All animations use transform / opacity / filter only
    ========================================================================== */
 
 /* ---------- player shell ---------- */
@@ -21,7 +21,7 @@
     pointer-events: none;
 }
 
-/* gradient scrim মিডিয়ার উপরে, কিন্তু header/footer-এর নিচে */
+/* Gradient scrim above media, but below header/footer */
 .sync-story-player::before,
 .sync-story-player::after { z-index: 2; }
 .sync-story-player::before { height: 190px; }
@@ -35,7 +35,7 @@
     transition: opacity 0.25s ease, transform 0.3s var(--ease);
 }
 
-/* আঙুল চেপে ধরলে UI মিলিয়ে যায় (WhatsApp/Instagram-এর মতো) */
+/* UI fades out while holding finger down (like WhatsApp/Instagram) */
 .sync-story-player.held .sync-story-progress-row,
 .sync-story-player.held .sync-story-player-header {
     opacity: 0;
@@ -111,7 +111,7 @@
 .sync-story-content:hover .sync-story-nav { opacity: 1; }
 @media (hover: none) { .sync-story-nav { display: none; } }
 
-/* গ্রুপ/স্টোরি বদলের অ্যানিমেশন র‍্যাপার */
+/* Animation wrapper for group/story transitions */
 .sync-sv-anim {
     position: absolute;
     inset: 0;

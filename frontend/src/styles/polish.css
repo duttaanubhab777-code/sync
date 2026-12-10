@@ -1,7 +1,7 @@
 /* ==========================================================================
    Sync — polish layer: ⋮ menu, floating action button, avatar picker,
-   username field, মোবাইল animation
-   নিয়ম: শুধু transform / opacity অ্যানিমেট হয়, backdrop-filter নেই → lag হয় না
+   username field, mobile animations
+   Rule: animates transform / opacity only, no backdrop-filter -> zero lag
    ========================================================================== */
 
 @keyframes sync-menu-in { from { opacity: 0; transform: translateY(-6px) scale(0.94); } to { opacity: 1; transform: none; } }
@@ -276,11 +276,11 @@
 .sync-otp-summary strong { display: block; font-size: 0.95rem; font-weight: 750; }
 .sync-otp-summary span { display: block; color: var(--text-3); font-size: 0.8rem; }
 
-/* -------------------------------------------------- মোবাইল (≤ 820px) */
+/* -------------------------------------------------- Mobile (≤ 820px) */
 @media (max-width: 820px), (max-height: 540px) {
     .sync-desk-only { display: none; }
 
-    /* header: শুধু ব্র্যান্ড + একটা ⋮ */
+    /* header: brand + single ⋮ only */
     .sync-pane-header { min-height: 62px; }
     .sync-header-actions .sync-more-btn { width: 42px; height: 42px; border-radius: 15px; }
 
@@ -350,7 +350,7 @@
     .sync-fab-root.is-open .sync-fab-main .i-plus { opacity: 0; transform: rotate(90deg) scale(0.6); }
     .sync-fab-root.is-open .sync-fab-main .i-close { opacity: 1; transform: none; }
 
-    /* স্ক্রল করে নামলে ছোট হয়ে লুকায় (classList দিয়ে, re-render ছাড়া) */
+    /* Shrinks and hides on scroll down (via classList, without re-render) */
     .sync-fab-root.is-hidden:not(.is-open) .sync-fab-main { transform: translateY(96px) scale(0.7); opacity: 0; pointer-events: none; animation: none; }
 
     .sync-fab-actions {
@@ -403,7 +403,7 @@
         transition: transform 0.15s var(--ease);
     }
 
-    /* চ্যাট খুললে স্ক্রিন পাশ থেকে স্লাইড করে আসে */
+    /* Chat screen slides in from the side when opened */
     .sync-chat-layout.has-active-chat .sync-chat-stage { animation: sync-stage-in 0.26s var(--ease) both; }
     .sync-chat-layout:not(.has-active-chat) .sync-chat-sidebar { animation: sync-fade 0.22s both; }
 

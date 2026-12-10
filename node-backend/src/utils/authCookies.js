@@ -9,7 +9,7 @@ const baseOptions = () => ({
     sameSite: "lax"
 });
 
-// cookie-র মেয়াদ token-এর exp থেকেই নেওয়া হয়
+// Cookie expiration is derived directly from the token's exp claim
 const maxAgeOf = token => {
     const exp = jwt.decode(token)?.exp;
     return exp ? Math.max(exp * 1000 - Date.now(), 0) : undefined;
@@ -21,7 +21,7 @@ export const setAuthCookies = (res, { accessToken, refreshToken }) => {
         path: "/",
         maxAge: maxAgeOf(accessToken)
     });
-    // refresh token শুধু /api/v1/auth পথে ব্রাউজার পাঠাবে
+    // Browser will only send the refresh token on the /api/v1/auth path
     if (refreshToken) {
         res.cookie("refreshToken", refreshToken, {
             ...baseOptions(),

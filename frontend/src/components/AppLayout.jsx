@@ -40,7 +40,7 @@ export default function AppLayout() {
     const navigate = useNavigate();
     const location = useLocation();
     const signOut = useSignOut();
-    useAppBadge(); // অ্যাপ আইকনে unread badge
+    useAppBadge(); // Unread badge on the app icon
     const { hasUpdate } = useAppUpdates({ autoLoad: isAndroidApp });
 
     const { user, isAuthenticated, serverWaking } = useSelector(
@@ -54,14 +54,14 @@ export default function AppLayout() {
     const [confirmLogout, setConfirmLogout] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
 
-    // লগইন ছাড়া QR লিংক (/u/<username>) খুলেছিল, এখন লগইন হয়ে গেছে: ওই চ্যাটে পাঠানো
+    // User opened a QR link (/u/<username>) while logged out and is now logged in: navigate to that chat
     useEffect(() => {
         if (!isAuthenticated) return;
         const pending = takePendingPath();
         if (pending && pending !== location.pathname) {
             navigate(pending, { replace: true });
         }
-        // শুধু প্রথমবার লগইন-পরবর্তী মাউন্টে চালানো দরকার
+        // Only needs to run once on the first post-login mount
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isAuthenticated]);
 
@@ -113,16 +113,16 @@ export default function AppLayout() {
 
     const hasUnseenStories = storyGroups.some(g => !g.isMine && g.hasUnseen);
 
-    // মোবাইলে চ্যাট খোলা থাকলে নিচের নেভ লুকিয়ে composer-কে জায়গা দেওয়া হয়
+    // On mobile, hide the bottom nav when a chat is open to give the composer more room
     const inChat = /^\/chats\/[^/]+/.test(location.pathname);
 
     useEffect(() => {
         if (!isAuthenticated) return;
         dispatch(fetchConversations());
         dispatch(fetchStories());
-        loadWallpapers(); // wallpaper তালিকা আনা + সব ছবি ডিভাইসে নামিয়ে রাখা
+        loadWallpapers(); // Fetch wallpaper list and prefetch all images to the device
         connectSocket();
-        // আগের অসমাপ্ত আপলোড (অ্যাপ বন্ধ/ক্র্যাশের আগের) আবার চালু
+        // Resume any incomplete uploads from before the app closed/crashed
         startOutbox();
 
         return () => {
@@ -344,7 +344,7 @@ export default function AppLayout() {
                 </main>
             </div>
 
-            {/* ৫ সেকেন্ড কাউন্টডাউন সহ গ্লোবাল Notice Popup */}
+            {/* Global Notice Popup with 5-second countdown */}
             <NoticePopup />
 
             {confirmLogout && (

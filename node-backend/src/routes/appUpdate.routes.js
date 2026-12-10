@@ -5,8 +5,8 @@ import {
 } from "../controllers/appUpdate.controller.js";
 
 const router = Router();
-// লগইন ছাড়াই চলে: আপডেট পপআপ লগইন পেজেও দেখানো যায়
+// Works without login: update popup can also be shown on the login page
 router.get("/", getAppUpdates);
-// শুধু GitHub Actions ডাকে (গোপন secret লাগে)
+// Called only by GitHub Actions (requires secret)
 router.post("/notify", notifyAppUpdate);
 export default router;
